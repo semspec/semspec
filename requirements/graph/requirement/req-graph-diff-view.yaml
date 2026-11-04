@@ -61,6 +61,9 @@ acceptance:
       - type: unit
         file: test/app/changes.test.tsx
         name: "keeps 1 colour mode on: the Changes mode turns the status colours off and the status colours turn it off"
+  - id: find
+    text: "In the Changes mode, the cards of the start page and the rows of the tree show the number of new, changed and removed nodes below them, rolled up through the hierarchy. With no scope, or a scope too large for the canvas, the page offers Show the changes. It sets the Change filter to new, changed and removed, and draws those nodes with their direct neighbours."
+    status: open
   - id: removed
     text: "A removed node shows from the base with a dashed outline and its base edges. A person can select it, and the details panel shows its base fields."
     status: verified
