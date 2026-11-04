@@ -1,0 +1,35 @@
+id: req-graph-diff
+kind: requirement
+title: Report the change of the graph between 2 versions
+state: draft
+priority: now
+statement: "The command semspec diff and the MCP tool diff compare the graph of a base version with the current graph. They write a Mermaid diagram of the affected subgraph and a table of the affected conditions with their verification status, as Markdown or JSON."
+rationale: "A pull request body that names its requirements makes the author face the question of which requirement a change serves. Semspec writes that part of the body from the graph, so it is complete and correct, and a missing requirement shows as an empty section."
+capabilities:
+  - cap-change-report
+area:
+  - core
+  - cli
+  - harness
+acceptance:
+  - id: base
+    text: "The base is a git revision of the repository, or a second graph path. The command reads the graph at the base revision from git, with the same profile and the same exclude patterns, and writes no file."
+    status: open
+  - id: changes
+    text: "The diff names each node that the change adds, changes or removes, and each condition that it adds, changes or removes. A change of a field, a link or a check of a node counts as a change of the node."
+    status: open
+  - id: subgraph
+    text: "The diagram shows only the added, changed and removed nodes and their direct neighbours, with the edges between them. A condition and a check are never boxes."
+    status: open
+  - id: diagram
+    text: "The diagram is a Mermaid flowchart TD with 1 diagram for each connected part. Each box has a short key, a label from the title with the label of its kind, and 1 line %% key: node-id. The shape of a box comes from its kind, by a profile setting with a default for each role. The classes new, changed and removed are the only colours. Each edge has the name of its relation."
+    status: open
+  - id: table
+    text: "The table lists each added and changed condition with its owner, its text as written, its checks and its status. With evidence, the status is the derived status, with the outcome and the stale flag. A removed condition is listed apart."
+    status: open
+  - id: none
+    text: "When the change adds, changes and removes no node, the report says so in 1 line and has no diagram and no table."
+    status: open
+  - id: generic
+    text: "The report reads every kind, edge, label and status from the profile. It works on the graphs of at least 2 profiles of the fixtures."
+    status: open
