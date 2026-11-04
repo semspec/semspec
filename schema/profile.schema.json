@@ -865,6 +865,8 @@
           "items": { "type": "array", "items": { "type": "string" } },
           "description": "Groups of parent fields. The first group that names a node places the node in the tree. Every group makes the scope."
         },
+        "shape": { "enum": ["box", "rounded", "stadium", "subroutine", "cylinder", "circle", "hexagon", "parallelogram", "parallelogram-alt", "trapezoid", "trapezoid-alt", "rhombus"], "description": "The shape of the box of a node of this kind in the Mermaid diagram of the change report. The default is parallelogram for the role linked and box for every other role." },
+        "diagramPrefix": { "type": "boolean", "description": "A diagram label starts with the label of the kind and a colon. The value false leaves the prefix out for this kind. The default is true." },
         "iri": { "type": "string", "description": "A full IRI or a CURIE with a prefix that iri.prefixes declares. It maps the term to an existing class or property. Without it, the export mints an IRI." },
         "placedUnder": { "type": "string", "description": "A node of this kind is placed when it reaches a node of the named kind." },
         "unplacedLabel": { "type": "string" },

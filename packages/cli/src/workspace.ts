@@ -119,6 +119,8 @@ export interface WorkspaceSource {
   // The absolute paths of the graph and of the profile.
   graphPath: string;
   profilePath: string;
+  // The exclude patterns of the graph.
+  exclude: string[];
 }
 
 // The page data of a view. The graph is loaded once. A view with its own profile, parents rule or
@@ -161,7 +163,7 @@ export function loadWorkspace(path: string, options: { evidenceErrors?: 'throw' 
       const found = nodeFiles(inputs.graph, inputs.profile, inputs.files, base);
       files.graphs.set(g.id, found);
       loaded.push({ id: g.id, label: g.label, model: { ...buildModel(inputs.graph, inputs.profile), files: relativeFiles(found, base) } });
-      sources.set(g.id, { graph: inputs.graph, profile: inputs.profile, graphPath, profilePath });
+      sources.set(g.id, { graph: inputs.graph, profile: inputs.profile, graphPath, profilePath, exclude: g.exclude ?? [] });
     } catch (e) {
       errors.push(`Graph "${g.id}": ${(e as Error).message}`);
     }

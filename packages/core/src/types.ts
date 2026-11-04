@@ -4,6 +4,10 @@
 
 export type Role = 'hierarchy' | 'part' | 'linked' | 'check';
 
+// The shape of the box of a node in the Mermaid diagram of the change report.
+export const DIAGRAM_SHAPES = ['box', 'rounded', 'stadium', 'subroutine', 'cylinder', 'circle', 'hexagon', 'parallelogram', 'parallelogram-alt', 'trapezoid', 'trapezoid-alt', 'rhombus'] as const;
+export type DiagramShape = (typeof DIAGRAM_SHAPES)[number];
+
 // A chip of a node summary. A string names a built-in chip. An object reads a field of the node.
 export type ChipSpec =
   | 'lifecycle'
@@ -43,6 +47,10 @@ export interface KindSpec {
   unplacedLabel?: string;
   citation?: CitationSpec;
   chips?: ChipSpec[];
+  // The shape of the box of a node of this kind in the diagram of the change report. The default depends on the role.
+  shape?: DiagramShape;
+  // The diagram label of a node starts with the label of the kind and ": ". The value false turns this off for the kind.
+  diagramPrefix?: boolean;
   // The class that the kind maps to, as a full IRI or a CURIE. See iri.ts.
   iri?: string;
 }

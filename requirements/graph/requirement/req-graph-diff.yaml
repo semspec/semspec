@@ -14,22 +14,98 @@ area:
 acceptance:
   - id: base
     text: "The base is a git revision of the repository, or a second graph path. The command reads the graph at the base revision from git, with the same profile and the same exclude patterns, and writes no file."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diff.test.ts
+        name: reads the graph at a git revision with the same exclude patterns and writes no file
+      - type: unit
+        file: test/diff.test.ts
+        name: reads a graph file at a git revision and an empty base for a graph that is new
+      - type: unit
+        file: test/diff.test.ts
+        name: reads the base from a second graph path
+      - type: unit
+        file: test/diff.test.ts
+        name: "refuses a wrong base, a missing base and both bases"
   - id: changes
     text: "The diff names each node that the change adds, changes or removes, and each condition that it adds, changes or removes. A change of a field, a link or a check of a node counts as a change of the node."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diff.test.ts
+        name: "names each node that the change adds, changes or removes"
+      - type: unit
+        file: test/diff.test.ts
+        name: "counts a change of a field, a link or a check of a node as a change of the node"
+      - type: unit
+        file: test/diff.test.ts
+        name: "names each condition that the change adds, changes or removes"
   - id: subgraph
     text: "The diagram shows only the added, changed and removed nodes and their direct neighbours, with the edges between them. A condition and a check are never boxes."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diff.test.ts
+        name: "shows only the changed nodes and their direct neighbours, with the edges between them"
+      - type: unit
+        file: test/diff.test.ts
+        name: never draws a condition or a check as a box
+      - type: unit
+        file: test/diff.test.ts
+        name: draws a removed node from the base graph with its edges
   - id: diagram
     text: "The diagram is a Mermaid flowchart TD with 1 diagram for each connected part. Each box has a short key, a label from the title with the label of its kind, and 1 line %% key: node-id. The shape of a box comes from its kind, by a profile setting with a default for each role. The classes new, changed and removed are the only colours. Each edge has the name of its relation."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diff.test.ts
+        name: "writes a flowchart TD with 1 diagram for each connected part, a bold title and a binding line for each box"
+      - type: unit
+        file: test/diff.test.ts
+        name: "labels a box with the label of its kind, unless the profile turns the prefix off for the kind"
+      - type: unit
+        file: test/diff.test.ts
+        name: "takes the shape of a box from its kind, with a default for each role"
+      - type: unit
+        file: test/diff.test.ts
+        name: "colours with the classes new, changed and removed only, and names each edge with its relation"
+      - type: unit
+        file: test/diff.test.ts
+        name: puts at most 4 boxes in a row with invisible links
+      - type: unit
+        file: test/diff.test.ts
+        name: escapes the quote and the angle brackets of a title in a label
   - id: table
     text: "The table lists each added and changed condition with its owner, its text as written, its checks and its status. With evidence, the status is the derived status, with the outcome and the stale flag. A removed condition is listed apart."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diff.test.ts
+        name: "lists each added and changed condition with owner, text, checks and status, 1 line each, and the removed condition apart"
+      - type: unit
+        file: test/diff.test.ts
+        name: writes the derived status with the outcome and the stale flag when the graph has evidence
+      - type: unit
+        file: test/diff.test.ts
+        name: does not count the derived status as a change of the graph
   - id: none
     text: "When the change adds, changes and removes no node, the report says so in 1 line and has no diagram and no table."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diff.test.ts
+        name: says so in 1 line with no diagram and no table
   - id: generic
     text: "The report reads every kind, edge, label and status from the profile. It works on the graphs of at least 2 profiles of the fixtures."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diff.test.ts
+        name: "reads every kind, edge, label and status from the profile, for 2 profiles"
+      - type: unit
+        file: test/diff.test.ts
+        name: names no kind of a project in the source of the report
+      - type: unit
+        file: test/diff.test.ts
+        name: "gives the same report through the command and the MCP tool, as Markdown and as JSON"

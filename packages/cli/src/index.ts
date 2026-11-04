@@ -18,6 +18,8 @@
 //   semspec deliverables --workspace <file> [--in <graph>] [--scope <id>] [--kind <kind>]... [--json]
 //   semspec coverage --graph <file> --profile <file> [--scope <id>] [--kind <kind>]... [--lifecycle <state>]... [--delivery <value>]... [--status <value>]... [--marker <value>]... [--field <name>=<value>]... [--group <kind|field>] [--list <status|no-status|no-check|differ|stale>]... [--status-source authored|derived] [--limit <n>] [--gate <tone>]... [--json]
 //   semspec coverage --workspace <file> [--in <graph>] [same options]
+//   semspec diff --graph <file> --profile <file> (--base <revision> | --base-graph <path>) [--exclude <pattern>]... [--json]
+//   semspec diff --workspace <file> [--in <graph>] (--base <revision> | --base-graph <path>) [--json]
 //   semspec spec --graph <file> --profile <file> <template.md>... [--check] [--json]
 //   semspec spec --workspace <file> --out <dir> [--roots <kind,...>] [--glossary <graph>] [--check] [--json]
 //   semspec check --graph <file> --profile <file> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict]
@@ -41,6 +43,7 @@ import { setPermissions } from './embeddings';
 import { evalSearch, parseEvalArgs } from './eval';
 import { indexInputs, parseIndexArgs } from './indexcmd';
 import { coverageInputs, formatCoverage, parseCoverageArgs } from './coverage';
+import { diffInputs, formatDiff, parseDiffArgs } from './diff';
 import { deliverablesInputs, formatDeliverables, parseDeliverablesArgs } from './deliverables';
 import { loadInputs, loadProfile } from './inputs';
 import { readInput } from './input';
@@ -82,6 +85,8 @@ Usage:
   semspec deliverables --workspace <file> [--in <graph>] [--scope <id>] [--kind <kind>]... [--json]
   semspec coverage --graph <file> --profile <file> [--scope <id>] [--kind <kind>]... [--lifecycle <state>]... [--delivery <value>]... [--status <value>]... [--marker <value>]... [--field <name>=<value>]... [--group <kind|field>] [--list <status|no-status|no-check|differ|stale>]... [--status-source authored|derived] [--limit <n>] [--gate <tone>]... [--json]
   semspec coverage --workspace <file> [--in <graph>] [same options]
+  semspec diff --graph <file> --profile <file> (--base <revision> | --base-graph <path>) [--exclude <pattern>]... [--json]
+  semspec diff --workspace <file> [--in <graph>] (--base <revision> | --base-graph <path>) [--json]
   semspec spec --graph <file> --profile <file> <template.md>... [--check] [--json]
   semspec spec --workspace <file> --out <dir> [--roots <kind,...>] [--glossary <graph>] [--check] [--json]
   semspec check --graph <file> --profile <file> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict]
@@ -111,6 +116,7 @@ The eval-search command prints recall at 5 and MRR of the keyword and the hybrid
 The slice command prints the brief for a task on 1 node. See docs/reference/cli.md.
 The deliverables command lists the nodes that miss a deliverable of the profile. See docs/reference/cli.md.
 The coverage command reports the status of the conditions in a selection. It exits with 0, with 1 when --gate finds a condition, and with 2 for a wrong use. See docs/reference/cli.md.
+The diff command reports the nodes and conditions that the graph adds, changes or removes against a git revision or a second graph, with a Mermaid diagram. See docs/reference/cli.md.
 The spec command fills the marked sections of Markdown templates from the graph. See docs/guide/specs.md.
 The schema command writes 1 JSON Schema for each kind of the profile. See docs/reference/schemas.md.
 The export command writes the graph as RDF (turtle, jsonld), as SHACL shapes (shacl) or as a Cypher script (cypher).
@@ -389,6 +395,18 @@ export async function run(rawArgv: string[]): Promise<number> {
     } catch (e) {
       console.error((e as Error).message);
       return 2;
+    }
+  }
+  if (command === 'diff') {
+    try {
+      const args = parseDiffArgs(argv.slice(1));
+      const { reports, base, warnings } = diffInputs(args);
+      warnings.forEach((w) => console.error(`warning: ${w}`));
+      console.log(formatDiff(reports, base, args.json));
+      return 0;
+    } catch (e) {
+      console.error(e instanceof UsageError ? `${e.message}\n\n${USAGE}` : (e as Error).message);
+      return e instanceof UsageError ? 2 : 1;
     }
   }
   if (command === 'spec') {

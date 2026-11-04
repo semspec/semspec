@@ -5,7 +5,7 @@ title: Command line
 description: The commands and options of the semspec command.
 order: 1
 related: [getting-started, yaml-folder, workspace, export, schemas, mcp, gates, meaning-search, specs]
-documents: [req-build-info, req-serve, req-build-html, req-serve-live, req-node-source, cap-validate, req-validate-graph, req-validate-profile, req-mcp-serve, req-search-keyword, req-gate-check, req-context-slice, req-deliverables, req-embed-provider, req-embed-index, req-embed-hybrid, req-spec-markers, req-spec-check, req-spec-default, req-coverage-query, req-plugin-packages]
+documents: [req-build-info, req-serve, req-build-html, req-serve-live, req-node-source, cap-validate, req-validate-graph, req-validate-profile, req-mcp-serve, req-search-keyword, req-gate-check, req-context-slice, req-deliverables, req-embed-provider, req-embed-index, req-embed-hybrid, req-spec-markers, req-spec-check, req-spec-default, req-coverage-query, req-plugin-packages, req-graph-diff]
 ---
 ## Commands
 
@@ -25,6 +25,8 @@ semspec slice --graph <graph> --profile <profile> <id> [--depth <n>] [--budget <
 semspec slice --workspace <file> <id> [--in <graph>] [--depth <n>] [--budget <n>] [--json]
 semspec coverage --graph <graph> --profile <profile> [--scope <id>] [--kind <kind>]... [--lifecycle <state>]... [--delivery <value>]... [--status <value>]... [--marker <value>]... [--field <name>=<value>]... [--group <kind|field>] [--list <status|no-status|no-check|differ|stale>]... [--status-source authored|derived] [--limit <n>] [--gate <tone>]... [--json] [--exclude <pattern>]...
 semspec coverage --workspace <file> [--in <graph>] [same options]
+semspec diff --graph <graph> --profile <profile> (--base <revision> | --base-graph <path>) [--json] [--exclude <pattern>]...
+semspec diff --workspace <file> [--in <graph>] (--base <revision> | --base-graph <path>) [--json]
 semspec deliverables --graph <graph> --profile <profile> [--scope <id>] [--kind <kind>]... [--json]
 semspec deliverables --workspace <file> [--in <graph>] [--scope <id>] [--kind <kind>]... [--json]
 semspec spec --graph <graph> --profile <profile> <template.md>... [--check] [--json] [--exclude <pattern>]...
@@ -50,6 +52,7 @@ semspec version --json
 - `slice` prints the brief for a task on 1 node. See below.
 - `deliverables` lists the nodes that miss a deliverable of the profile. See below.
 - `coverage` reports the status of the conditions in a selection. See below.
+- `diff` reports the nodes and conditions that the graph adds, changes or removes against a base version, with a Mermaid diagram. See below.
 - `spec` fills the marked sections of Markdown templates from the graph, or writes default documents. See below.
 - `plugins` lists the plugins that the profile names. See below.
 - `schema` writes 1 JSON Schema for each kind of the profile. See [The schemas of the kinds](schemas.md).
@@ -172,6 +175,35 @@ The command exits with 0. With `--gate`, it exits with 1 when the selection has 
 ```
 semspec coverage --graph requirements/graph --profile requirements/profile.yaml --group capability
 semspec coverage --graph requirements/graph --profile requirements/profile.yaml --field area=core --list open --limit 10
+```
+
+## Diff
+
+`semspec diff` compares the current graph with the graph of a base version. It prints the nodes that the change adds, changes and removes, a Mermaid diagram of the affected part of the graph, and a table of the conditions with their status. The output is Markdown for the body of a pull request. The MCP tool `diff` gives the same answer. See [MCP server](mcp.md#diff).
+
+| Option | Meaning |
+| --- | --- |
+| `--base <revision>` | The base is a git revision of the repository of the graph, for example `origin/main`. The command reads the graph folder or the graph file at that revision with `git ls-tree` and `git show`, with the same profile and the same `--exclude` patterns. It writes no file. |
+| `--base-graph <path>` | The base is a second graph, a file or a folder. Give `--base` or `--base-graph`, not both. |
+| `--in <graph>` | With `--workspace`: report 1 graph. The default is all graphs, each under a heading with its label. `--base-graph` needs `--in`. |
+| `--json` | Print the answer as 1 line of JSON in place of Markdown. |
+| `--exclude <pattern>` | As for `build`. It applies to the current graph and to the base. |
+
+The report has these parts:
+
+1. A table of the added, changed and removed nodes. A change of a field, a link or a check of a node counts as a change of the node.
+2. One Mermaid flowchart for each connected part of the affected subgraph. The subgraph holds the added, changed and removed nodes, their direct neighbours and the edges among them. A condition and a check are never boxes. A removed node comes from the base graph.
+3. A table of the added and changed conditions, with owner, condition id, text as written, checks and status. With evidence, the status is the derived status with the outcome and the stale flag. Without evidence, it is the authored status. A table of the removed conditions follows.
+
+When the change adds, changes and removes no node, the report is 1 line, with no diagram and no table.
+
+The diagram follows the convention of `.github/pull_request_template.md`. A box has a short key and a line `%% key: node-id`. Its label is the label of its kind, a colon and the title. A profile can turn the label of a kind off with `diagramPrefix: false`. The shape of a box comes from `shape` of its kind, with the default parallelogram for the role `linked` and box for the other roles. See [The profile](profile.md). The classes `new`, `changed` and `removed` are the only colours. An edge has the name of its relation. A row has at most 4 boxes.
+
+The command exits with 0, with 1 when a revision or an input is not valid, and with 2 for a wrong use. A warning on stderr says when the graph does not exist at the revision. The base is then an empty graph. See [Gates](../guide/gates.md#the-change-report-in-a-pull-request).
+
+```
+semspec diff --graph requirements/graph --profile requirements/profile.yaml --base origin/main
+semspec diff --workspace semspec.workspace.yaml --in product --base v1.2.0 --json
 ```
 
 ## Spec

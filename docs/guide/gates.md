@@ -5,7 +5,7 @@ title: Gates
 description: Block a change that breaks the graph with semspec check, an agent hook, a pre-commit hook and a CI step.
 order: 8
 related: [cli, profile, specs]
-documents: [feat-harness, cap-gate, req-gate-check, req-gate-hooks, req-deliverables, req-spec-check, req-coverage-query]
+documents: [feat-harness, cap-gate, req-gate-check, req-gate-hooks, req-deliverables, req-spec-check, req-coverage-query, req-graph-diff]
 ---
 The command `semspec check` reads the graph and the profile with the rules of `build`. It exits with a code that a hook or a CI step can use. The examples on this page are copies for your project. Semspec installs none of them.
 
@@ -66,6 +66,16 @@ semspec coverage --graph <graph> --profile <profile> --field area=core --status 
 ```
 
 The exit code is 0 when no condition has such a tone, 1 when the gate fails, and 2 for a wrong use of the command. A condition with no status has no tone, so it never fails the gate. Run the command next to `semspec check` in a hook or a CI step. See [Command line](../reference/cli.md#coverage).
+
+## The change report in a pull request
+
+`semspec diff` writes the requirement part of a pull request body from the graph. It compares the graph of the branch with the graph at the base revision. The author pastes the output, or a CI step writes it. A change with no requirement node shows as a 1 line report, so the missing requirement is visible.
+
+```
+semspec diff --graph <graph> --profile <profile> --base origin/main
+```
+
+The output has a table of the nodes that the change adds, changes and removes, 1 Mermaid diagram for each connected part, and a table of the conditions with their status. Put it under the heading of the requirement graph in the body. Run the command after the tests, so that the status of each condition is the derived status of the fresh evidence. The agent can call the MCP tool `diff` with `base` for the same report. See [Command line](../reference/cli.md#diff).
 
 ## Agent hook
 
