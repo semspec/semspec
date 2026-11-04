@@ -30,6 +30,8 @@ acceptance:
   - id: outside
     text: "The command semspec signoff --commit makes the same isolated commit of the pending decisions outside the page."
     status: open
+  - id: patch
+    text: "The bar and the command semspec signoff --patch write the pending decisions as a patch against HEAD, with only the decision entries. git apply --cached applies it with no conflict on a clean node file, so a person can commit it with git in their own way."
   - id: verify
     text: "The check finds, for each sign-off entry, the commit that added it, and verifies it with git verify-commit and the allowed signers that the repository sets. An entry whose commit is not signed, or is signed by another person than the entry names, is an error."
     status: open
