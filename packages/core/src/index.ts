@@ -34,3 +34,4 @@ export * from './semantic.js';
 export * from './verification.js';
 export * from './evidence.js';
 export * from './diff.js';
+export * from './changes.js';

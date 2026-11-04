@@ -236,9 +236,9 @@ export function statusOf(index: Index, id: string, fields?: Filters['fields']): 
 
 // ---------- filters ----------
 
-type FacetKey = 'kinds' | 'lifecycles' | 'deliveries' | 'modules' | 'statuses' | 'markers';
+type FacetKey = 'kinds' | 'lifecycles' | 'deliveries' | 'modules' | 'statuses' | 'markers' | 'changes';
 const NODE_FIELD = { kinds: 'kind', lifecycles: 'lifecycle', deliveries: 'delivery' } as const;
-const FACET_KEYS: FacetKey[] = ['kinds', 'lifecycles', 'deliveries', 'modules', 'statuses', 'markers'];
+const FACET_KEYS: FacetKey[] = ['kinds', 'lifecycles', 'deliveries', 'modules', 'statuses', 'markers', 'changes'];
 
 // A node has a lifecycle when its kind is a hierarchy or linked kind. Parts and checks have none.
 const hasLifecycle = (index: Index, n: VNode): boolean => {
@@ -264,6 +264,7 @@ function facetValues(index: Index, n: VNode, key: string, f: Filters, skip?: str
   if (key.startsWith('field:')) return Array.from(fieldValues(index, key.slice(6), n.id));
   if (key === 'modules') return Array.from(groupsOf(index, n.id));
   if (key === 'markers') return [markerOf(index.profile.provenance, n.d)];
+  if (key === 'changes') return [n.change ?? 'unchanged'];
   if (key === 'statuses') return [statusOf(index, n.id, Object.fromEntries(activeOf(f.fields, skip))).value ?? ''];
   return [(n[NODE_FIELD[key as keyof typeof NODE_FIELD]] as string) || ''];
 }

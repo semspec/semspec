@@ -4,22 +4,47 @@
 // The summary is 1 component. The card and the hover popover of a node both use it,
 // so the 2 never drift apart.
 import { cn } from '@/lib/utils';
-import { Core, type Chip, type Kind, type NodeStatus, type StatusTone, type Summary } from '@/lib/core';
+import { CHANGE_LABEL, type ChangeValue } from '@semspec/core';
+import { Core, type Chip, type Kind, type NodeStatus, type StatusTone, type Summary, type VNode } from '@/lib/core';
 
 export const kindColor = (kind: Kind) => `var(--kind-${kind})`;
 
-// With `neutral`, the dot is grey. The status colour is on, and only the status tones colour a node.
+// With `neutral`, the dot is grey. The status colour or the Changes mode is on, and only its colours colour a node.
 export function KindDot({ kind, className, neutral }: { kind: Kind; className?: string; neutral?: boolean }) {
   return <span aria-hidden className={cn('inline-block size-2 shrink-0 rounded-full', className)} style={{ background: neutral ? 'var(--muted-foreground)' : kindColor(kind) }} />;
 }
 
-export function KindBadge({ kind, className }: { kind: Kind; className?: string }) {
+// The change of a node in the Changes mode: new, changed, removed or unchanged.
+export const changeOf = (n: Pick<VNode, 'change'> | undefined): ChangeValue => n?.change ?? 'unchanged';
+
+// The colour of a change. An unchanged node is muted.
+export const changeColor = (change: ChangeValue) => (change === 'unchanged' ? 'var(--muted-foreground)' : `var(--change-${change})`);
+
+// The style of the outline of a node in the Changes mode. A removed node has a dashed outline.
+export const changeBorder = (change: ChangeValue) => ({ borderColor: changeColor(change), borderWidth: 2, borderStyle: change === 'removed' ? ('dashed' as const) : ('solid' as const) });
+
+export function ChangeDot({ change, className }: { change: ChangeValue; className?: string }) {
+  return <span aria-hidden className={cn('inline-block size-2 shrink-0 rounded-full', change === 'removed' && 'border border-dashed bg-transparent', className)} style={change === 'removed' ? { borderColor: changeColor(change) } : { background: changeColor(change) }} />;
+}
+
+// The word of a change, in the colour of the change. An unchanged node shows no word.
+export function ChangeTag({ change, className }: { change: ChangeValue; className?: string }) {
+  if (change === 'unchanged') return null;
+  return (
+    <span data-change={change} className={cn('inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-[11px] leading-none font-medium', className)} style={{ color: changeColor(change), background: `color-mix(in oklab, ${changeColor(change)} 12%, transparent)` }}>
+      {CHANGE_LABEL[change]}
+    </span>
+  );
+}
+
+export function KindBadge({ kind, className, neutral }: { kind: Kind; className?: string; neutral?: boolean }) {
+  const color = neutral ? 'var(--muted-foreground)' : kindColor(kind);
   return (
     <span
       className={cn('inline-flex h-5 items-center gap-1.5 rounded-md px-1.5 text-[11px] font-medium', className)}
-      style={{ color: kindColor(kind), background: `color-mix(in oklab, ${kindColor(kind)} 14%, transparent)` }}
+      style={{ color, background: `color-mix(in oklab, ${color} 14%, transparent)` }}
     >
-      <KindDot kind={kind} />
+      <KindDot kind={kind} neutral={neutral} />
       {Core.KIND_LABEL[kind]}
     </span>
   );
@@ -59,16 +84,16 @@ export function CountBadge({ count, className }: { count: number; className?: st
 // The summary of a node: kind, title, id and the attribute chips. It shows no long text.
 // With a status, the border takes the colour of the status, a chip shows the share of good nodes
 // and the kind header turns neutral.
-export function NodeSummaryView({ summary, count, status, className }: { summary: Summary; count?: number; status?: NodeStatus; className?: string }) {
+export function NodeSummaryView({ summary, count, status, change, className }: { summary: Summary; count?: number; status?: NodeStatus; change?: ChangeValue; className?: string }) {
   return (
     <div
-      className={cn('flex w-full flex-col overflow-hidden rounded-lg border bg-card text-card-foreground', summary.muted && 'opacity-60', className)}
-      style={status ? { borderColor: toneColor(status.tone), borderWidth: 2 } : undefined}
+      className={cn('flex w-full flex-col overflow-hidden rounded-lg border bg-card text-card-foreground', (summary.muted || change === 'unchanged') && 'opacity-60', className)}
+      style={change ? changeBorder(change) : status ? { borderColor: toneColor(status.tone), borderWidth: 2 } : undefined}
     >
       <div
         className="flex h-6 items-center justify-between gap-2 px-2 text-[11px] font-semibold"
         style={
-          status
+          status || change
             ? { color: 'var(--muted-foreground)', background: 'var(--card)', borderBottom: '2px solid var(--border)' }
             : { color: kindColor(summary.kind), background: `color-mix(in oklab, ${kindColor(summary.kind)} 16%, var(--card))`, borderBottom: `2px solid ${kindColor(summary.kind)}` }
         }
@@ -82,8 +107,9 @@ export function NodeSummaryView({ summary, count, status, className }: { summary
         <div className="truncate font-mono text-[10px] text-muted-foreground" title={summary.id}>
           {summary.id}
         </div>
-        {(summary.chips.length > 0 || !!status?.total) && (
+        {(summary.chips.length > 0 || !!status?.total || (!!change && change !== 'unchanged')) && (
           <div className="flex flex-wrap gap-1 pt-0.5">
+            {change && <ChangeTag change={change} />}
             {status && <StatusChip status={status} />}
             {summary.chips.map((c, i) => (
               <ChipView key={i} chip={c} />

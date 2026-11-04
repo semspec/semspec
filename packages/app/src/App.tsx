@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 import { useMemo, useRef, useState, useEffect } from 'react';
-import { ArrowLeft, ChevronDown, Info, Layers, ListTree, Menu, Monitor, Moon, Network, Palette, RotateCcw, Sun, Table2, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, GitCompare, Info, Layers, ListTree, Menu, Monitor, Moon, Network, Palette, RotateCcw, Sun, Table2, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
@@ -17,7 +17,9 @@ import { KindDot } from '@/components/kind';
 import { TableView } from '@/components/table-view';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { TreePanel } from '@/components/tree-panel';
-import { incomingCrossLinks, kindColorCss, workspaceViews, type WorkspaceData } from '@semspec/core';
+import { BaseControl } from '@/components/base-control';
+import { incomingCrossLinks, kindColorCss, workspaceViews, type PageDiff, type WorkspaceData } from '@semspec/core';
+import { fetchDiff } from '@/lib/base-source';
 import { Core, setProfile, type Model } from '@/lib/core';
 import { usePhone } from '@/lib/use-phone';
 import { useTheme } from '@/lib/use-theme';
@@ -25,9 +27,27 @@ import type { ThemeChoice } from '@/lib/theme';
 import { useViewer, type View, type Viewer } from '@/lib/use-viewer';
 import { attachAddress } from '@/lib/address';
 import { useLiveError } from '@/lib/live';
-import { attachPersistence, hydrate, patchGraph, resetStored, setActive, useAppStore, type GraphState } from '@/lib/store';
+import { attachPersistence, graphOfView, hydrate, loadDiff, patchGraph, resetStored, setActive, useAppStore, type GraphState } from '@/lib/store';
 import { WorkspaceContext, type WorkspaceApi } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
+
+// The toggle of the Changes mode. Without a base it is off, and a tooltip says why.
+function ChangesToggle({ v }: { v: Viewer }) {
+  const hasDiff = useAppStore((s) => s.diff.base !== null && !!s.diff.graphs[graphOfView(v.graph)]);
+  const choose = useAppStore((s) => s.diff.choose);
+  const toggle = (
+    <Toggle variant="outline" size="sm" pressed={v.changes} disabled={!hasDiff} onPressedChange={v.setChanges} aria-label="Colour the nodes by change">
+      <GitCompare /> Changes
+    </Toggle>
+  );
+  if (hasDiff) return toggle;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className="inline-flex" data-testid="changes-disabled" />}>{toggle}</TooltipTrigger>
+      <TooltipContent>{choose ? 'The Changes mode needs a base. Pick a base to compare with.' : 'The Changes mode needs a base. Build the page with --base <revision>.'}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 function ScopeControl({ v }: { v: Viewer }) {
   if (v.scope?.type === 'node') {
@@ -156,13 +176,19 @@ interface Focus {
 }
 
 // The workspace state: the trail of jumps. The store holds the active view and the state of each view.
-export function App({ data }: { data: WorkspaceData }) {
+export function App({ data, diff }: { data: WorkspaceData; diff?: PageDiff }) {
   // The store loads the stored state and the hash once for each workspace, before the first render of a graph.
   const [loaded, setLoaded] = useState<WorkspaceData | null>(null);
   if (loaded !== data) {
-    hydrate(data);
+    hydrate(data, undefined, diff);
     setLoaded(data);
   }
+  // A new base reads the diff again from the server. The base comes from the choice, the link or the stored state.
+  const wanted = useAppStore((s) => s.base);
+  const shown = useAppStore((s) => s.diff.base);
+  useEffect(() => {
+    if (wanted !== shown) void loadDiff(fetchDiff);
+  }, [wanted, shown]);
   useEffect(() => {
     const detach = attachPersistence();
     const detachAddress = attachAddress();
@@ -369,6 +395,8 @@ function GraphApp({
                 <Palette /> {model.profile.status.label}
               </Toggle>
             )}
+            <ChangesToggle v={v} />
+            <BaseControl />
             <Tabs value={v.view} onValueChange={(val) => v.setView(val as View)}>
               <TabsList aria-label="View">
                 <TabsTrigger value="graph">Graph</TabsTrigger>
@@ -484,6 +512,7 @@ function PhoneHeader({
 }) {
   const { choice, setChoice } = useTheme();
   const status = model.profile.status;
+  const hasDiff = useAppStore((s) => s.diff.base !== null && !!s.diff.graphs[graphOfView(v.graph)]);
   return (
     <header className="flex shrink-0 flex-col gap-1.5 border-b bg-card px-2 py-1.5" data-testid="phone-header">
       <div className="flex items-center gap-1.5">
@@ -529,6 +558,9 @@ function PhoneHeader({
                 <Palette /> Colour by {status.label.toLowerCase()}
               </DropdownMenuCheckboxItem>
             )}
+            <DropdownMenuCheckboxItem checked={v.changes} disabled={!hasDiff} onCheckedChange={v.setChanges}>
+              <GitCompare /> Colour by change{hasDiff ? '' : ' (needs a base)'}
+            </DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuLabel>Theme</DropdownMenuLabel>
@@ -552,8 +584,9 @@ function PhoneHeader({
           <TabsTrigger value="table">Table</TabsTrigger>
         </TabsList>
       </Tabs>
-      <div className="flex min-w-0">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <ScopeControl v={v} />
+        <BaseControl className="max-md:h-10" />
       </div>
     </header>
   );

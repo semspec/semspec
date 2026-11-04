@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
-import { validateGraph, type Graph, type Profile } from '@semspec/core';
+import { baseProblem, validateGraph, type Graph, type Profile } from '@semspec/core';
 import { readInput } from './input';
 import { comparePaths, excludeMatcher, graphFromFiles, isExcluded, isGraphFile, parseInputText, readGraphFolder } from './yaml';
 
@@ -42,7 +42,8 @@ function checked(graph: Graph, profile: Profile, labels: string[], where: string
 // Reads the graph at a git revision. `graphPath` is the path of the current graph, a folder or a file, in the working tree.
 // The same profile and the same exclude patterns apply. A graph that does not exist at the revision is an empty graph, with a warning.
 export function readGraphAtRevision(graphPath: string, profile: Profile, exclude: string[], revision: string): { graph: Graph; warnings: string[] } {
-  if (!revision || revision.startsWith('-') || /[\u0000-\u001f]/.test(revision)) throw new Error(`The base revision "${revision}" is not valid.`);
+  const problem = baseProblem(revision);
+  if (problem) throw new Error(problem);
   const absolute = resolve(graphPath);
   const folder = isDirectory(absolute);
   const top = realpathSync(git(folder ? absolute : dirname(absolute), ['rev-parse', '--show-toplevel']).trim());
@@ -81,4 +82,12 @@ export function readGraphAtPath(path: string, profile: Profile, exclude: string[
   }
   if (exclude.length) warnings.push('The option --exclude has no effect because the base graph is a file, not a folder.');
   return { graph: checked(readInput(path, 'base graph') as Graph, profile, [], path, warnings), warnings };
+}
+
+// The branches and the tags of the repository of a graph path, for the choice of a base in the page.
+export function listRefs(graphPath: string): { branches: string[]; tags: string[] } {
+  const absolute = resolve(graphPath);
+  const cwd = isDirectory(absolute) ? absolute : dirname(absolute);
+  const names = (prefix: string): string[] => git(cwd, ['for-each-ref', '--format=%(refname:short)', prefix]).split('\n').map((l) => l.trim()).filter(Boolean);
+  return { branches: names('refs/heads'), tags: names('refs/tags') };
 }

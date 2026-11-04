@@ -21,7 +21,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { KindBadge, StatusDot, statusShare } from '@/components/kind';
+import { CHANGE_LABEL, CHANGE_VALUES } from '@semspec/core';
+import { ChangeDot, KindBadge, StatusDot, changeColor, changeOf, statusShare } from '@/components/kind';
 import { Core, type FieldFilterSpec, type Filters, type VNode } from '@/lib/core';
 import type { Viewer } from '@/lib/use-viewer';
 import { cn } from '@/lib/utils';
@@ -111,6 +112,28 @@ function statusColumn(index: Viewer['index'], fields: Filters['fields']): Column
   };
 }
 
+// The Change column of the Changes mode. It sorts in the order new, changed, removed, unchanged.
+function changeColumn(): ColumnDef<VNode> {
+  return {
+    id: 'change',
+    header: 'Change',
+    size: 104,
+    minSize: MIN_SIZE,
+    accessorFn: (n) => CHANGE_VALUES.indexOf(changeOf(n)),
+    cell: ({ row }) => {
+      const change = changeOf(row.original);
+      return (
+        <span className="inline-flex items-center gap-1.5" data-change={change} style={{ color: changeColor(change) }}>
+          <ChangeDot change={change} />
+          {CHANGE_LABEL[change]}
+        </span>
+      );
+    },
+    // The filter reads the label, for example "new".
+    filterFn: (row, _id, value: string) => CHANGE_LABEL[changeOf(row.original)].toLowerCase().includes(value.toLowerCase()),
+  };
+}
+
 // The values of a field filter on the node itself, with their labels.
 function fieldText(spec: FieldFilterSpec, n: VNode): string {
   return Core.filterValues(n.d[spec.field], spec.from).map((x) => spec.values?.[x] ?? Core.fieldLabel(spec.field, x)).join(', ');
@@ -171,7 +194,7 @@ export function TableView({ v, compact = false }: { v: Viewer; compact?: boolean
         size: 120,
         minSize: MIN_SIZE,
         accessorFn: (n) => Core.KIND_LABEL[n.kind],
-        cell: ({ row }) => <KindBadge kind={row.original.kind} />,
+        cell: ({ row }) => <KindBadge kind={row.original.kind} neutral={v.changes} />,
       },
       {
         id: 'id',
@@ -204,9 +227,10 @@ export function TableView({ v, compact = false }: { v: Viewer; compact?: boolean
       },
       ...(index.profile.fieldFilters ?? []).map(fieldColumn),
       ...(index.profile.status ? [statusColumn(index, v.filters.fields)] : []),
+      ...(v.changes ? [changeColumn()] : []),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [index, v.filters.fields],
+    [index, v.filters.fields, v.changes],
   );
 
   const minOf = useMemo(() => Object.fromEntries(columns.map((c) => [c.id!, c.minSize ?? MIN_SIZE])), [columns]);
@@ -260,6 +284,7 @@ export function TableView({ v, compact = false }: { v: Viewer; compact?: boolean
       ...(index.profile.fieldFilters ?? []).map((spec) => ({ label: spec.label, text: (n: VNode) => fieldText(spec, n) })),
       // The URLs of the links to outside tools, separated by spaces.
       ...(index.profile.externalLinks?.length ? [{ label: 'Links', text: (n: VNode) => Core.nodeLinks(n).map((l) => l.url).join(' ') }] : []),
+      ...(v.changes ? [{ label: 'Change', text: (n: VNode) => CHANGE_LABEL[changeOf(n)] }] : []),
       ...(index.profile.status?.values ?? []).map((x) => ({
         label: `${index.profile.status!.label}: ${x.label}`,
         text: (n: VNode) => Core.statusOf(index, n.id, v.filters.fields).counts[x.value] ?? '',
@@ -354,7 +379,8 @@ export function TableView({ v, compact = false }: { v: Viewer; compact?: boolean
                 key={r.id}
                 tabIndex={0}
                 data-state={v.selected === r.original.id ? 'selected' : undefined}
-                className="h-8 cursor-pointer"
+                className={cn('h-8 cursor-pointer', v.changes && changeOf(r.original) === 'unchanged' && 'opacity-60')}
+                style={v.changes ? { boxShadow: `inset 3px 0 0 ${changeColor(changeOf(r.original))}` } : undefined}
                 onClick={() => v.select(r.original.id)}
                 onKeyDown={(e) => e.key === 'Enter' && v.select(r.original.id)}
               >

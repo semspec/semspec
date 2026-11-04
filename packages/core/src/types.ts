@@ -428,6 +428,59 @@ export interface VNode {
   derivedStatus?: string;
   // The fields of the graph node that the details panel reads.
   d: Record<string, any>;
+  // The change against the base, set by the page in the Changes mode. A node with no value is unchanged.
+  change?: NodeChange;
+  // True for a node that the base has and the current graph lacks. The page adds it in the Changes mode.
+  removed?: boolean;
+}
+
+// The change of a node against a base: new, changed or removed. A node that is not in the diff is unchanged.
+export type NodeChange = 'new' | 'changed' | 'removed';
+
+// A field of a changed node. `base` and `value` are the JSON values of the base and of the current graph.
+export interface FieldChange {
+  field: string;
+  base?: unknown;
+  value?: unknown;
+}
+
+// A condition that the change adds, changes or removes. It sits under the id of its owner.
+export interface ConditionChange {
+  // The id of the condition node: the owner id, `#` and the name.
+  id: string;
+  name: string;
+  change: NodeChange;
+  text: string;
+  // The text and the status label of the base, for a changed condition.
+  baseText?: string;
+  status: string | null;
+  baseStatus?: string | null;
+  checks: string[];
+}
+
+// The change of 1 graph against its base, as the page holds it. It lists only the changed items.
+export interface GraphDiff {
+  // The change of each node and condition that is new or changed, and of each removed node, by id.
+  nodes: Record<string, NodeChange>;
+  // The removed nodes with their fields from the base.
+  removed: VNode[];
+  // The edges of the base that touch a removed node.
+  removedEdges: VEdge[];
+  // The changed fields of each changed node, by id.
+  fields: Record<string, FieldChange[]>;
+  // The condition changes, by the id of the owner.
+  conditions: Record<string, ConditionChange[]>;
+}
+
+// The diff part of a page: the base, whether the page can choose another base and the diff of each graph, by graph id.
+export interface PageDiff {
+  base: string | null;
+  choose: boolean;
+  graphs: Record<string, GraphDiff>;
+  // The warnings of the base reader.
+  warnings?: string[];
+  // Set when the base cannot be read.
+  error?: string;
 }
 
 export interface VEdge {
@@ -493,6 +546,8 @@ export interface Filters {
   markers?: string[];
   // The selected values of each field filter, by field. '' selects the nodes without a value.
   fields?: Record<string, string[]>;
+  // The selected changes of the Changes mode: new, changed, removed or unchanged.
+  changes?: string[];
 }
 
 export interface Walk {

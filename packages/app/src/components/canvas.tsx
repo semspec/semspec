@@ -24,7 +24,8 @@ import { ChevronsRight, ChevronsLeft, EyeOff, LayoutGrid, Maximize2, Undo2, Wayp
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { CountBadge, KindDot, NodeSummaryView, StatusDot, kindColor, statusShare, toneColor } from '@/components/kind';
+import { CHANGE_VALUES, CHANGE_LABEL, type ChangeValue } from '@semspec/core';
+import { ChangeDot, ChangeTag, CountBadge, KindDot, NodeSummaryView, StatusDot, changeBorder, changeColor, changeOf, kindColor, statusShare, toneColor } from '@/components/kind';
 import { Core, type Kind, type NodeStatus, type Summary, type VEdge } from '@/lib/core';
 import { SIZE, layered, placeNear, type Mode, type Pos } from '@/lib/layout';
 import { LAYOUTS, boundsOf, facingSides, findContainers, forceLayout, grouped, moveWithMembers, rectsOf, type GroupBy, type LayoutName } from '@/lib/layouts';
@@ -44,6 +45,8 @@ interface NodeData extends Record<string, unknown> {
   dim: boolean;
   // Set when the canvas colours the nodes by status.
   status?: NodeStatus;
+  // Set in the Changes mode.
+  change?: ChangeValue;
 }
 
 const hidden = 'size-1! min-h-0! min-w-0! border-0! bg-transparent!';
@@ -74,19 +77,20 @@ function Handles() {
 // A plain node of the Graph view. With a status, the border takes the colour of the status and
 // the pill shows the share of good nodes.
 function PillNode({ data }: NodeProps<Node<NodeData>>) {
-  const { summary, badge, selected, dim, status } = data;
+  const { summary, badge, selected, dim, status, change } = data;
   return (
     <div
       className={cn(
         'relative flex h-8 w-[230px] items-center gap-2 rounded-full border bg-card px-3 text-[13px] shadow-xs transition-opacity',
         selected && 'ring-2 ring-ring',
         dim && 'opacity-25',
-        summary.muted && 'opacity-60',
+        (summary.muted || change === 'unchanged') && 'opacity-60',
       )}
-      style={status ? { borderColor: toneColor(status.tone), borderWidth: 2 } : { borderColor: `color-mix(in oklab, ${kindColor(summary.kind)} 55%, var(--border))` }}
+      style={change ? changeBorder(change) : status ? { borderColor: toneColor(status.tone), borderWidth: 2 } : { borderColor: `color-mix(in oklab, ${kindColor(summary.kind)} 55%, var(--border))` }}
     >
-      <KindDot kind={summary.kind} className="size-2.5" neutral={!!status} />
+      <KindDot kind={summary.kind} className="size-2.5" neutral={!!status || !!change} />
       <span className={cn('min-w-0 flex-1 truncate', summary.muted && 'line-through')}>{summary.title}</span>
+      {change && <ChangeTag change={change} className="h-4 px-1 text-[10px]" />}
       {!!status?.total && (
         <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground tabular-nums">
           <StatusDot tone={status.tone} />
@@ -101,12 +105,12 @@ function PillNode({ data }: NodeProps<Node<NodeData>>) {
 
 // A card of the Cards view. Far from the canvas it collapses to a dot with a short label.
 function CardNode({ data }: NodeProps<Node<NodeData>>) {
-  const { summary, badge, selected, dim, status } = data;
+  const { summary, badge, selected, dim, status, change } = data;
   const far = useStore((s) => s.transform[2] < 0.5);
   if (far) {
     return (
       <div className={cn('relative flex h-[120px] w-[232px] items-center gap-3 transition-opacity', dim && 'opacity-25')}>
-        <span className="size-9 shrink-0 rounded-full" style={{ background: status ? toneColor(status.tone) : kindColor(summary.kind), outline: selected ? '3px solid var(--ring)' : undefined }} />
+        <span className="size-9 shrink-0 rounded-full" style={{ background: change ? changeColor(change) : status ? toneColor(status.tone) : kindColor(summary.kind), outline: selected ? '3px solid var(--ring)' : undefined, opacity: change === 'unchanged' ? 0.6 : undefined }} />
         <span className="truncate text-2xl font-medium">{summary.title.slice(0, 18)}</span>
         <CountBadge count={badge} className="absolute top-8 left-6 h-6 min-w-6 text-sm" />
         <Handles />
@@ -115,7 +119,7 @@ function CardNode({ data }: NodeProps<Node<NodeData>>) {
   }
   return (
     <div className={cn('relative w-[232px] rounded-lg transition-opacity', selected && 'ring-2 ring-ring', dim && 'opacity-25')}>
-      <NodeSummaryView summary={summary} count={badge} status={status} />
+      <NodeSummaryView summary={summary} count={badge} status={status} change={change} />
       <Handles />
     </div>
   );
@@ -123,16 +127,17 @@ function CardNode({ data }: NodeProps<Node<NodeData>>) {
 
 // A container of the grouped layout: a title bar in the style of a pill, and a frame around the members.
 function ContainerNode({ data }: NodeProps<Node<NodeData>>) {
-  const { summary, badge, selected, dim, status } = data;
-  const color = status ? toneColor(status.tone) : kindColor(summary.kind);
+  const { summary, badge, selected, dim, status, change } = data;
+  const color = change ? changeColor(change) : status ? toneColor(status.tone) : kindColor(summary.kind);
   return (
     <div
-      className={cn('relative size-full rounded-xl border-2 border-dashed transition-opacity', selected && 'ring-2 ring-ring', dim && 'opacity-25', summary.muted && 'opacity-60')}
+      className={cn('relative size-full rounded-xl border-2 border-dashed transition-opacity', selected && 'ring-2 ring-ring', dim && 'opacity-25', (summary.muted || change === 'unchanged') && 'opacity-60')}
       style={{ borderColor: `color-mix(in oklab, ${color} 60%, var(--border))`, background: `color-mix(in oklab, ${color} 6%, transparent)` }}
     >
       <div className="flex h-8 items-center gap-2 px-3 text-[13px] font-medium">
-        <KindDot kind={summary.kind} className="size-2.5" neutral={!!status} />
+        <KindDot kind={summary.kind} className="size-2.5" neutral={!!status || !!change} />
         <span className={cn('min-w-0 flex-1 truncate', summary.muted && 'line-through')}>{summary.title}</span>
+        {change && <ChangeTag change={change} className="h-4 px-1 text-[10px]" />}
         {!!status?.total && (
           <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground tabular-nums">
             <StatusDot tone={status.tone} />
@@ -263,10 +268,11 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
             selected: id === selected,
             dim: !!neighbours && id !== selected && !neighbours.has(id),
             status: v.statusColour ? Core.statusOf(index, id, v.filters.fields) : undefined,
+            change: v.changes ? changeOf(n) : undefined,
           },
         };
       }),
-    [ids, index, mode, rects, containers, selected, neighbours, v.canvasSet, v.statusColour, v.filters.fields],
+    [ids, index, mode, rects, containers, selected, neighbours, v.canvasSet, v.statusColour, v.changes, v.filters.fields],
   );
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<NodeData>>(derived);
   useEffect(() => setNodes(derived), [derived, setNodes]);
@@ -304,11 +310,17 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
           labelStyle: { fontSize: 11, fill: 'var(--muted-foreground)' },
           labelBgStyle: { fill: 'var(--background)', fillOpacity: 0.85 },
           labelBgPadding: [4, 2],
-          style: { stroke: 'var(--muted-foreground)', strokeOpacity: dim ? 0.12 : touches ? 0.9 : 0.45, strokeWidth: chosen ? 2.6 : touches ? 1.6 : 1.1 },
+          style: {
+            stroke: 'var(--muted-foreground)',
+            strokeOpacity: dim ? 0.12 : touches ? 0.9 : 0.45,
+            strokeWidth: chosen ? 2.6 : touches ? 1.6 : 1.1,
+            // An edge of a removed node comes from the base, so it is dashed.
+            ...(v.changes && (index.byId.get(e.s)?.removed || index.byId.get(e.t)?.removed) ? { strokeDasharray: '5 4' } : {}),
+          },
           ...(down ? { markerStart: marker } : { markerEnd: marker }),
         }];
       }),
-    [edges, hovered, selected, v.selectedEdge, neighbours, showAll, layout, containers, rects],
+    [edges, hovered, selected, v.selectedEdge, neighbours, showAll, layout, containers, rects, v.changes, index],
   );
 
   // Fit keeps the text readable: the zoom never goes below 0.7 (0.2 on a phone). A canvas that is larger than the
@@ -449,7 +461,7 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
       <Controls showInteractive={false} position="bottom-left" className="mb-9" />
       {!phone && <MiniMap pannable zoomable position="bottom-right" nodeColor={(n) => {
           const d = n.data as NodeData;
-          return d.status ? toneColor(d.status.tone) : kindColor(d.kind);
+          return d.change ? changeColor(d.change) : d.status ? toneColor(d.status.tone) : kindColor(d.kind);
         }} nodeStrokeWidth={0} nodeBorderRadius={4} className="rounded-md! border! bg-card!" maskColor="color-mix(in oklab, var(--foreground) 8%, transparent)" />}
       <Panel position="top-left" className="flex items-center gap-1.5 rounded-lg border bg-card/95 p-1 shadow-xs max-md:max-w-[calc(100%-1.5rem)] max-md:flex-wrap">
         {tool('Re-layout the canvas', <LayoutGrid />, v.relayout)}
@@ -484,7 +496,14 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
           </div>
         )}
         <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-lg border bg-card/95 px-2.5 py-1 text-[11px] shadow-xs max-md:hidden">
-          {v.statusColour && Core.profile.status
+          {v.changes
+            ? CHANGE_VALUES.map((x) => (
+                <span key={x} className="inline-flex items-center gap-1.5" data-legend="change">
+                  <ChangeDot change={x} />
+                  {CHANGE_LABEL[x]}
+                </span>
+              ))
+            : v.statusColour && Core.profile.status
             ? Core.profile.status.values.map((x) => (
                 <span key={x.value} className="inline-flex items-center gap-1.5">
                   <StatusDot tone={x.tone} />

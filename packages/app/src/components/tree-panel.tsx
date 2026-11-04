@@ -5,7 +5,8 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Search, TriangleAlert } from 'lucide-react';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { KindDot } from '@/components/kind';
+import { ChangeDot, ChangeTag, KindDot, changeOf } from '@/components/kind';
+import type { ChangeValue } from '@semspec/core';
 import { Core, type Index, type VNode } from '@/lib/core';
 import type { Viewer } from '@/lib/use-viewer';
 import { cn } from '@/lib/utils';
@@ -90,10 +91,12 @@ const Row = memo(function Row(props: {
   isScope: boolean;
   isSelected: boolean;
   q: string;
+  // The change of the node in the Changes mode. It is undefined when the mode is off.
+  change?: ChangeValue;
   onToggle: () => void;
   onPick: () => void;
 }) {
-  const { n, depth, open, hasKids, kidCount, isScope, isSelected, q } = props;
+  const { n, depth, open, hasKids, kidCount, isScope, isSelected, q, change } = props;
   const muted = n.lifecycle === 'withdrawn' || n.lifecycle === 'superseded';
   return (
     <div
@@ -113,10 +116,11 @@ const Row = memo(function Row(props: {
         <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} />
       </button>
       <button type="button" onClick={props.onPick} className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <KindDot kind={n.kind} />
-        <span className={cn('truncate', muted && 'text-muted-foreground line-through')}>
+        {change ? <ChangeDot change={change} /> : <KindDot kind={n.kind} />}
+        <span className={cn('truncate', (muted || change === 'unchanged') && 'text-muted-foreground', muted && 'line-through', change === 'removed' && 'italic')}>
           <Highlight text={n.title} q={q} />
         </span>
+        {change && <ChangeTag change={change} className="h-4 px-1 text-[10px]" />}
       </button>
       {kidCount > 0 && <span className="ml-1 shrink-0 rounded-full bg-muted px-1.5 text-[10px] leading-4 text-muted-foreground tabular-nums">{kidCount}</span>}
     </div>
@@ -174,6 +178,7 @@ export function TreePanel({ v }: { v: Viewer }) {
             isScope={v.scope?.type === 'node' && v.scope.id === id}
             isSelected={v.selected === id}
             q={q}
+            change={v.changes ? changeOf(n) : undefined}
             onToggle={() => v.toggleOpen(id)}
             onPick={() => v.setScope({ type: 'node', id })}
           />

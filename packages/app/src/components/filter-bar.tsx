@@ -11,12 +11,13 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { KindDot, StatusDot } from '@/components/kind';
+import { CHANGE_LABEL, CHANGE_VALUES, type ChangeValue } from '@semspec/core';
+import { ChangeDot, KindDot, StatusDot } from '@/components/kind';
 import { Core, type Filters, type Kind, type StatusTone, type Vocabulary } from '@/lib/core';
 import { EMPTY_FILTERS, type Viewer } from '@/lib/use-viewer';
 
 // A built-in facet, or "field:" and the field of a field filter of the profile.
-type FacetKey = 'kinds' | 'lifecycles' | 'deliveries' | 'modules' | 'statuses' | 'markers' | `field:${string}`;
+type FacetKey = 'kinds' | 'lifecycles' | 'deliveries' | 'modules' | 'statuses' | 'markers' | 'changes' | `field:${string}`;
 interface Option {
   value: string;
   label: string;
@@ -24,6 +25,7 @@ interface Option {
   count: number;
   kind?: Kind;
   tone?: StatusTone | null;
+  change?: ChangeValue;
   group?: string;
 }
 
@@ -66,6 +68,7 @@ const BASE_FACETS: { key: FacetKey; label: string }[] = [
   { key: 'modules', label: 'Group' },
   { key: 'statuses', label: 'Status' },
   { key: 'markers', label: 'Provenance' },
+  { key: 'changes', label: 'Change' },
 ];
 
 export function FilterBar({ v }: { v: Viewer }) {
@@ -80,7 +83,7 @@ export function FilterBar({ v }: { v: Viewer }) {
   // The profile can add a filter for any list field or text field.
   const fieldFilters = v.model.profile.fieldFilters ?? [];
   const FACETS: { key: FacetKey; label: string }[] = [
-    ...BASE_FACETS.filter((f) => (f.key !== 'lifecycles' || v.model.profile.lifecycle?.field) && (f.key !== 'deliveries' || v.model.profile.fields.delivery) && (f.key !== 'modules' || group) && (f.key !== 'statuses' || status) && (f.key !== 'markers' || provenance?.marker)).map((f) =>
+    ...BASE_FACETS.filter((f) => (f.key !== 'lifecycles' || v.model.profile.lifecycle?.field) && (f.key !== 'deliveries' || v.model.profile.fields.delivery) && (f.key !== 'modules' || group) && (f.key !== 'statuses' || status) && (f.key !== 'changes' || v.changes) && (f.key !== 'markers' || provenance?.marker)).map((f) =>
       f.key === 'modules' && group ? { ...f, label: group.groupLabel } : f.key === 'statuses' && status ? { ...f, label: status.label } : f.key === 'markers' ? { ...f, label: Core.provenanceLabel() } : f,
     ),
     ...fieldFilters.map((f) => ({ key: `field:${f.field}` as FacetKey, label: f.label })),
@@ -115,6 +118,9 @@ export function FilterBar({ v }: { v: Viewer }) {
         list = [...status!.values.map((x) => ({ value: x.value, label: x.label, tone: x.tone })), { value: '', label: 'None', tone: null }]
           .filter((x) => values.has(x.value))
           .map((x) => ({ ...x, count: counts.get(x.value) ?? 0 }));
+      } else if (key === 'changes') {
+        // All 4 values show, in the order of the legend, so the counts line up from one scope to the next.
+        list = CHANGE_VALUES.map((x) => ({ value: x, label: CHANGE_LABEL[x], change: x, count: counts.get(x) ?? 0 }));
       } else if (key === 'markers' && Core.markerScheme()) {
         list = codedList(Core.markerScheme()!, Array.from(values), counts);
       } else if (key === 'lifecycles' && Core.schemeOf(v.model.profile.lifecycle.field)) {
@@ -204,6 +210,7 @@ export function FilterBar({ v }: { v: Viewer }) {
                             <Checkbox checked={selected.includes(o.value)} tabIndex={-1} aria-hidden className="pointer-events-none" />
                             {o.kind && <KindDot kind={o.kind} />}
                             {o.tone !== undefined && <StatusDot tone={o.tone} />}
+                            {o.change && <ChangeDot change={o.change} />}
                             <span>{o.label}</span>
                             {o.hint && <span className="font-mono text-[10px] text-muted-foreground">{o.hint}</span>}
                             {/* The shortcut slot hides the check icon of CommandItem, so the count is the only right-aligned element. */}

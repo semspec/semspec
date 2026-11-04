@@ -10,10 +10,10 @@ documents: [req-build-info, req-serve, req-build-html, req-serve-live, req-node-
 ## Commands
 
 ```
-semspec serve --graph <graph> --profile <profile> [--port 4173] [--host 127.0.0.1] [--exclude <pattern>]...
-semspec build --graph <graph> --profile <profile> --out explorer.html [--exclude <pattern>]... [--sources]
-semspec serve --workspace <file> [--port 4173] [--host 127.0.0.1]
-semspec build --workspace <file> --out workspace.html [--sources]
+semspec serve --graph <graph> --profile <profile> [--port 4173] [--host 127.0.0.1] [--exclude <pattern>]... [--base <revision>]
+semspec build --graph <graph> --profile <profile> --out explorer.html [--exclude <pattern>]... [--base <revision>] [--sources]
+semspec serve --workspace <file> [--port 4173] [--host 127.0.0.1] [--base <revision>]
+semspec build --workspace <file> --out workspace.html [--base <revision>] [--sources]
 semspec mcp --graph <graph> --profile <profile> [--exclude <pattern>]...
 semspec mcp --workspace <file>
 semspec search --graph <graph> --profile <profile> "<query>" [--kind <kind>]... [--scope <id>] [--limit <n>] [--mode keyword|hybrid|vector] [--json] [--exclude <pattern>]...
@@ -43,6 +43,7 @@ semspec version --json
 
 - `serve` starts a server on localhost. It reads both inputs again on each page load. It also watches the files and reloads the open pages. See [Live reload](#live-reload).
 - `build` writes 1 HTML file. The file has the data, the script and the style inline. It opens from disk and makes no network request. The option `--sources` puts the text of the source files into the file. See [The Source section](#the-source-section).
+- `--base <revision>` sets the base of the Changes mode of the page. It is a git revision of the repository of the graph. With a workspace, each graph is compared with the base. `build --base` embeds the change of each node, so the page shows the base and has no choice of a base. `serve --base` computes the change on each page request. A served page also lists the branches and the tags of the repository (`GET /api/refs`), takes a revision in a field, and reads the change of a new base (`GET /api/diff?base=<revision>`). A request of the page with `?base=<revision>` sets the base for that page. A base that starts with `-` or holds a control character is refused. A command with a base that git cannot read stops with a message. See [The Changes mode of the page](../guide/gates.md#the-changes-mode-of-the-page).
 - The page has a Light, Dark and System switch in the header. It keeps the choice in the browser storage of the viewer.
 - `mcp` serves the graph or the workspace to an AI agent over the Model Context Protocol on stdio. See [MCP server](mcp.md).
 - `check` validates the inputs and the gates of the profile, and exits with a code for a hook or a CI step. See below.

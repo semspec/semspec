@@ -6,7 +6,7 @@
 import { buildModel } from './model.js';
 import { kindOf, normalise, withDefaultKind } from './profile.js';
 import { escapeMd } from './spec.js';
-import { DIAGRAM_SHAPES, type DiagramShape, type Graph, type Model, type Profile, type ProfileInput, type Role, type VNode } from './types.js';
+import { DIAGRAM_SHAPES, type ConditionChange, type DiagramShape, type FieldChange, type Graph, type GraphDiff, type Model, type NodeChange, type Profile, type ProfileInput, type Role, type VEdge, type VNode } from './types.js';
 
 export type DiffChange = 'added' | 'changed' | 'removed';
 
@@ -100,6 +100,8 @@ interface Side {
   model: Model;
   // The text of each node of the graph file, by id, without the evidence fields.
   raw: Map<string, string>;
+  // The node of the graph file, by id, without the evidence fields.
+  fields: Map<string, Record<string, any>>;
   boxes: Map<string, VNode>;
   conditions: Map<string, VNode>;
 }
@@ -108,10 +110,12 @@ function sideOf(graph: Graph, input: ProfileInput): Side {
   const P = normalise(input);
   const model = buildModel(graph, input);
   const raw = new Map<string, string>();
+  const fields = new Map<string, Record<string, any>>();
   for (const n of withDefaultKind(P.source, ((graph[P.source.nodes] as Record<string, any>[]) ?? []) as Record<string, any>[])) {
     const copy: Record<string, any> = { ...n };
     for (const part of P.parts!) if (Array.isArray(copy[part.field])) copy[part.field] = copy[part.field].map(withoutEvidence);
     raw.set(String(n[P.source.id]), stable(copy));
+    fields.set(String(n[P.source.id]), copy);
   }
   const partKinds = new Set(P.parts!.map((p) => p.kind));
   const boxes = new Map<string, VNode>();
@@ -120,7 +124,7 @@ function sideOf(graph: Graph, input: ProfileInput): Side {
     if (partKinds.has(n.kind)) conditions.set(n.id, n);
     else if (n.kind !== P.checks!.kind) boxes.set(n.id, n);
   }
-  return { model, raw, boxes, conditions };
+  return { model, raw, fields, boxes, conditions };
 }
 
 // The text that tells whether a box changed. A node of the graph file counts with all its fields, links and checks.
@@ -263,14 +267,8 @@ function diagramFor(P: Profile, members: Drawn[], edges: DrawnEdge[], order: (n:
 
 // ---------- the report ----------
 
-// Compares the graph of the base version with the current graph. Both use the profile of the current graph.
-// A base graph is read as authored. The current graph can hold evidence, and then its status is the derived status.
-export function diffGraphs(base: Graph, current: Graph, input: ProfileInput): DiffResult {
-  const P = normalise(input);
-  const b = sideOf(base, input);
-  const c = sideOf(current, input);
-  const kindOrder = (n: VNode) => P.kinds.findIndex((k) => k.id === n.kind);
-
+// The changes of the boxes and of the conditions between 2 sides. `change` has the boxes only.
+function classify(P: Profile, b: Side, c: Side): { change: Map<string, DiffChange>; nodes: DiffNode[]; conditions: DiffCondition[] } {
   const change = new Map<string, DiffChange>();
   for (const [id, n] of c.boxes) {
     const was = b.boxes.get(id);
@@ -293,6 +291,21 @@ export function diffGraphs(base: Graph, current: Graph, input: ProfileInput): Di
     else if (conditionSignature(was) !== conditionSignature(n)) conditions.push(conditionOf(P, c, n, 'changed'));
   }
   for (const [id, n] of b.conditions) if (!c.conditions.has(id)) conditions.push(conditionOf(P, b, n, 'removed'));
+
+  return { change, nodes, conditions };
+}
+
+
+
+// Compares the graph of the base version with the current graph. Both use the profile of the current graph.
+// A base graph is read as authored. The current graph can hold evidence, and then its status is the derived status.
+export function diffGraphs(base: Graph, current: Graph, input: ProfileInput): DiffResult {
+  const P = normalise(input);
+  const b = sideOf(base, input);
+  const c = sideOf(current, input);
+  const kindOrder = (n: VNode) => P.kinds.findIndex((k) => k.id === n.kind);
+
+  const { change, nodes, conditions } = classify(P, b, c);
 
   // A condition that the change adds, changes or removes is part of the change, even when its owner has no other change.
   if (!nodes.length && !conditions.length) return { none: true, nodes: [], conditions: [], diagrams: [] };
@@ -348,4 +361,61 @@ export function diffMarkdown(result: DiffResult): string {
 export function diffMarkdownAll(results: { id: string; label: string; result: DiffResult }[]): string {
   if (results.length === 1) return diffMarkdown(results[0].result);
   return results.map((r) => `### ${cell(r.label)}\n\n${diffMarkdown(r.result)}`).join('\n');
+}
+
+// ---------- the diff of the page ----------
+
+const PAGE_CHANGE: Record<DiffChange, NodeChange> = { added: 'new', changed: 'changed', removed: 'removed' };
+
+// The fields that differ between the 2 nodes of the graph file. A condition field has its own list.
+function fieldChanges(was: Record<string, any> | undefined, now: Record<string, any> | undefined, skip: Set<string>): FieldChange[] {
+  if (!was || !now) return [];
+  const out: FieldChange[] = [];
+  for (const field of [...new Set([...Object.keys(was), ...Object.keys(now)])].sort()) {
+    if (skip.has(field) || stable(was[field]) === stable(now[field])) continue;
+    out.push({ field, ...(was[field] === undefined ? {} : { base: was[field] }), ...(now[field] === undefined ? {} : { value: now[field] }) });
+  }
+  return out;
+}
+
+// The diff of 1 graph for the page: the change of each node, the removed nodes with their base fields and edges,
+// the changed fields of each changed node, and the condition changes. It holds only the changed items.
+// It uses the same comparison as diffGraphs, so the page and the report never differ.
+export function graphDiff(base: Graph, current: Graph, input: ProfileInput): GraphDiff {
+  const P = normalise(input);
+  const b = sideOf(base, input);
+  const c = sideOf(current, input);
+  const { change, conditions } = classify(P, b, c);
+  const nodes: Record<string, NodeChange> = {};
+  for (const [id, ch] of change) nodes[id] = PAGE_CHANGE[ch];
+  const parts = new Set(P.parts!.map((p) => p.field));
+  const fields: Record<string, FieldChange[]> = {};
+  for (const [id, ch] of change) {
+    if (ch !== 'changed') continue;
+    const list = fieldChanges(b.fields.get(id), c.fields.get(id), parts);
+    if (list.length) fields[id] = list;
+  }
+  const byOwner: Record<string, ConditionChange[]> = {};
+  for (const cond of conditions) {
+    if (cond.change !== 'removed') nodes[cond.id] = PAGE_CHANGE[cond.change];
+    const was = cond.change === 'changed' ? b.conditions.get(cond.id) : undefined;
+    const before = was ? conditionOf(P, b, was, 'changed') : undefined;
+    const item: ConditionChange = {
+      id: cond.id,
+      name: cond.name,
+      change: PAGE_CHANGE[cond.change],
+      text: cond.text,
+      ...(before ? { baseText: before.text, baseStatus: before.statusLabel } : {}),
+      status: cond.statusLabel,
+      checks: cond.checks,
+    };
+    (byOwner[cond.owner] ??= []).push(item);
+  }
+  // The conditions of an owner are in the order new, changed, removed, then by name.
+  const order: NodeChange[] = ['new', 'changed', 'removed'];
+  for (const list of Object.values(byOwner)) list.sort((x, y) => order.indexOf(x.change) - order.indexOf(y.change) || (x.name < y.name ? -1 : x.name > y.name ? 1 : 0));
+  const removedIds = [...change].filter(([, ch]) => ch === 'removed').map(([id]) => id);
+  const removed = removedIds.map((id) => b.boxes.get(id)!);
+  const removedEdges: VEdge[] = b.model.edges.filter((e) => (change.get(e.s) === 'removed' || change.get(e.t) === 'removed') && b.boxes.has(e.s) && b.boxes.has(e.t));
+  return { nodes, removed, removedEdges, fields, conditions: byOwner };
 }

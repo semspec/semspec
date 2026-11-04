@@ -1,0 +1,380 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The Semspec Authors
+// DOM tests of the Changes mode: the base, the colours, the removed nodes, the details, the Change filter and the state.
+// The base graph of the tests is the product fixture with 4 edits: 1 node is new, 1 is changed, 1 is removed, and 1 has changed conditions.
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { buildModel, graphDiff, type Graph, type PageDiff, type ProfileInput, type WorkspaceData } from '@semspec/core';
+import { App } from '@/App';
+import { formatLink, parseLink } from '@/lib/link';
+import { useAppStore } from '@/lib/store';
+import { flowNode, installStorage, pickInTree, settle, storedState, wait } from './harness';
+import { setPhone } from './setup';
+
+const dir = `${process.cwd()}/fixtures/product/`;
+const profile = JSON.parse(readFileSync(`${dir}profile.json`, 'utf8')) as ProfileInput;
+const current = JSON.parse(readFileSync(`${dir}graph.json`, 'utf8')) as Graph;
+
+// The base: no 3DS story, an older text of the synonyms story, an old story that the graph lacks, and other conditions of the card story.
+const base = (): Graph => ({
+  nodes: [
+    ...(current.nodes as Record<string, any>[])
+      .filter((n) => n.id !== 'story-pay-by-card-3ds')
+      .map((n) =>
+        n.id === 'story-search-synonyms'
+          ? { ...n, summary: 'The search ignores synonyms.' }
+          : n.id === 'story-pay-by-card'
+            ? { ...n, priority: 'low', scenarios: [{ key: 'declined', text: 'A declined card shows nothing.', result: 'fail' }, { key: 'refunded', text: 'A refund returns the money.' }] }
+            : n,
+      ),
+    { id: 'story-old-wallet', kind: 'story', name: 'Old wallet', summary: 'The buyer pays from a wallet.', epics: ['epic-checkout'], follows: ['story-pay-by-card'] },
+  ],
+});
+
+const model = buildModel(current, profile);
+const workspace: WorkspaceData = { title: 'changes', graphs: [{ id: 'main', label: model.profile.project, model }] };
+const diffPart = (over: Partial<PageDiff> = {}): PageDiff => ({ base: 'main', choose: false, graphs: { main: graphDiff(base(), current, profile) }, ...over });
+
+function renderChanges(diff?: PageDiff) {
+  setPhone(false);
+  return render(<App data={workspace} diff={diff} />);
+}
+
+const toggle = () => screen.getByRole('button', { name: 'Colour the nodes by change' });
+const border = (id: string) => (flowNode(id).firstElementChild as HTMLElement).style;
+const userSetup = () => userEvent.setup();
+
+async function openChanges(diff: PageDiff = diffPart()) {
+  const r = renderChanges(diff);
+  await pickInTree('epic-checkout');
+  await userSetup().click(toggle());
+  await settle();
+  return r;
+}
+
+let store: Map<string, string>;
+beforeEach(() => {
+  store = installStorage();
+  window.history.replaceState(null, '', '/');
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => ({ x: 0, y: 0, left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, toJSON: () => ({}) }) as DOMRect);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('req-graph-diff-view: base', () => {
+  it('disables the Changes toggle with a tooltip that says why when the page has no base', async () => {
+    renderChanges();
+    expect((toggle() as HTMLButtonElement).disabled).toBe(true);
+    await userSetup().hover(screen.getByTestId('changes-disabled'));
+    await wait(400);
+    expect((await screen.findAllByText(/needs a base/)).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('base-trigger')).toBeNull();
+    expect(screen.queryByTestId('base-label')).toBeNull();
+  });
+
+  it('shows the base of a built page and offers no choice', async () => {
+    renderChanges(diffPart());
+    expect(screen.getByTestId('base-label').textContent).toContain('Base main');
+    expect(screen.queryByTestId('base-trigger')).toBeNull();
+    expect((toggle() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('offers the branches and the tags of a served page and a field for a revision, and a new choice reads the diff again', async () => {
+    const fetched: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        fetched.push(url);
+        if (url === '/api/refs') return { ok: true, status: 200, json: async () => ({ branches: ['main', 'older'], tags: ['v1'] }) };
+        const asked = decodeURIComponent(url.split('base=')[1]);
+        return { ok: true, status: 200, json: async () => ({ ...diffPart({ base: asked }), choose: true }) };
+      }),
+    );
+    renderChanges({ base: null, choose: true, graphs: {} });
+    expect((toggle() as HTMLButtonElement).disabled).toBe(true);
+    const user = userSetup();
+    await user.click(screen.getByTestId('base-trigger'));
+    await settle();
+    expect(fetched).toContain('/api/refs');
+    await user.click(screen.getByTestId('base-select'));
+    await settle();
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['main', 'older', 'v1']);
+    expect(screen.getByText('Branches')).toBeTruthy();
+    expect(screen.getByText('Tags')).toBeTruthy();
+    await user.click(screen.getByRole('option', { name: 'older' }));
+    await settle();
+    expect(fetched).toContain('/api/diff?base=older');
+    expect(useAppStore.getState().diff.base).toBe('older');
+    expect((toggle() as HTMLButtonElement).disabled).toBe(false);
+    // A revision typed in the field reads the diff of that revision.
+    await user.click(screen.getByTestId('base-trigger'));
+    await user.type(screen.getByTestId('base-input'), 'HEAD~2');
+    await user.click(screen.getByRole('button', { name: 'Use' }));
+    await settle();
+    expect(fetched).toContain('/api/diff?base=HEAD~2');
+    expect(useAppStore.getState().diff.base).toBe('HEAD~2');
+  });
+
+  it('refuses a revision that starts with a dash, and keeps the old base when the server cannot read a new one', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === '/api/refs' ? { ok: true, status: 200, json: async () => ({ branches: [], tags: [] }) } : { ok: false, status: 500, json: async () => ({ error: 'The command "git" failed: unknown revision' }) },
+      ),
+    );
+    renderChanges({ ...diffPart(), choose: true });
+    const user = userSetup();
+    await user.click(screen.getByTestId('base-trigger'));
+    await user.type(screen.getByTestId('base-input'), '--bad');
+    await user.click(screen.getByRole('button', { name: 'Use' }));
+    expect(screen.getByTestId('base-error').textContent).toContain('not valid');
+    expect(useAppStore.getState().base).toBe('main');
+    await user.clear(screen.getByTestId('base-input'));
+    await user.type(screen.getByTestId('base-input'), 'nope');
+    await user.click(screen.getByRole('button', { name: 'Use' }));
+    await settle();
+    expect(screen.getByTestId('base-error').textContent).toContain('unknown revision');
+    expect(useAppStore.getState().base).toBe('main');
+    expect(useAppStore.getState().diff.base).toBe('main');
+  });
+});
+
+describe('req-graph-diff-view: colours', () => {
+  it('colours each node of the Graph by its change, mutes the unchanged nodes and turns the kind colours neutral', async () => {
+    await openChanges();
+    expect(toggle().getAttribute('aria-pressed')).toBe('true');
+    expect(border('story-pay-by-card-3ds').borderColor).toBe('var(--change-new)');
+    expect(border('story-pay-by-card').borderColor).toBe('var(--change-changed)');
+    expect(border('story-old-wallet').borderColor).toBe('var(--change-removed)');
+    expect(border('story-save-card').borderColor).toBe('var(--muted-foreground)');
+    expect(flowNode('story-save-card').firstElementChild!.className).toContain('opacity-60');
+    const styles = [...document.querySelectorAll<HTMLElement>('.react-flow__node, .react-flow__node *, .react-flow__minimap-node')].map((n) => n.getAttribute('style') ?? '');
+    expect(styles.filter((s) => s.includes('--kind-'))).toEqual([]);
+    // A condition has a change too.
+    expect(border('story-pay-by-card#charged').borderColor).toBe('var(--change-new)');
+    expect(border('story-pay-by-card#declined').borderColor).toBe('var(--change-changed)');
+    await userSetup().click(toggle());
+    await settle();
+    expect(border('story-pay-by-card-3ds').borderColor).toContain('--kind-');
+  });
+
+  it('shows a legend with the 4 values new, changed, removed and unchanged', async () => {
+    await openChanges();
+    expect([...document.querySelectorAll('[data-legend="change"]')].map((e) => e.textContent)).toEqual(['New', 'Changed', 'Removed', 'Unchanged']);
+  });
+
+  it('colours the cards, the rows of the table and the rows of the tree by change', async () => {
+    await openChanges();
+    const user = userSetup();
+    // The tree.
+    const row = (id: string) => document.querySelector(`[data-testid="tree-panel"] [data-node="${id}"]`) as HTMLElement;
+    // Open the tree from the top until the rows show.
+    for (let i = 0; i < 6 && !row('story-pay-by-card-3ds'); i++) {
+      const closed = document.querySelector('[data-testid="tree-panel"] [role="treeitem"][aria-expanded="false"] button[aria-label^="Expand "]:not(.invisible)') as HTMLElement | null;
+      if (!closed) break;
+      await user.click(closed);
+    }
+    expect(row('story-pay-by-card-3ds').querySelector('[data-change="new"]')).not.toBeNull();
+    expect(row('story-pay-by-card').querySelector('[data-change="changed"]')).not.toBeNull();
+    expect(row('story-old-wallet').querySelector('[data-change="removed"]')).not.toBeNull();
+    // The cards.
+    await user.click(screen.getByRole('tab', { name: 'Cards' }));
+    await settle();
+    const card = (id: string) => (flowNode(id).firstElementChild!.firstElementChild as HTMLElement).style;
+    expect(card('story-pay-by-card-3ds').borderColor).toBe('var(--change-new)');
+    expect(card('story-old-wallet').borderStyle).toBe('dashed');
+    expect(flowNode('story-pay-by-card-3ds').querySelector('[data-change="new"]')).not.toBeNull();
+    // The table.
+    await user.click(screen.getByRole('tab', { name: 'Table' }));
+    await settle();
+    const table = within(screen.getByTestId('table-view'));
+    expect(table.getAllByRole('columnheader').map((h) => h.textContent)).toContain('Change');
+    const rowOf = (id: string) => table.getAllByRole('row').find((r) => r.textContent?.includes(id))!;
+    expect(rowOf('story-pay-by-card-3ds').querySelector('[data-change="new"]')?.textContent).toBe('New');
+    expect(rowOf('story-old-wallet').querySelector('[data-change="removed"]')?.textContent).toBe('Removed');
+    expect(rowOf('story-save-card').querySelector('[data-change="unchanged"]')?.textContent).toBe('Unchanged');
+    expect(rowOf('story-pay-by-card-3ds').getAttribute('style')).toContain('--change-new');
+  });
+
+  it('keeps 1 colour mode on: the Changes mode turns the status colours off and the status colours turn it off', async () => {
+    await openChanges();
+    const status = screen.getByRole('button', { name: 'Colour the nodes by result' });
+    expect(useAppStore.getState().graphs.main.changes).toBe(true);
+    await userSetup().click(status);
+    await settle();
+    expect(useAppStore.getState().graphs.main.changes).toBe(false);
+    expect(useAppStore.getState().graphs.main.statusColour).toBe(true);
+    expect(toggle().getAttribute('aria-pressed')).toBe('false');
+    await userSetup().click(toggle());
+    await settle();
+    expect(useAppStore.getState().graphs.main.changes).toBe(true);
+    expect(useAppStore.getState().graphs.main.statusColour).toBe(false);
+    expect(status.getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
+describe('req-graph-diff-view: removed', () => {
+  it('draws a removed node with a dashed outline and its base edges, and only in the Changes mode', async () => {
+    renderChanges(diffPart());
+    await pickInTree('epic-checkout');
+    await settle();
+    expect(flowNode('story-old-wallet')).toBeNull();
+    expect(document.querySelector('[data-testid="tree-panel"] [data-node="story-old-wallet"]')).toBeNull();
+    await userSetup().click(toggle());
+    await settle();
+    expect(border('story-old-wallet').borderStyle).toBe('dashed');
+    expect(border('story-pay-by-card').borderStyle).toBe('solid');
+    const edge = [...document.querySelectorAll('.react-flow__edge')].find((e) => e.getAttribute('aria-label') === 'Edge from story-pay-by-card to story-old-wallet');
+    expect(edge).toBeTruthy();
+    expect(edge!.querySelector('path')!.getAttribute('style') ?? '').toContain('stroke-dasharray');
+  });
+
+  it('selects a removed node and shows its base fields in the details panel', async () => {
+    await openChanges();
+    fireEvent.click(flowNode('story-old-wallet'));
+    await settle();
+    const panel = within(screen.getByTestId('details-panel'));
+    expect(panel.getByText('Old wallet')).toBeTruthy();
+    expect(panel.getByText('The buyer pays from a wallet.')).toBeTruthy();
+    expect(panel.getByTestId('removed-note').textContent).toContain('removed');
+    expect(panel.getByTestId('removed-note').textContent).toContain('base main');
+  });
+
+  it('ends the selection and the scope of a removed node when the Changes mode ends', async () => {
+    await openChanges();
+    fireEvent.click(flowNode('story-old-wallet'));
+    await settle();
+    expect(useAppStore.getState().graphs.main.selected).toBe('story-old-wallet');
+    await userSetup().click(toggle());
+    await settle();
+    expect(useAppStore.getState().graphs.main.selected).toBeNull();
+    expect(screen.getByTestId('scope-chip').textContent).toContain('Checkout');
+    // A scope on the removed node returns to no scope.
+    await userSetup().click(toggle());
+    await settle();
+    act(() => useAppStore.setState((s) => ({ graphs: { ...s.graphs, main: { ...s.graphs.main, scope: { type: 'node', id: 'story-old-wallet' } } } })));
+    await settle();
+    await userSetup().click(toggle());
+    await settle();
+    expect(useAppStore.getState().graphs.main.scope).toBeNull();
+    expect(screen.getByTestId('welcome')).toBeTruthy();
+  });
+});
+
+describe('req-graph-diff-view: details', () => {
+  it('shows each changed field with its base value and its new value, and the added, changed and removed conditions', async () => {
+    await openChanges();
+    fireEvent.click(flowNode('story-pay-by-card'));
+    await settle();
+    const panel = within(screen.getByTestId('details-panel'));
+    expect(panel.getByText('Changes')).toBeTruthy();
+    const field = document.querySelector('[data-field-change="priority"]') as HTMLElement;
+    expect(field.querySelector('[data-change-value="base"]')!.textContent).toContain('low');
+    expect(field.querySelector('[data-change-value="new"]')!.textContent).toContain('high');
+    const items = [...document.querySelectorAll('[data-condition-change]')];
+    expect(items.map((i) => i.getAttribute('data-condition-change'))).toEqual(['new', 'changed', 'removed']);
+    expect(items[0].textContent).toContain('A valid card is charged once.');
+    expect(items[1].textContent).toContain('A declined card shows nothing.');
+    expect(items[1].textContent).toContain('A declined card shows a message.');
+    expect(items[2].textContent).toContain('A refund returns the money.');
+    // A node with no change has no Changes section.
+    fireEvent.click(flowNode('story-save-card'));
+    await settle();
+    expect(document.querySelector('[data-field-change]')).toBeNull();
+    expect(within(screen.getByTestId('details-panel')).queryByText('Changes')).toBeNull();
+  });
+});
+
+describe('req-graph-diff-view: filter', () => {
+  const counts = () => Object.fromEntries([...document.querySelectorAll('[cmdk-item]')].map((i) => [i.textContent!.replace(/\d+$/, ''), Number(/(\d+)$/.exec(i.textContent!)![1])]));
+
+  const option = (label: string) => [...document.querySelectorAll('[cmdk-item]')].find((i) => i.textContent!.replace(/\d+$/, '') === label)!;
+
+  it('offers a Change filter with a count for each value in the Changes mode, and applies it with the scope and the other filters', async () => {
+    renderChanges(diffPart());
+    await pickInTree('epic-checkout');
+    expect(screen.queryByRole('button', { name: 'Filter by change' })).toBeNull();
+    await userSetup().click(toggle());
+    await settle();
+    const user = userSetup();
+    await user.click(screen.getByRole('button', { name: 'Filter by change' }));
+    expect(Object.keys(counts())).toEqual(['New', 'Changed', 'Removed', 'Unchanged']);
+    // The scope is the checkout epic: the new 3DS story and the new condition are new. The removed story is removed.
+    const all = counts();
+    expect(all.Removed).toBe(1);
+    expect(all.New).toBeGreaterThanOrEqual(2);
+    await user.click(option('Removed'));
+    await settle();
+    expect(useAppStore.getState().graphs.main.filters.changes).toEqual(['removed']);
+    expect(screen.getByRole('status').textContent).toContain('1 nodes');
+    expect(flowNode('story-old-wallet')).toBeTruthy();
+    expect(flowNode('story-pay-by-card')).toBeNull();
+    // With the new filter too, the 2 values are OR. The kind filter is AND.
+    await user.click(option('New'));
+    await settle();
+    expect(useAppStore.getState().graphs.main.filters.changes).toEqual(['removed', 'new']);
+    expect(flowNode('story-pay-by-card-3ds')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Filter by kind' }));
+    await user.click(option('Scenario'));
+    await settle();
+    expect(flowNode('story-pay-by-card-3ds')).toBeNull();
+    expect(flowNode('story-pay-by-card#charged')).toBeTruthy();
+    // Turning the mode off drops the filter.
+    await user.keyboard('{Escape}');
+    await user.click(toggle());
+    await settle();
+    expect(useAppStore.getState().graphs.main.filters.changes).toEqual([]);
+  });
+});
+
+describe('req-graph-diff-view: state', () => {
+  it('keeps the mode and the base in the store, in the browser storage and in the hash', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => (url === '/api/refs' ? { branches: ['main', 'older'], tags: [] } : { ...diffPart({ base: 'older' }), choose: true }) })));
+    const r = renderChanges({ ...diffPart(), choose: true });
+    await pickInTree('epic-checkout');
+    await userSetup().click(toggle());
+    await settle();
+    expect(window.location.hash).toBe('#graph=main&scope=epic-checkout&node=epic-checkout&base=main&colour=changes');
+    await userSetup().click(screen.getByTestId('base-trigger'));
+    await userSetup().type(screen.getByTestId('base-input'), 'older{Enter}');
+    await settle();
+    expect(window.location.hash).toContain('base=older');
+    r.unmount();
+    expect(storedState(store).base).toBe('older');
+    expect(storedState(store).graphs.main.changes).toBe(true);
+    expect(useAppStore.getState().base).toBe('older');
+  });
+
+  it('opens the same view from a link with the base and the mode, and an old link still works', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => (url === '/api/refs' ? { branches: [], tags: [] } : { ...diffPart({ base: decodeURIComponent(url.split('base=')[1]) }), choose: true }) })));
+    expect(parseLink('#graph=main&scope=epic-checkout&base=feature%2Fx&colour=changes')).toEqual({ graph: 'main', scope: 'epic-checkout', base: 'feature/x', colour: 'changes' });
+    expect(formatLink({ graph: 'main', base: 'feature/x', colour: 'changes' })).toBe('#graph=main&base=feature%2Fx&colour=changes');
+    // An old link has no base and no colour part. A colour part with an unknown value is ignored.
+    expect(parseLink('#graph=main&scope=epic-checkout&node=epic-checkout')).toEqual({ graph: 'main', scope: 'epic-checkout', node: 'epic-checkout' });
+    expect(parseLink('#colour=rainbow')).toEqual({});
+    window.history.replaceState(null, '', '#graph=main&scope=epic-checkout&node=story-old-wallet&base=older&colour=changes');
+    renderChanges({ base: 'main', choose: true, graphs: diffPart().graphs });
+    await waitFor(() => expect(useAppStore.getState().diff.base).toBe('older'));
+    await settle();
+    expect(useAppStore.getState().graphs.main.changes).toBe(true);
+    // The node of the link is a removed node of the new base. It is selected once the diff is there.
+    expect(useAppStore.getState().graphs.main.selected).toBe('story-old-wallet');
+    expect(border('story-old-wallet').borderStyle).toBe('dashed');
+    expect(toggle().getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('reads an old stored state with no mode and no base, and a link with no base part', async () => {
+    store.set('semspec:changes:' + 'x', '');
+    window.history.replaceState(null, '', '#graph=main&scope=epic-checkout');
+    renderChanges(diffPart());
+    await settle();
+    expect(useAppStore.getState().graphs.main.changes).toBe(false);
+    expect(useAppStore.getState().graphs.main.filters.changes).toEqual([]);
+    expect(screen.getByTestId('scope-chip').textContent).toContain('Checkout');
+  });
+});

@@ -14,7 +14,13 @@ const OWN_WINDOW = 5000;
 function same(hash: string): boolean {
   const link = parseLink(hash);
   const now = linkOf();
-  return (link.graph === undefined || link.graph === now.graph) && (link.scope === undefined || link.scope === now.scope) && (link.node === undefined || link.node === now.node);
+  return (
+    (link.graph === undefined || link.graph === now.graph) &&
+    (link.scope === undefined || link.scope === now.scope) &&
+    (link.node === undefined || link.node === now.node) &&
+    (link.base === undefined || link.base === now.base) &&
+    (link.colour === undefined || link.colour === now.colour)
+  );
 }
 
 // Writes the address on each change of the state and reads it on each change of the hash. The returned
