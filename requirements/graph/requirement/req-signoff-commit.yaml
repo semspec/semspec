@@ -1,0 +1,28 @@
+id: req-signoff-commit
+kind: requirement
+title: Commit each sign-off with git
+state: draft
+priority: next
+statement: "In the live mode of serve, a sign-off writes the attribute into the file of the node and makes a git commit with the signature and the Signed-off-by line of the person. The signed commit is the proof of the sign-off."
+rationale: "Git already holds the identity and the signing key of each contributor, and a forge already verifies signed commits. Semspec reuses them, and keeps no key of its own."
+capabilities:
+  - cap-signoff
+area:
+  - cli
+  - app
+acceptance:
+  - id: write
+    text: "serve writes the sign-off entry into the source file of the node, and keeps the other content, the order of the keys and the comments of the file."
+    status: open
+  - id: commit
+    text: "serve then commits only that file with git commit -S -s, with the git identity and the signing setting of the person, and a message that names the signed-off nodes. A failed commit undoes the write and shows the error of git."
+    status: open
+  - id: batch
+    text: "A person can sign off several nodes in 1 commit."
+    status: open
+  - id: verify
+    text: "The check finds, for each sign-off entry, the commit that added it, and verifies it with git verify-commit and the allowed signers that the repository sets. An entry whose commit is not signed, or is signed by another person than the entry names, is an error."
+    status: open
+  - id: local-only
+    text: "serve takes a sign-off only from a page on the same machine in the live mode. A built page, the MCP server and the command line read the sign-offs and write none."
+    status: open

@@ -3,6 +3,6 @@ kind: capability
 title: Requirement sign-off
 state: draft
 priority: next
-statement: "A person checks in the browser that the evidence of a requirement still proves its statement, and confirms it with a signature made with their own key. The confirmation goes out of date when the statement, a condition or the evidence changes."
+statement: "A person reviews the change of a node and signs it off. The sign-off is an attribute of the node in its file, and the signed git commit that adds it is the proof of who signed. The sign-off goes out of date when the node changes."
 features:
   - feat-harness
