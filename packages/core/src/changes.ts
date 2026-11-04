@@ -2,7 +2,8 @@
 // Copyright 2026 The Semspec Authors
 // The Changes mode of the page: the values of the change, the check of a base name and the model with the change of each node.
 // This module does no I/O. The command line package computes the diff. The page reads it.
-import type { GraphDiff, Model, NodeChange, VEdge, VNode } from './types.js';
+import type { GraphDiff, Index, Model, NodeChange, VEdge, VNode, Walk } from './types.js';
+import { computeScope, neighbourIds } from './explore.js';
 
 // The values of the Change filter, in the order of the legend. A node with no change is unchanged.
 export const CHANGE_VALUES = ['new', 'changed', 'removed', 'unchanged'] as const;
@@ -41,4 +42,41 @@ export function changeTotals(diff: GraphDiff | undefined): Record<NodeChange, nu
   const out: Record<NodeChange, number> = { new: 0, changed: 0, removed: 0 };
   for (const change of Object.values(diff?.nodes ?? {})) out[change]++;
   return out;
+}
+
+// The number of nodes for each change at and below a node. The nodes are those that a scope of the node covers, and each node counts once.
+// A removed node counts when the model holds it, which is the case in the Changes mode.
+export type NodeChangeCounts = Record<NodeChange, number>;
+const belowCache = new WeakMap<Index, Map<string, NodeChangeCounts>>();
+export function changesBelow(index: Index, id: string): NodeChangeCounts {
+  let cache = belowCache.get(index);
+  if (!cache) belowCache.set(index, (cache = new Map()));
+  const hit = cache.get(id);
+  if (hit) return hit;
+  const out: NodeChangeCounts = { new: 0, changed: 0, removed: 0 };
+  computeScope(index, { id }).ids.forEach((n) => {
+    const change = index.byId.get(n)?.change;
+    if (change) out[change]++;
+  });
+  cache.set(id, out);
+  return out;
+}
+
+// The nodes of `ids` that have a change, as a walk with their direct neighbours. A neighbour with no change stays on the canvas as context.
+export function changeWalk(index: Index, ids: Iterable<string>): Walk {
+  const shown = new Set<string>();
+  const intro = new Map<string, Set<string>>();
+  const changed = Array.from(ids).filter((id) => index.byId.get(id)?.change);
+  for (const id of changed) {
+    shown.add(id);
+    intro.set(id, new Set(['']));
+  }
+  for (const id of changed) {
+    neighbourIds(index, id).forEach((o) => {
+      if (shown.has(o)) return;
+      shown.add(o);
+      intro.set(o, new Set([id]));
+    });
+  }
+  return { shown, intro };
 }

@@ -5,8 +5,8 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Search, TriangleAlert } from 'lucide-react';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { ChangeDot, ChangeTag, KindDot, changeOf } from '@/components/kind';
-import type { ChangeValue } from '@semspec/core';
+import { ChangeCounts, ChangeDot, ChangeTag, KindDot, changeOf } from '@/components/kind';
+import type { ChangeValue, NodeChangeCounts } from '@semspec/core';
 import { Core, type Index, type VNode } from '@/lib/core';
 import type { Viewer } from '@/lib/use-viewer';
 import { cn } from '@/lib/utils';
@@ -93,10 +93,12 @@ const Row = memo(function Row(props: {
   q: string;
   // The change of the node in the Changes mode. It is undefined when the mode is off.
   change?: ChangeValue;
+  // The number of new, changed and removed nodes below the node. It is undefined when the mode is off.
+  below?: NodeChangeCounts;
   onToggle: () => void;
   onPick: () => void;
 }) {
-  const { n, depth, open, hasKids, kidCount, isScope, isSelected, q, change } = props;
+  const { n, depth, open, hasKids, kidCount, isScope, isSelected, q, change, below } = props;
   const muted = n.lifecycle === 'withdrawn' || n.lifecycle === 'superseded';
   return (
     <div
@@ -122,6 +124,7 @@ const Row = memo(function Row(props: {
         </span>
         {change && <ChangeTag change={change} className="h-4 px-1 text-[10px]" />}
       </button>
+      {below && <ChangeCounts counts={below} className="ml-1" />}
       {kidCount > 0 && <span className="ml-1 shrink-0 rounded-full bg-muted px-1.5 text-[10px] leading-4 text-muted-foreground tabular-nums">{kidCount}</span>}
     </div>
   );
@@ -179,6 +182,7 @@ export function TreePanel({ v }: { v: Viewer }) {
             isSelected={v.selected === id}
             q={q}
             change={v.changes ? changeOf(n) : undefined}
+            below={v.changes ? Core.changesBelow(index, id) : undefined}
             onToggle={() => v.toggleOpen(id)}
             onPick={() => v.setScope({ type: 'node', id })}
           />

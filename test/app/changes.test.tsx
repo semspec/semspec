@@ -378,3 +378,63 @@ describe('req-graph-diff-view: state', () => {
     expect(screen.getByTestId('scope-chip').textContent).toContain('Checkout');
   });
 });
+
+describe('req-graph-diff-view: find', () => {
+  const counts = (el: Element | null) => (el?.querySelector('[data-testid="change-counts"]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  it('shows the counts of new, changed and removed nodes on the cards of the start page and on the tree rows, in the Changes mode only', async () => {
+    renderChanges(diffPart());
+    await settle();
+    expect(document.querySelector('[data-testid="welcome"] [data-testid="change-counts"]')).toBeNull();
+    expect(document.querySelector('[data-testid="tree-panel"] [data-testid="change-counts"]')).toBeNull();
+    await userSetup().click(toggle());
+    await settle();
+    const card = [...document.querySelectorAll('[data-testid="welcome"] button')].find((b) => b.textContent!.includes('Checkout'))!;
+    expect(counts(card)).toBe('2 new2 changed1 removed');
+    await pickInTree('epic-checkout');
+    await settle();
+    const row = document.querySelector('[data-testid="tree-panel"] [data-node="epic-checkout"]');
+    expect(counts(row)).toBe('2 new2 changed1 removed');
+    expect(row!.querySelector('[data-change="new"]')!.getAttribute('style')).toContain('--change-new');
+  });
+
+  it('offers Show the changes only in the Changes mode, and draws the changed nodes with their neighbours', async () => {
+    renderChanges(diffPart());
+    await settle();
+    expect(screen.queryByRole('button', { name: 'Show the changes' })).toBeNull();
+    await userSetup().click(toggle());
+    await settle();
+    await userSetup().click(screen.getByRole('button', { name: 'Show the changes' }));
+    await settle();
+    const state = useAppStore.getState().graphs.main;
+    expect(state.scope).toEqual({ type: 'all' });
+    expect(state.filters.changes).toEqual(['new', 'changed', 'removed']);
+    expect(border('story-pay-by-card-3ds').borderStyle).toBe('solid');
+    expect(border('story-search-synonyms').borderStyle).toBe('solid');
+    expect(border('story-old-wallet').borderStyle).toBe('dashed');
+    // An unchanged neighbour stays on the canvas, muted.
+    expect(flowNode('epic-checkout')).toBeTruthy();
+    expect(flowNode('story-save-card')).toBeTruthy();
+    expect(border('story-save-card').borderColor).not.toContain('--change-');
+  });
+
+  it('offers Show the changes when the scope is too large for the canvas, and draws only the changed nodes with their neighbours', async () => {
+    const many = (n: number, extra: Record<string, unknown> = {}) =>
+      Array.from({ length: n }, (_, i) => ({ id: `story-bulk-${i}`, kind: 'story', name: `Bulk ${i}`, epics: ['epic-checkout'], ...extra }));
+    const big = { nodes: [...(current.nodes as Record<string, any>[]), ...many(320)] };
+    const was = { nodes: [...(current.nodes as Record<string, any>[]), ...many(320, { summary: 'Old.' }).map((n, i) => (i < 4 ? n : { ...n, summary: undefined }))] };
+    const bigModel = buildModel(big, profile);
+    const data: WorkspaceData = { title: 'changes', graphs: [{ id: 'main', label: bigModel.profile.project, model: bigModel }] };
+    setPhone(false);
+    render(<App data={data} diff={{ base: 'main', choose: false, graphs: { main: graphDiff(was, big, profile) } }} />);
+    await pickInTree('epic-checkout');
+    await userSetup().click(toggle());
+    await settle();
+    expect(screen.getByText(/nodes are too many for a canvas/)).toBeTruthy();
+    await userSetup().click(screen.getByRole('button', { name: 'Show the changes' }));
+    await settle();
+    expect(screen.queryByText(/nodes are too many for a canvas/)).toBeNull();
+    expect(flowNode('story-bulk-0')).toBeTruthy();
+    expect(flowNode('story-bulk-10')).toBeNull();
+  });
+});

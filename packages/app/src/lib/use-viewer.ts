@@ -146,6 +146,18 @@ export function useViewer(plain: Model, graph: string) {
     patchGraph(graph, (g) => ({ walk: null, walkRoot: null, history: [], viewport: {}, layoutTick: g.layoutTick + 1 }));
   }, [graph]);
 
+  // The Show the changes action. It keeps the scope, or takes the whole graph when there is none.
+  // It sets the Change filter to new, changed and removed, and draws those nodes with their direct neighbours.
+  const showChanges = useCallback(() => {
+    patchGraph(graph, (g) => {
+      const next: Scope = g.scope ?? { type: 'all' };
+      const ids = next.type === 'all' ? model.nodes.map((n) => n.id) : Array.from(Core.computeScope(index, { id: next.id, maxDepth: g.depth }).ids);
+      const filters = { ...g.filters, changes: ['new', 'changed', 'removed'] };
+      const kept = Core.applyFilters(index, ids, filters);
+      return { scope: next, filters, walk: Core.changeWalk(index, kept), walkRoot: null, history: [], viewport: {}, layoutTick: g.layoutTick + 1 };
+    });
+  }, [graph, index, model]);
+
   const relayout = useCallback(() => patchGraph(graph, (g) => ({ viewport: {}, layoutTick: g.layoutTick + 1 })), [graph]);
   const toggleOpen = useCallback(
     (key: string) => {
@@ -195,6 +207,7 @@ export function useViewer(plain: Model, graph: string) {
     hide,
     startFrom,
     resetWalk,
+    showChanges,
     layoutTick,
     relayout,
     dock,

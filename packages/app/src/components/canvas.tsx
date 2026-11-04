@@ -398,6 +398,9 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
             A graph above {BIG} nodes is slow and hard to read. Narrow the scope with the depth or the filters, start a walk from one node, or use the table.
           </p>
           <div className="flex flex-wrap justify-center gap-2">
+            {v.changes && !v.walk && (
+              <Button onClick={v.showChanges}>Show the changes</Button>
+            )}
             <Button variant="outline" onClick={() => v.setView('table')}>
               Open the table
             </Button>

@@ -37,6 +37,21 @@ export function ChangeTag({ change, className }: { change: ChangeValue; classNam
   );
 }
 
+// The number of new, changed and removed nodes below a node, each in the colour and with the word of its change. A zero is hidden.
+export function ChangeCounts({ counts, className }: { counts: Record<'new' | 'changed' | 'removed', number>; className?: string }) {
+  const shown = (['new', 'changed', 'removed'] as const).filter((c) => counts[c] > 0);
+  if (!shown.length) return null;
+  return (
+    <span data-testid="change-counts" className={cn('inline-flex shrink-0 items-center gap-1.5 text-[11px] leading-none tabular-nums', className)}>
+      {shown.map((c) => (
+        <span key={c} data-change={c} style={{ color: changeColor(c) }}>
+          {counts[c]} {c}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function KindBadge({ kind, className, neutral }: { kind: Kind; className?: string; neutral?: boolean }) {
   const color = neutral ? 'var(--muted-foreground)' : kindColor(kind);
   return (

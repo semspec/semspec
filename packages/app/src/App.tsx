@@ -13,7 +13,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Canvas, type CenterTarget } from '@/components/canvas';
 import { DetailsPanel, ExpandPanel } from '@/components/details-panel';
 import { FilterBar } from '@/components/filter-bar';
-import { KindDot } from '@/components/kind';
+import { ChangeCounts, KindDot } from '@/components/kind';
 import { TableView } from '@/components/table-view';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { TreePanel } from '@/components/tree-panel';
@@ -130,12 +130,18 @@ function Welcome({ v, onStart }: { v: Viewer; onStart?: () => void }) {
             >
               <KindDot kind={n.kind} className="size-2.5" />
               <span className="flex-1 font-medium">{n.title}</span>
+              {v.changes && <ChangeCounts counts={Core.changesBelow(v.index, n.id)} />}
               <span className="text-xs text-muted-foreground tabular-nums">
                 {count} {entry?.countLabel ?? 'children'}
               </span>
             </button>
           ))}
         </div>
+        {v.changes && (
+          <div>
+            <Button onClick={v.showChanges}>Show the changes</Button>
+          </div>
+        )}
         {left > 0 && <p className="text-xs text-muted-foreground">{left} more in the tree.</p>}
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           {v.model.stats.unplacedLive > 0 && (

@@ -67,6 +67,8 @@ export const Core = {
   badgeCount: C.badgeCount,
   neighbourGroups: C.neighbourGroups,
   walkStart: C.walkStart,
+  changesBelow: C.changesBelow,
+  changeWalk: C.changeWalk,
   walkExpand: C.walkExpand,
   walkCollapse: C.walkCollapse,
   walkHide: C.walkHide,

@@ -8,7 +8,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { baseProblem, buildIndex, buildModel, applyFilters, facetCounts, graphDiff, withChanges, type Graph, type PageDiff } from '@semspec/core';
+import { baseProblem, buildIndex, buildModel, applyFilters, facetCounts, changesBelow, changeWalk, graphDiff, withChanges, type Graph, type PageDiff } from '@semspec/core';
 import { run, startServer } from '../packages/cli/src/index';
 import { loadProfile } from '../packages/cli/src/inputs';
 
@@ -281,5 +281,49 @@ describe('req-graph-diff-view: filter', () => {
     // With the scope: the ids of a scope are the input of the filter.
     const scoped = applyFilters(p.index, ['story-loose', 'epic-checkout', 'story-save-card'], { q: '', kinds: [], lifecycles: [], deliveries: [], modules: [], statuses: [], changes: ['new', 'changed'] });
     expect(scoped).toEqual(['story-loose']);
+  });
+});
+
+describe('req-graph-diff-view: find', () => {
+  const setup = (graph: Graph, profile: typeof product, edit: (nodes: Record<string, any>[]) => Record<string, any>[]) => {
+    const field = profile.source.nodes;
+    const was: Graph = { [field]: edit(graph[field] as Record<string, any>[]) };
+    const diff = graphDiff(was, graph, profile);
+    return buildIndex(withChanges(buildModel(graph, profile), diff, { removed: true }));
+  };
+
+  it('counts the new, changed and removed nodes at and below a node once, for 2 profiles', () => {
+    const index = setup(productGraph, product, (nodes) => [
+      ...nodes.filter((n) => n.id !== 'story-pay-by-card-3ds').map((n) => (n.id === 'story-search-synonyms' ? { ...n, summary: 'Old text.' } : n)),
+      { id: 'story-old-wallet', kind: 'story', name: 'Old wallet', epics: ['epic-checkout'] },
+    ]);
+    const all = changesBelow(index, 'epic-checkout');
+    expect(all).toEqual({ new: 1, changed: 0, removed: 1 });
+    expect(changesBelow(index, 'story-old-wallet')).toEqual({ new: 0, changed: 0, removed: 1 });
+    expect(changesBelow(index, 'story-save-card')).toEqual({ new: 0, changed: 0, removed: 0 });
+    const total = (id: string) => Object.values(changesBelow(index, id)).reduce((a, b) => a + b, 0);
+    for (const n of index.model.nodes) expect(total(n.id)).toBeLessThanOrEqual(index.model.nodes.filter((m) => m.change).length);
+    const safetyIndex = setup(safetyGraph, safety, (nodes) => nodes.slice(1));
+    const first = safetyIndex.model.nodes.find((n) => n.change === 'new')!;
+    expect(changesBelow(safetyIndex, first.id).new).toBeGreaterThanOrEqual(1);
+  });
+
+  it('counts nothing for a model with no change', () => {
+    const index = buildIndex(buildModel(productGraph, product));
+    for (const n of index.model.nodes) expect(changesBelow(index, n.id)).toEqual({ new: 0, changed: 0, removed: 0 });
+  });
+
+  it('makes a walk of the changed nodes and their direct neighbours, and keeps an unchanged neighbour for context', () => {
+    const index = setup(productGraph, product, (nodes) => nodes.map((n) => (n.id === 'story-search-synonyms' ? { ...n, summary: 'Old text.' } : n)));
+    const ids = index.model.nodes.map((n) => n.id);
+    const walk = changeWalk(index, ids);
+    expect(walk.shown.has('story-search-synonyms')).toBe(true);
+    expect(walk.shown.size).toBeGreaterThan(1);
+    for (const id of walk.shown) {
+      if (id === 'story-search-synonyms') continue;
+      expect(index.byId.get(id)!.change).toBeUndefined();
+      expect(walk.intro.get(id)).toEqual(new Set(['story-search-synonyms']));
+    }
+    expect(changeWalk(index, ['story-save-card']).shown.size).toBe(0);
   });
 });
