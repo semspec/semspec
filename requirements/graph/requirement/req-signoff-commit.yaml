@@ -1,10 +1,10 @@
 id: req-signoff-commit
 kind: requirement
-title: Commit each sign-off with git
+title: Save the decisions of a review as 1 git commit
 state: draft
 priority: next
-statement: "In the live mode of serve, a sign-off writes the attribute into the file of the node and makes a git commit with the signature and the Signed-off-by line of the person. The signed commit is the proof of the sign-off."
-rationale: "Git already holds the identity and the signing key of each contributor, and a forge already verifies signed commits. Semspec reuses them, and keeps no key of its own."
+statement: "In the live mode of serve, each decision of a review writes into the file of its node at once and stays pending. A bar shows the pending decisions and offers 1 commit of them. The signed git commit is the proof of the sign-off, and git signing does the rest."
+rationale: "Git already holds the identity and the signing setting of each contributor, whatever the method: an SSH key, a hardware key or a passkey. Semspec writes the files and leaves the signature to git, so a review is 1 normal commit."
 capabilities:
   - cap-signoff
 area:
@@ -12,17 +12,23 @@ area:
   - app
 acceptance:
   - id: write
-    text: "serve writes the sign-off entry into the source file of the node, and keeps the other content, the order of the keys and the comments of the file."
+    text: "serve writes each decision into the source file of its node at once, and keeps the other content, the order of the keys and the comments of the file. The decision stays pending until a commit."
+    status: open
+  - id: bar
+    text: "A bar at the bottom of the page shows the number of pending sign-offs, the number of nodes returned for revision and the number of other changed nodes, and lists them on a click."
+    status: open
+  - id: undo
+    text: "A person can withdraw a pending decision before the commit, and serve restores the file of the node."
     status: open
   - id: commit
-    text: "serve then commits only that file with git commit -S -s, with the git identity and the signing setting of the person, and a message that names the signed-off nodes. A failed commit undoes the write and shows the error of git."
+    text: "The bar has a Commit button. serve commits only the files of the pending decisions with git commit -S -s, with the git identity and the signing setting of the person, and a message that names the signed-off and the returned nodes. A failed commit keeps the files and shows the error of git."
     status: open
-  - id: batch
-    text: "A person can sign off several nodes in 1 commit."
+  - id: outside
+    text: "A person can also commit the pending files with git outside the page. The bar then shows no pending decision."
     status: open
   - id: verify
     text: "The check finds, for each sign-off entry, the commit that added it, and verifies it with git verify-commit and the allowed signers that the repository sets. An entry whose commit is not signed, or is signed by another person than the entry names, is an error."
     status: open
   - id: local-only
-    text: "serve takes a sign-off only from a page on the same machine in the live mode. A built page, the MCP server and the command line read the sign-offs and write none."
+    text: "serve takes a decision only from a page on the same machine in the live mode. A built page, the MCP server and the command line read the sign-offs and write none."
     status: open

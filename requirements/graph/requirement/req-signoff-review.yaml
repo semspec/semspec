@@ -19,11 +19,14 @@ acceptance:
     text: "For a changed node, the card shows the changes against the base. For an out-of-date sign-off, it shows the changes since the commit of the sign-off."
     status: open
   - id: decide
-    text: "A person signs off a node, or several nodes in 1 batch, and serve commits the sign-off as req-signoff-commit states."
+    text: "A person signs off a node, or returns it for revision with a comment. Each decision is pending until the commit that req-signoff-commit states."
     status: open
   - id: read-only
     text: "A page built as 1 HTML file shows the sign-off state of each node and has no Review actions, because it cannot write a file."
     status: open
   - id: fit
     text: "For each link from a condition to a check, a person or an agent records a fit verdict: decides, partial or unrelated. The verdict holds a fingerprint of the condition and of the check, and goes stale when either changes."
+    status: open
+  - id: revision
+    text: "A return for revision is an entry in a list field of the node with the person, the date, the fingerprint and the comment. A later change of the node marks the entry as answered."
     status: open
