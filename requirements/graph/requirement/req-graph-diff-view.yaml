@@ -1,0 +1,34 @@
+id: req-graph-diff-view
+kind: requirement
+title: Show the change against a base on the graph
+state: draft
+priority: now
+statement: "The page has a Changes mode that colours each node as new, changed, removed or unchanged against a chosen base revision. It works as the status colour mode does, as an alternative to the kind colours."
+rationale: "A reviewer wants to see where a branch changes the graph, in the graph itself, and not only in a table of the pull request."
+capabilities:
+  - cap-change-report
+area:
+  - app
+  - cli
+acceptance:
+  - id: base
+    text: "serve --base <rev> and build --base <rev> set the base. In serve, the page also offers a choice of the branches and tags of the repository and a field for a revision, and a new choice reads the diff again. With no base, the Changes mode is off and says why."
+    status: open
+  - id: colours
+    text: "In the Changes mode, the Graph, Cards, Table and tree views colour each node by its change: new, changed or removed. An unchanged node is muted. The kind colours turn neutral, and the legend shows the 4 values."
+    status: open
+  - id: removed
+    text: "A removed node shows from the base with a dashed outline and its base edges. A person can select it, and the details panel shows its base fields."
+    status: open
+  - id: details
+    text: "The details panel of a changed node shows each changed field with its base value and its new value, and the added, changed and removed conditions."
+    status: open
+  - id: filter
+    text: "A Change filter selects the nodes by their change, with a count for each value, and works with the scope and the other filters."
+    status: open
+  - id: live
+    text: "With the live reload of serve, a save reads the diff again, and the page keeps the mode, the base and the selection."
+    status: open
+  - id: state
+    text: "The page keeps the mode and the base in its state and in the address, so a link opens the same view of the change."
+    status: open
