@@ -12,7 +12,7 @@ area:
   - cli
 acceptance:
   - id: schema
-    text: "The project declares the kinds of the domain schema. Each kind has a rule that finds its classes: file globs, an optional base class and an optional name pattern. TypeScript is the first language."
+    text: "The kinds of the domain schema are the idiom nodes of req-code-selector. The adapter makes nodes from the classes that their selectors find."
     status: open
   - id: exclude
     text: "The schema has exclude globs, such as the folders of test fixtures, test files and generated files. The schema can name files that the adapter reads only for facts, such as a generated registry of the routes of commands, and that give no node."

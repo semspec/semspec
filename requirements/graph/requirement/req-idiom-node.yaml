@@ -1,0 +1,27 @@
+id: req-idiom-node
+kind: requirement
+title: Declare the canonical shape of a code kind as a node
+state: draft
+priority: next
+statement: "A profile gives a node kind the role idiom. An idiom node is a code kind: it holds the selector of its elements, 1 exemplar in the repository and a list of checkable constraints. The exemplar is the specification of the shape."
+rationale: "Prose does not hold an architecture. An agent copies the first file it reads, so 1 kind of element ends with several shapes. A compiled and tested exemplar with checkable constraints holds the shape."
+capabilities:
+  - cap-idioms
+area:
+  - core
+acceptance:
+  - id: role
+    text: "The profile gives a node kind the role idiom and names the fields of the selector, the exemplar, the constraints and the variants. Semspec knows no idiom by name."
+    status: open
+  - id: exemplar
+    text: "The exemplar names a file and a symbol of the repository. The check fails when the file or the symbol does not exist, or when the exemplar breaks a constraint of its own idiom."
+    status: open
+  - id: constraints
+    text: "The constraints are the parts of the idiom, as the conditions are the parts of a requirement, so each constraint has an id, a status, checks and evidence. A constraint has a type and its values. The types are a required annotation or base type, a name pattern, the package or folder of the element, the allowed dependencies by layer or by code kind, a member that must exist or must not exist, and a largest size."
+    status: open
+  - id: variants
+    text: "A variant allows a deviation from a constraint for named elements, with a reason and an expiry date. An expired variant no longer allows the deviation."
+    status: open
+  - id: links
+    text: "An idiom links to the decisions it realizes and to the components it constrains, with edges of the profile."
+    status: open
