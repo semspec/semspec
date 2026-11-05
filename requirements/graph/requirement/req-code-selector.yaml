@@ -4,7 +4,7 @@ title: Declare code kinds with 1 selector
 state: draft
 priority: next
 statement: "A code kind is declared once, as an idiom node with 1 selector that finds its elements in the code. Every feature that reads code uses the same declaration."
-rationale: "A kind of code element, such as an aggregate root, must be declared once. The domain model view and the idiom checks then agree on what the kind is."
+rationale: "A kind of code element in any layer and any language, such as a port, an adapter, a page with its stories, a projection or a unit test, must be declared once. Each feature that reads code then agrees on what the kind is."
 capabilities:
   - cap-idioms
   - cap-foreign-models
@@ -13,10 +13,10 @@ area:
   - cli
 acceptance:
   - id: selector
-    text: "A selector holds the language, path globs with named captures such as {context}, exclude globs, a base class or interface, an annotation or decorator, a name pattern and a layer. Each part is optional, and the parts are AND."
+    text: "A selector holds the language, the unit of an element (a file, a type or a function), path globs with named captures such as {context}, exclude globs, a base type or a trait or interface that the element extends or implements, an annotation, decorator or attribute, a module path, a package or crate name, a name pattern and a layer. Each part is optional, and the parts are AND."
     status: open
   - id: shared
-    text: "The code domain model and the idiom checks read the idiom nodes of the graph, and neither has a selector of its own. An idiom node with a selector and no constraint serves the domain model only."
+    text: "Each feature that reads code, such as the code domain model and the idiom checks, reads the idiom nodes of the graph, and none has a selector of its own. An idiom node with a selector and no constraint serves the domain model only."
     status: open
   - id: exclude
     text: "A selector leaves out test files and generated files by default, and a profile can change these defaults."
@@ -25,5 +25,8 @@ acceptance:
     text: "An element that the selectors of 2 code kinds find is a finding that names the element and both kinds."
     status: open
   - id: languages
-    text: "The scanner reads TypeScript and Java first, through 1 parser for several languages, so a new language adds a grammar and no new selector."
+    text: "The scanner reads TypeScript, Java and Rust first, through 1 parser for several languages, so a new language adds a grammar and no new selector."
+    status: open
+  - id: layers
+    text: "The layer of an idiom is optional. The project declares its layers, and Semspec knows no layer by name."
     status: open

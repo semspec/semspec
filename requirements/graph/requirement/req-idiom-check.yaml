@@ -12,7 +12,7 @@ area:
   - cli
 acceptance:
   - id: native
-    text: "Semspec checks the structural constraints itself with its scanner: annotation or base type, name, placement, members and size."
+    text: "Semspec checks the structural constraints itself with its scanner: annotation or attribute, base type or trait, name, placement, members, companion file and size."
     status: open
   - id: external
     text: "A constraint can name a rule of an outside tool instead, such as an ArchUnit test, an ESLint rule or a dependency-cruiser rule. The result of the rule comes through the evidence port, as for a test."

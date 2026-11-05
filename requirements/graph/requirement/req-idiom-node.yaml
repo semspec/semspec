@@ -17,7 +17,7 @@ acceptance:
     text: "The exemplar names a file and a symbol of the repository. The check fails when the file or the symbol does not exist, or when the exemplar breaks a constraint of its own idiom."
     status: open
   - id: constraints
-    text: "The constraints are the parts of the idiom, as the conditions are the parts of a requirement, so each constraint has an id, a status, checks and evidence. A constraint has a type and its values. The types are a required annotation or base type, a name pattern, the package or folder of the element, the allowed dependencies by layer or by code kind, a member that must exist or must not exist, and a largest size."
+    text: "The constraints are the parts of the idiom, as the conditions are the parts of a requirement, so each constraint has an id, a status, checks and evidence. A constraint has a type and its values. The types are a required annotation or base type, a name pattern, the package or folder of the element, the allowed dependencies by layer or by code kind, a member that must exist or must not exist, a companion file that must exist next to the element, such as a stories file next to a page or a test file next to a module, and a largest size."
     status: open
   - id: variants
     text: "A variant allows a deviation from a constraint for named elements, with a reason and an expiry date. An expired variant no longer allows the deviation."
