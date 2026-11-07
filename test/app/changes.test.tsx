@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { buildModel, graphDiff, type Graph, type PageDiff, type ProfileInput, type WorkspaceData } from '@semspec/core';
 import { App } from '@/App';
+import { CountIndicator } from '@/components/kind';
 import { formatLink, parseLink } from '@/lib/link';
 import { useAppStore } from '@/lib/store';
 import { flowNode, installStorage, pickInTree, settle, storedState, wait } from './harness';
@@ -436,5 +437,56 @@ describe('req-graph-diff-view: find', () => {
     expect(screen.queryByText(/nodes are too many for a canvas/)).toBeNull();
     expect(flowNode('story-bulk-0')).toBeTruthy();
     expect(flowNode('story-bulk-10')).toBeNull();
+  });
+});
+
+describe('req-graph-diff-view: compact counts', () => {
+  const indicator = (id: string) => document.querySelector(`[data-testid="tree-panel"] [data-node="${id}"] [data-testid="change-counts"]`) as HTMLElement | null;
+
+  it('holds the words in the accessible name and in the markup, and shows them only when the row is wide, in the colour of each change', async () => {
+    await openChanges();
+    const el = indicator('epic-checkout')!;
+    expect(el.getAttribute('aria-label')).toBe('2 new, 2 changed, 1 removed');
+    const row = document.querySelector('[data-testid="tree-panel"] [data-node="epic-checkout"]')!;
+    expect(row.className).toContain('@container');
+    const parts = [...el.querySelectorAll('[data-count]')] as HTMLElement[];
+    expect(parts.map((p) => p.getAttribute('data-count'))).toEqual(['new', 'changed', 'removed']);
+    expect(parts.map((p) => p.style.color)).toEqual(['var(--change-new)', 'var(--change-changed)', 'var(--change-removed)']);
+    for (const p of parts) {
+      const words = p.querySelector('span')!;
+      expect(words.className).toContain('hidden');
+      expect(words.className).toContain('@[26rem]:inline');
+      expect(p.firstChild!.textContent).toMatch(/^\d+$/);
+    }
+    expect(parts[0].textContent).toBe('2 new');
+  });
+
+  it('shows the words of the counts in a tooltip', async () => {
+    await openChanges();
+    await userSetup().hover(indicator('epic-checkout')!);
+    await wait(400);
+    expect((await screen.findAllByText('2 new, 2 changed, 1 removed')).length).toBeGreaterThan(0);
+  });
+
+  it('hides a count of 0, and renders nothing when all counts are 0', () => {
+    const items = [
+      { key: 'a', count: 3, label: 'alpha', colour: 'var(--good)' },
+      { key: 'b', count: 0, label: 'beta', colour: 'var(--warn)' },
+      { key: 'c', count: 1, label: 'gamma', colour: 'var(--destructive)' },
+    ];
+    const { container, rerender } = render(<CountIndicator items={items} testId="x" />);
+    expect(container.querySelector('[data-testid="x"]')!.getAttribute('aria-label')).toBe('3 alpha, 1 gamma');
+    expect(container.querySelector('[data-count="b"]')).toBeNull();
+    rerender(<CountIndicator items={items.map((i) => ({ ...i, count: 0 }))} testId="x" />);
+    expect(container.querySelector('[data-testid="x"]')).toBeNull();
+  });
+
+  it('shows a leaf with its own change tag and no count', async () => {
+    await openChanges();
+    await pickInTree('story-pay-by-card-3ds');
+    const leaf = document.querySelector('[data-testid="tree-panel"] [data-node="story-pay-by-card-3ds"]');
+    expect(leaf).toBeTruthy();
+    expect(leaf!.querySelector('[data-change="new"]')!.textContent).toBe('New');
+    expect(indicator('story-pay-by-card-3ds')).toBeNull();
   });
 });

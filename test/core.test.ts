@@ -20,6 +20,7 @@ import {
   kindSchemas,
   neighbourGroups,
   neighbourIds,
+  statusCountsBelow,
   statusOf,
   summaryOf,
   toCsv,
@@ -250,6 +251,18 @@ describe('status', () => {
   it('counts a node under 2 parents once', () => {
     // story-save-card is under epic-checkout and follows story-pay-by-card.
     expect(of(pIndex, 'epic-checkout').total).toBe(3);
+  });
+  it('counts the nodes below a node for each status value, without the node itself, for 2 profiles', () => {
+    expect(statusCountsBelow(pIndex, 'epic-checkout')).toEqual({ pass: 2, partial: 0, fail: 1 });
+    expect(statusCountsBelow(pIndex, 'story-pay-by-card')).toEqual({ pass: 2, partial: 0, fail: 1 });
+    // A leaf with a status of its own counts nothing below it.
+    expect(statusCountsBelow(pIndex, 'story-save-card')).toEqual({ pass: 0, partial: 0, fail: 0 });
+    expect(statusCountsBelow(pIndex, 'story-pay-by-card#charged')).toEqual({ pass: 0, partial: 0, fail: 0 });
+    expect(statusCountsBelow(sIndex, 'g-safe-operation')).toEqual({ assured: 1, partly: 0, gap: 2 });
+    expect(statusCountsBelow(sIndex, 'sg-stop-heater')).toEqual({ assured: 0, partly: 0, gap: 1 });
+  });
+  it('leaves out a node with a muted lifecycle from the counts below a node', () => {
+    expect(statusCountsBelow(pIndex, 'story-loose')).toEqual({ pass: 0, partial: 0, fail: 0 });
   });
   it('leaves out a node with a muted lifecycle', () => {
     expect(of(pIndex, 'story-loose-child').value).toBeNull();

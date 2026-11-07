@@ -3,6 +3,7 @@
 // Kind colour, kind badge, attribute chips and the node summary.
 // The summary is 1 component. The card and the hover popover of a node both use it,
 // so the 2 never drift apart.
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { CHANGE_LABEL, type ChangeValue } from '@semspec/core';
 import { Core, type Chip, type Kind, type NodeStatus, type StatusTone, type Summary, type VNode } from '@/lib/core';
@@ -37,19 +38,51 @@ export function ChangeTag({ change, className }: { change: ChangeValue; classNam
   );
 }
 
-// The number of new, changed and removed nodes below a node, each in the colour and with the word of its change. A zero is hidden.
-export function ChangeCounts({ counts, className }: { counts: Record<'new' | 'changed' | 'removed', number>; className?: string }) {
-  const shown = (['new', 'changed', 'removed'] as const).filter((c) => counts[c] > 0);
+// One count of an indicator: the number, the word after it, and the colour of both.
+export interface CountItem {
+  key: string;
+  count: number;
+  label: string;
+  colour: string;
+}
+
+// A row of counts, each in its colour. A count of 0 does not show, and with no count the indicator renders nothing.
+// The parent must be a container (`@container`). When the container is narrow, only the numbers show.
+// When it is wide, each number has its word. The accessible name and the tooltip always hold the words.
+// `words` is the container width from which the words show.
+export function CountIndicator({ items, testId, words = '@[26rem]:inline', className }: { items: CountItem[]; testId?: string; words?: string; className?: string }) {
+  const shown = items.filter((i) => i.count > 0);
   if (!shown.length) return null;
+  const name = shown.map((i) => `${i.count} ${i.label}`).join(', ');
   return (
-    <span data-testid="change-counts" className={cn('inline-flex shrink-0 items-center gap-1.5 text-[11px] leading-none tabular-nums', className)}>
-      {shown.map((c) => (
-        <span key={c} data-change={c} style={{ color: changeColor(c) }}>
-          {counts[c]} {c}
-        </span>
-      ))}
-    </span>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span role="img" aria-label={name} data-testid={testId} className={cn('inline-flex shrink-0 items-center gap-1.5 text-[11px] leading-none whitespace-nowrap tabular-nums', className)}>
+            {shown.map((i) => (
+              <span key={i.key} data-change={i.key} data-count={i.key} style={{ color: i.colour }}>
+                {i.count}
+                <span className={cn('hidden', words)}> {i.label}</span>
+              </span>
+            ))}
+          </span>
+        }
+      />
+      <TooltipContent>{name}</TooltipContent>
+    </Tooltip>
   );
+}
+
+// The number of new, changed and removed nodes below a node, each in the colour and with the word of its change.
+export function ChangeCounts({ counts, className }: { counts: Record<'new' | 'changed' | 'removed', number>; className?: string }) {
+  const items = (['new', 'changed', 'removed'] as const).map((c) => ({ key: c, count: counts[c], label: c, colour: changeColor(c) }));
+  return <CountIndicator items={items} testId="change-counts" className={className} />;
+}
+
+// The number of nodes below a node for each status value of the profile, each in the colour of its tone.
+export function StatusTreeCounts({ counts, className }: { counts: Record<string, number>; className?: string }) {
+  const items = Core.profile.status!.values.map((x) => ({ key: x.value, count: counts[x.value] ?? 0, label: x.label.toLowerCase(), colour: toneColor(x.tone) }));
+  return <CountIndicator items={items} testId="status-counts" className={className} />;
 }
 
 export function KindBadge({ kind, className, neutral }: { kind: Kind; className?: string; neutral?: boolean }) {

@@ -234,6 +234,27 @@ export function statusOf(index: Index, id: string, fields?: Filters['fields']): 
   return { value: byTone('warn'), tone: 'warn', counts, total };
 }
 
+// The number of nodes for each status value below a node. The nodes are those that a scope of the node covers, without the node itself.
+// A node counts with the status value that the model holds, which is the derived value when the evidence is fresh.
+// A node with a muted lifecycle does not count. Each node counts once. The result has a key for each value of the profile.
+const statusBelowCache = new WeakMap<Index, Map<string, Record<string, number>>>();
+export function statusCountsBelow(index: Index, id: string): Record<string, number> {
+  let cache = statusBelowCache.get(index);
+  if (!cache) statusBelowCache.set(index, (cache = new Map()));
+  const hit = cache.get(id);
+  if (hit) return hit;
+  const out: Record<string, number> = {};
+  index.profile.status?.values.forEach((v) => (out[v.value] = 0));
+  computeScope(index, { id }).ids.forEach((n) => {
+    if (n === id) return;
+    const node = index.byId.get(n);
+    if (node?.status === undefined || node.status === null || isMuted(index.profile, node.lifecycle) || !(node.status in out)) return;
+    out[node.status]++;
+  });
+  cache.set(id, out);
+  return out;
+}
+
 // ---------- filters ----------
 
 type FacetKey = 'kinds' | 'lifecycles' | 'deliveries' | 'modules' | 'statuses' | 'markers' | 'changes';

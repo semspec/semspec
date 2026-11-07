@@ -5,7 +5,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Search, TriangleAlert } from 'lucide-react';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { ChangeCounts, ChangeDot, ChangeTag, KindDot, changeOf } from '@/components/kind';
+import { ChangeCounts, StatusTreeCounts, ChangeDot, ChangeTag, KindDot, changeOf } from '@/components/kind';
 import type { ChangeValue, NodeChangeCounts } from '@semspec/core';
 import { Core, type Index, type VNode } from '@/lib/core';
 import type { Viewer } from '@/lib/use-viewer';
@@ -95,10 +95,12 @@ const Row = memo(function Row(props: {
   change?: ChangeValue;
   // The number of new, changed and removed nodes below the node. It is undefined when the mode is off.
   below?: NodeChangeCounts;
+  // The number of nodes below the node for each status value. It is undefined when the status colour is off.
+  statusBelow?: Record<string, number>;
   onToggle: () => void;
   onPick: () => void;
 }) {
-  const { n, depth, open, hasKids, kidCount, isScope, isSelected, q, change, below } = props;
+  const { n, depth, open, hasKids, kidCount, isScope, isSelected, q, change, below, statusBelow } = props;
   const muted = n.lifecycle === 'withdrawn' || n.lifecycle === 'superseded';
   return (
     <div
@@ -108,7 +110,7 @@ const Row = memo(function Row(props: {
       data-node={n.id}
       data-depth={depth}
       title={`${Core.KIND_LABEL[n.kind]} · ${n.id}`}
-      className={cn('group/row relative flex h-[26px] items-center pr-2 text-[13px] hover:bg-muted', isSelected && 'bg-accent', isScope && 'font-semibold')}
+      className={cn('group/row @container relative flex h-[26px] items-center pr-2 text-[13px] hover:bg-muted', isSelected && 'bg-accent', isScope && 'font-semibold')}
     >
       {isScope && <span className="absolute inset-y-0 left-0 w-0.5 bg-primary" />}
       {Array.from({ length: depth }).map((_, i) => (
@@ -117,7 +119,7 @@ const Row = memo(function Row(props: {
       <button type="button" aria-label={open ? `Collapse ${n.title}` : `Expand ${n.title}`} tabIndex={-1} onClick={props.onToggle} className={cn('flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent', !hasKids && 'invisible')}>
         <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} />
       </button>
-      <button type="button" onClick={props.onPick} className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <button type="button" onClick={props.onPick} className="flex min-w-16 flex-1 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {change ? <ChangeDot change={change} /> : <KindDot kind={n.kind} />}
         <span className={cn('truncate', (muted || change === 'unchanged') && 'text-muted-foreground', muted && 'line-through', change === 'removed' && 'italic')}>
           <Highlight text={n.title} q={q} />
@@ -125,6 +127,7 @@ const Row = memo(function Row(props: {
         {change && <ChangeTag change={change} className="h-4 px-1 text-[10px]" />}
       </button>
       {below && <ChangeCounts counts={below} className="ml-1" />}
+      {statusBelow && <StatusTreeCounts counts={statusBelow} className="ml-1" />}
       {kidCount > 0 && <span className="ml-1 shrink-0 rounded-full bg-muted px-1.5 text-[10px] leading-4 text-muted-foreground tabular-nums">{kidCount}</span>}
     </div>
   );
@@ -183,6 +186,7 @@ export function TreePanel({ v }: { v: Viewer }) {
             q={q}
             change={v.changes ? changeOf(n) : undefined}
             below={v.changes ? Core.changesBelow(index, id) : undefined}
+            statusBelow={v.statusColour ? Core.statusCountsBelow(index, id) : undefined}
             onToggle={() => v.toggleOpen(id)}
             onPick={() => v.setScope({ type: 'node', id })}
           />

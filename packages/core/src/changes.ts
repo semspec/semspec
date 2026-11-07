@@ -44,7 +44,8 @@ export function changeTotals(diff: GraphDiff | undefined): Record<NodeChange, nu
   return out;
 }
 
-// The number of nodes for each change at and below a node. The nodes are those that a scope of the node covers, and each node counts once.
+// The number of nodes for each change below a node. The nodes are those that a scope of the node covers, without the node itself, and each node counts once.
+// The node own change is not in the count, because the tree row of the node shows it as a tag.
 // A removed node counts when the model holds it, which is the case in the Changes mode.
 export type NodeChangeCounts = Record<NodeChange, number>;
 const belowCache = new WeakMap<Index, Map<string, NodeChangeCounts>>();
@@ -55,6 +56,7 @@ export function changesBelow(index: Index, id: string): NodeChangeCounts {
   if (hit) return hit;
   const out: NodeChangeCounts = { new: 0, changed: 0, removed: 0 };
   computeScope(index, { id }).ids.forEach((n) => {
+    if (n === id) return;
     const change = index.byId.get(n)?.change;
     if (change) out[change]++;
   });

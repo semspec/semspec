@@ -134,3 +134,36 @@ describe('the colour alternative of the canvas', () => {
     expect(screen.getAllByText('Scenario').length).toBeGreaterThan(0);
   });
 });
+
+describe('the status counts of the tree rows', () => {
+  const indicator = (id: string) => document.querySelector(`[data-testid="tree-panel"] [data-node="${id}"] [data-testid="status-counts"]`) as HTMLElement | null;
+
+  it('shows the number of nodes below a row for each status value, in the colour of its tone, only when the status colour is on', async () => {
+    renderApp('product');
+    await pickInTree('epic-checkout');
+    await settle();
+    expect(indicator('epic-checkout')).toBeNull();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Colour the nodes by result' }));
+    await settle();
+    const el = indicator('epic-checkout')!;
+    expect(el.getAttribute('aria-label')).toBe('2 pass, 1 fail');
+    expect(el.querySelector('[data-count="partial"]')).toBeNull();
+    expect((el.querySelector('[data-count="pass"]') as HTMLElement).style.color).toBe('var(--good)');
+    expect((el.querySelector('[data-count="fail"]') as HTMLElement).style.color).toBe('var(--destructive)');
+    expect((el.querySelector('[data-count="pass"] span') as HTMLElement).className).toContain('@[26rem]:inline');
+    expect(document.querySelector('[data-testid="tree-panel"] [data-node="epic-checkout"]')!.className).toContain('@container');
+    // A leaf row shows no count.
+    expect(indicator('story-save-card')).toBeNull();
+  });
+
+  it('shows the status counts with the values and tones of another profile', async () => {
+    renderApp('safety');
+    await pickInTree('g-safe-operation');
+    await settle();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Colour the nodes by assurance' }));
+    await settle();
+    const el = indicator('g-safe-operation')!;
+    expect(el.getAttribute('aria-label')).toBe('1 assured, 2 gap');
+    expect(el.querySelector('[data-count="partly"]')).toBeNull();
+  });
+});

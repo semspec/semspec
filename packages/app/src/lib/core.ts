@@ -74,6 +74,7 @@ export const Core = {
   walkHide: C.walkHide,
   summaryOf: C.summaryOf,
   statusOf: C.statusOf,
+  statusCountsBelow: C.statusCountsBelow,
   toCsv: C.toCsv,
   // Links to outside tools, from the externalLinks of the profile. Each URL is http or https.
   safeUrl: C.safeHttpUrl,

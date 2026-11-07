@@ -13,7 +13,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Canvas, type CenterTarget } from '@/components/canvas';
 import { DetailsPanel, ExpandPanel } from '@/components/details-panel';
 import { FilterBar } from '@/components/filter-bar';
-import { ChangeCounts, KindDot } from '@/components/kind';
+import { ChangeCounts, KindDot, StatusTreeCounts } from '@/components/kind';
 import { TableView } from '@/components/table-view';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { TreePanel } from '@/components/tree-panel';
@@ -126,11 +126,12 @@ function Welcome({ v, onStart }: { v: Viewer; onStart?: () => void }) {
                 onStart?.();
                 v.setScope({ type: 'node', id: n.id });
               }}
-              className="flex items-center gap-3 rounded-lg border bg-card px-3 py-2 text-left text-[13px] transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="@container flex items-center gap-3 rounded-lg border bg-card px-3 py-2 text-left text-[13px] transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <KindDot kind={n.kind} className="size-2.5" />
-              <span className="flex-1 font-medium">{n.title}</span>
+              <span className="min-w-16 flex-1 truncate font-medium">{n.title}</span>
               {v.changes && <ChangeCounts counts={Core.changesBelow(v.index, n.id)} />}
+              {v.statusColour && <StatusTreeCounts counts={Core.statusCountsBelow(v.index, n.id)} />}
               <span className="text-xs text-muted-foreground tabular-nums">
                 {count} {entry?.countLabel ?? 'children'}
               </span>
