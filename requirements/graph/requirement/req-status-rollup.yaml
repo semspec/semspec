@@ -55,3 +55,6 @@ acceptance:
       - type: unit
         file: test/app/graph.test.tsx
         name: turns the kind header of a card neutral when the status colour is on
+  - id: tree-counts
+    text: "In the status colour mode, each tree row shows the number of nodes below it for each status value, in the colour of its tone, in the same indicator and with the same compact form as the counts of the Changes mode."
+    status: open

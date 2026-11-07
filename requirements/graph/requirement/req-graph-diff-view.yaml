@@ -83,6 +83,9 @@ acceptance:
       - type: unit
         file: test/app/changes.test.tsx
         name: offers Show the changes when the scope is too large for the canvas, and draws only the changed nodes with their neighbours
+  - id: compact-counts
+    text: "A count indicator on a tree row or a card never hides the title and never overlaps another element. The title keeps a minimum width, and when the row is too narrow for words, the indicator shows only the numbers in their colours, with the words in a tooltip and in the accessible name. A count of 0 does not show. A row counts only the nodes below it, so a leaf shows its own change tag and no count."
+    status: open
   - id: removed
     text: "A removed node shows from the base with a dashed outline and its base edges. A person can select it, and the details panel shows its base fields."
     status: verified
