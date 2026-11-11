@@ -3,7 +3,7 @@
 // Tests of the publish to npm: scripts/publish-plan.mjs, the release job, the tarball of each public package and the release guide.
 // A file cannot prove the real publish. Only a run on master proves that npm accepts the OIDC token (see req-release-npm).
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +29,19 @@ const PUBLIC = ['@semspec/plugin-api', '@semspec/core', '@semspec/adapter-go-tes
 const packages = publicPackages(repo) as Pkg[];
 const relative = (p: Pkg) => (p.isRoot ? '.' : p.dir.slice(repo.length).replace(/\/$/, ''));
 
+// A small workspace with invented packages. `lib` has no dependency. `app` depends on `lib` with an exact version.
+function fixture(libVersion: string, appVersion = '1.0.0'): string {
+  const dir = mkdtempSync(join(tmpdir(), 'semspec-plan-fixture-'));
+  temps.push(dir);
+  const write = (path: string, value: object) => { mkdirSync(join(dir, path), { recursive: true }); writeFileSync(join(dir, path, 'package.json'), JSON.stringify(value)); };
+  write('.', { name: 'fixture-root', version: '2.0.0' });
+  write('packages/lib', { name: '@fixture/lib', version: libVersion });
+  write('packages/app', { name: '@fixture/app', version: appVersion, dependencies: { '@fixture/lib': libVersion } });
+  return dir;
+}
+const names = (plan: Pkg[]) => plan.map((p) => p.name);
+
+
 describe('the publish plan', () => {
   it('lists the public packages and the root package, and never a private package', () => {
     expect(packages.map((p) => p.name).sort()).toEqual([...PUBLIC].sort());
@@ -48,11 +61,12 @@ describe('the publish plan', () => {
     }
   });
 
-  const KNOWN = (name: string) => ['0.0.0-old', `${name}-old`];
-  const plannable = (names = PUBLIC) => packages.filter((p) => names.includes(p.name) && p.version !== '0.0.0').map((p) => p.name);
+  const KNOWN = () => ['0.0.1'];
+  const lib = '@fixture/lib';
 
   it('publishes each package that npm knows and whose version npm does not have', () => {
-    expect(publishPlan(repo, KNOWN).map((p: Pkg) => p.name)).toEqual(plannable());
+    expect(names(publishPlan(fixture('0.1.0'), KNOWN))).toEqual([lib, '@fixture/app', 'fixture-root']);
+    expect(names(publishPlan(fixture('0.1.0'), (n: string) => (n === 'fixture-root' ? ['2.0.0'] : KNOWN())))).toEqual([lib, '@fixture/app']);
   });
 
   it('never publishes a version that npm has', () => {
@@ -62,28 +76,54 @@ describe('the publish plan', () => {
 
   it('skips a package that npm does not know and names it', () => {
     const skipped: string[] = [];
-    const unknownCore = (name: string) => (name === '@semspec/core' ? null : KNOWN(name));
-    const plan = publishPlan(repo, unknownCore, { onSkip: (p: Pkg) => skipped.push(p.name) }).map((p: Pkg) => p.name);
-    expect(plan).not.toContain('@semspec/core');
-    expect(plan).toEqual(plannable().filter((n) => n !== '@semspec/core'));
-    expect(skipped).toEqual(['@semspec/core']);
+    const plan = publishPlan(fixture('0.1.0'), (n: string) => (n === 'fixture-root' ? null : KNOWN()), { onSkip: (p: Pkg) => skipped.push(p.name) });
+    expect(names(plan)).toEqual([lib, '@fixture/app']);
+    expect(skipped).toEqual(['fixture-root']);
   });
 
   it('plans a package that npm does not know with the option --new', () => {
     const unknown = () => null;
-    expect(publishPlan(repo, unknown, { includeNew: true }).map((p: Pkg) => p.name)).toEqual(plannable());
-    expect(publishPlan(repo, unknown)).toEqual([]);
+    expect(names(publishPlan(fixture('0.1.0'), unknown, { includeNew: true }))).toEqual([lib, '@fixture/app', 'fixture-root']);
+    expect(publishPlan(fixture('0.1.0'), unknown)).toEqual([]);
   });
 
   it('never plans the version 0.0.0, with or without --new', () => {
-    const zero = packages.filter((p) => p.version === '0.0.0').map((p) => p.name);
-    expect(zero.length).toBeGreaterThan(0);
-    for (const registry of [KNOWN, () => null]) {
+    const dir = fixture('0.0.0');
+    for (const registry of [() => ['9.9.9'], () => null]) {
       for (const includeNew of [false, true]) {
-        const names = publishPlan(repo, registry, { includeNew }).map((p: Pkg) => p.name);
-        for (const name of zero) expect(names, name).not.toContain(name);
+        expect(names(publishPlan(dir, registry, { includeNew })), String(includeNew)).not.toContain('@fixture/lib');
       }
     }
+    expect(names(publishPlan(fixture('0.1.0'), () => null, { includeNew: true }))).toEqual(['@fixture/lib', '@fixture/app', 'fixture-root']);
+  });
+
+  it('skips and names a package whose workspace dependency version npm does not have and the plan does not publish, with and without --new', () => {
+    const dir = fixture('0.1.0');
+    // npm knows app and the root package, but not lib. A new app version would install with a missing dependency.
+    const registry = (name: string) => (name === '@fixture/lib' ? null : ['0.0.1']);
+    for (const includeNew of [false, true]) {
+      const blocked: string[] = [];
+      const plan = names(publishPlan(dir, registry, { includeNew, onBlocked: (p: Pkg, dep: Pkg) => blocked.push(`${p.name} needs ${dep.name}`) }));
+      if (includeNew) {
+        // With --new, lib is in the plan, so app may follow it.
+        expect(plan).toEqual(['@fixture/lib', '@fixture/app', 'fixture-root']);
+        expect(blocked).toEqual([]);
+      } else {
+        expect(plan).toEqual(['fixture-root']);
+        expect(blocked).toEqual(['@fixture/app needs @fixture/lib']);
+      }
+    }
+    // The dependency is known but lacks the version, and it is not in the plan because 0.0.0 never publishes.
+    const zero = fixture('0.0.0');
+    const blocked: string[] = [];
+    for (const includeNew of [false, true]) expect(names(publishPlan(zero, () => ['0.0.1'], { includeNew, onBlocked: (_p: Pkg, dep: Pkg) => blocked.push(dep.name) }))).toEqual(['fixture-root']);
+    expect(blocked).toEqual(['@fixture/lib', '@fixture/lib']);
+  });
+
+  it('plans a package whose workspace dependency version is on npm already or is in the plan', () => {
+    const dir = fixture('0.1.0');
+    expect(names(publishPlan(dir, (name: string) => (name === '@fixture/lib' ? ['0.1.0'] : ['0.0.1'])))).toEqual(['@fixture/app', 'fixture-root']);
+    expect(names(publishPlan(dir, () => ['0.0.1']))).toEqual(['@fixture/lib', '@fixture/app', 'fixture-root']);
   });
 
   it('publishes a package when its own version is new, also when the version of semspec is not new', () => {
@@ -120,43 +160,54 @@ exit 2
     return { dir, log };
   }
   const run = (dir: string, args: string[], unknown = '') => spawnSync(process.execPath, [join(repo, 'scripts/publish-plan.mjs'), ...args], { encoding: 'utf8', env: { ...process.env, UNKNOWN: unknown, PATH: `${dir}:${process.env.PATH}` } });
-  const plannable = packages.filter((p) => p.version !== '0.0.0');
+  const ALL = ['@fixture/lib@0.1.0', '@fixture/app@1.0.0', 'fixture-root@2.0.0'];
 
   it('prints the packages to publish without publishing', () => {
     const { dir, log } = fakeNpm();
-    const r = run(dir, []);
+    const r = run(dir, [fixture('0.1.0')]);
     expect(r.status, r.stderr).toBe(0);
-    expect(r.stdout.trim().split('\n')).toEqual(plannable.map((p) => `${p.name}@${p.version}`));
+    expect(r.stdout.trim().split('\n')).toEqual(ALL);
     expect(existsSync(log)).toBe(false);
   });
 
   it('publishes in dependency order with --ignore-scripts and --access public for a scoped package', () => {
     const { dir, log } = fakeNpm();
-    const r = run(dir, ['--run', '--dry-run']);
+    const work = fixture('0.1.0');
+    const r = run(dir, ['--run', '--dry-run', work]);
     expect(r.status, r.stderr).toBe(0);
     const lines = readFileSync(log, 'utf8').trim().split('\n');
-    expect(lines).toHaveLength(plannable.length);
-    plannable.forEach((p, i) => {
-      const flags = p.name.startsWith('@') ? '--ignore-scripts --access public --dry-run' : '--ignore-scripts --dry-run';
-      expect(lines[i], p.name).toMatch(new RegExp(`${relative(p) === '.' ? repo.replace(/\/$/, '') : relative(p)} publish ${flags}$`));
-    });
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toMatch(/packages\/lib publish --ignore-scripts --access public --dry-run$/);
+    expect(lines[1]).toMatch(/packages\/app publish --ignore-scripts --access public --dry-run$/);
+    expect(lines[2]).toMatch(new RegExp(`${realpathSync(work)}|${work} publish --ignore-scripts --dry-run$`));
   });
 
   it('skips a package that npm does not know and names it on stderr, and plans it with --new', () => {
     const { dir } = fakeNpm();
-    const skipped = run(dir, [], '@semspec/core');
-    expect(skipped.stdout).not.toContain('@semspec/core@');
-    expect(skipped.stderr).toContain('Skipped @semspec/core@');
-    const planned = run(dir, ['--new'], '@semspec/core');
-    expect(planned.stdout).toContain('@semspec/core@');
+    const work = fixture('0.1.0');
+    const skipped = run(dir, [work], '@fixture/lib');
+    expect(skipped.stdout.trim()).toBe('fixture-root@2.0.0');
+    expect(skipped.stderr).toContain('Skipped @fixture/lib@0.1.0: npm does not know the package');
+    const planned = run(dir, ['--new', work], '@fixture/lib');
+    expect(planned.stdout.trim().split('\n')).toEqual(ALL);
     expect(planned.stderr).not.toContain('Skipped');
   });
 
-  it('never plans the version 0.0.0, also with --new', () => {
+  it('names a skipped dependant on stderr in the command', () => {
+    const dir = fixture('0.1.0');
+    const { dir: bin } = fakeNpm();
+    const r = run(bin, [dir], '@fixture/lib');
+    expect(r.stderr).toContain('Skipped @fixture/lib@0.1.0: npm does not know the package');
+    expect(r.stderr).toContain('Skipped @fixture/app@1.0.0: its dependency @fixture/lib@0.1.0 is not on npm and the plan does not publish it.');
+    expect(r.stdout.trim()).toBe('fixture-root@2.0.0');
+  });
+
+  it('never plans the version 0.0.0 in the command, also with --new', () => {
     const { dir } = fakeNpm();
-    const all = packages.map((p) => p.name).join(',');
-    const r = run(dir, ['--new'], all);
-    expect(r.stdout).not.toMatch(/@0\.0\.0$/m);
+    const work = fixture('0.0.0');
+    const r = run(dir, ['--new', work], '@fixture/lib,@fixture/app,fixture-root');
+    expect(r.stdout).not.toContain('@fixture/lib@');
+    expect(r.stdout).not.toContain('@fixture/app@');
   });
 
   it('exits with 1 when npm gives an error other than not found', () => {
@@ -164,7 +215,7 @@ exit 2
     temps.push(dir);
     writeFileSync(join(dir, 'npm'), '#!/bin/sh\necho "E503 unavailable"; exit 1\n');
     chmodSync(join(dir, 'npm'), 0o755);
-    const r = run(dir, ['--run']);
+    const r = run(dir, ['--run', fixture('0.1.0')]);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('Cannot read the versions');
   });
@@ -244,6 +295,17 @@ describe('the publish job and npm', () => {
     const smoke = runs.indexOf('node scripts/pack-smoke.mjs --skip-build');
     expect(smoke).toBeGreaterThan(runs.indexOf('npm run build'));
     expect(smoke).toBeLessThan(runs.indexOf('npm run test:evidence'));
+  });
+});
+
+describe('the repository field of each public package', () => {
+  it('names the GitHub repository, the homepage and the licence, as trusted publishing needs', () => {
+    for (const p of packages) {
+      const manifest = json(join(relative(p), 'package.json'));
+      expect(manifest.license, p.name).toBe('Apache-2.0');
+      expect(manifest.homepage, p.name).toBe('https://semspec.dev');
+      expect(manifest.repository, p.name).toEqual({ type: 'git', url: 'git+https://github.com/semspec/semspec.git', ...(p.isRoot ? {} : { directory: relative(p) }) });
+    }
   });
 });
 

@@ -1,0 +1,51 @@
+{
+  "config": {
+    "rootDir": "/work/cart",
+    "projects": [
+      {
+        "id": "one",
+        "name": "one",
+        "testDir": "/work/cart/tests"
+      },
+      {
+        "id": "two",
+        "name": "two",
+        "testDir": "/work/cart/tests/ui"
+      }
+    ]
+  },
+  "suites": [
+    {
+      "title": "tests/a.spec.js",
+      "file": "tests/a.spec.js",
+      "specs": [
+        {
+          "title": "works",
+          "file": "tests/a.spec.js",
+          "tests": [
+            {
+              "projectId": "one",
+              "projectName": "one",
+              "status": "expected",
+              "results": [
+                {
+                  "status": "passed"
+                }
+              ]
+            },
+            {
+              "projectId": "two",
+              "projectName": "two",
+              "status": "expected",
+              "results": [
+                {
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

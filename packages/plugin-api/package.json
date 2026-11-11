@@ -3,6 +3,12 @@
   "version": "0.0.0",
   "description": "The plugin API of Semspec: the port types, the API version, the helper for plugin authors and a conformance kit.",
   "license": "Apache-2.0",
+  "homepage": "https://semspec.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/semspec/semspec.git",
+    "directory": "packages/plugin-api"
+  },
   "author": "The Semspec Authors",
   "type": "module",
   "main": "./dist/index.js",

@@ -6,6 +6,7 @@
 // Trusted publishing cannot create a package, so the first publish of a package is by hand.
 // The plan skips a package that npm does not know and names it on stderr. The option --new plans such a package too.
 // The version 0.0.0 is never planned.
+// A package is also skipped, and named, when a workspace dependency has no version on npm and the plan does not publish it.
 //
 // Usage: node scripts/publish-plan.mjs [--run] [--dry-run] [--new] [directory]
 // Without --run, it prints 1 line `<name>@<version>` for each package to publish, in dependency order.
@@ -75,22 +76,38 @@ export function npmVersions(name) {
 }
 
 // Returns the packages to publish, in dependency order. `versionsOf(name)` gives the versions that npm has, or null for an unknown name.
-// A test passes a stub. `options.includeNew` plans the packages that npm does not know. `options.onSkip(pkg)` gets each package that the plan skips for that reason.
+// A test passes a stub. `options.includeNew` plans the packages that npm does not know.
+// `options.onSkip(pkg)` gets each package that the plan skips because npm does not know it.
+// `options.onBlocked(pkg, dep)` gets each package that the plan skips because a workspace dependency has no version on npm and the plan does not publish it.
+// A package with a dependency like that would install with a missing dependency, so the plan never contains it.
 export function publishPlan(root, versionsOf = npmVersions, options = {}) {
   const packages = publicPackages(root);
   for (const p of packages) {
     if (typeof p.version !== 'string' || p.version === '') throw new Error(`${p.name} has no version.`);
   }
-  return packages.filter((p) => {
-    if (p.version === '0.0.0') return false;
-    const known = versionsOf(p.name);
-    if (known === null) {
-      if (options.includeNew) return true;
+  const byName = new Map(packages.map((p) => [p.name, p]));
+  const cache = new Map();
+  const versions = (name) => {
+    if (!cache.has(name)) cache.set(name, versionsOf(name));
+    return cache.get(name);
+  };
+  const planned = new Set();
+  for (const p of packages) {
+    if (p.version === '0.0.0') continue;
+    const known = versions(p.name);
+    if (known === null && !options.includeNew) {
       options.onSkip?.(p);
-      return false;
+      continue;
     }
-    return !known.includes(p.version);
-  });
+    if (known?.includes(p.version)) continue;
+    const missing = p.dependencies.map((d) => byName.get(d)).find((d) => d && !planned.has(d.name) && !versions(d.name)?.includes(d.version));
+    if (missing) {
+      options.onBlocked?.(p, missing);
+      continue;
+    }
+    planned.add(p.name);
+  }
+  return packages.filter((p) => planned.has(p.name));
 }
 
 // Publishes 1 package. `extra` holds options for npm, such as --dry-run.
@@ -116,7 +133,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const args = process.argv.slice(2);
     const root = resolve(args.find((a) => !a.startsWith('--')) ?? process.cwd());
     const onSkip = (p) => console.error(`Skipped ${p.name}@${p.version}: npm does not know the package. Publish it by hand with --new.`);
-    const plan = publishPlan(root, npmVersions, { includeNew: args.includes('--new'), onSkip });
+    const onBlocked = (p, dep) => console.error(`Skipped ${p.name}@${p.version}: its dependency ${dep.name}@${dep.version} is not on npm and the plan does not publish it.`);
+    const plan = publishPlan(root, npmVersions, { includeNew: args.includes('--new'), onSkip, onBlocked });
     if (!plan.length) console.error('Nothing to publish.');
     for (const p of plan) console.log(`${p.name}@${p.version}`);
     if (args.includes('--run')) publishAll(plan, npmPublish, args.includes('--dry-run') ? ['--dry-run'] : []);

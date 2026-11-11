@@ -26,7 +26,7 @@ The package exports the plugin as its default export and as `plugin`. It also ex
 
 ## Fixtures
 
-Fixture `test/fixtures/playwright-cart.json` is real: a run of Playwright 1.65.0 with 2 projects and 1 retry on an invented cart project, with the errors, the output and the attachments cut and the paths replaced by `/work/cart`. The tests need no browser. No fixture is written by hand.
+Fixture `test/fixtures/playwright-cart.json` is real: a run of Playwright 1.65.0 with 2 projects and 1 retry on an invented cart project, with the errors, the output and the attachments cut and the paths replaced by `/work/cart`. Fixture `test/fixtures/playwright-testdir.json` is written by hand from the documented format. It has 2 projects whose `testDir` differs from the `rootDir`. Playwright writes each file relative to the `rootDir`, so the adapter does the same for every project. The tests need no browser.
 
 See the guide [Test evidence](../../../docs/guide/test-records.md) and [Plugins](../../../docs/guide/plugins.md).
 

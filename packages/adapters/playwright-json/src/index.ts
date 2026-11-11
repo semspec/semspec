@@ -24,16 +24,11 @@ export const playwrightAdapter: EvidenceAdapter = {
     let report: unknown;
     try { report = JSON.parse(text); } catch { return bad('is not valid JSON.'); }
     if (!isObject(report) || !Array.isArray(report.suites)) return bad('has no suites list.');
-    // The folder that the files of a project are relative to: the testDir of the project, or the rootDir of the report.
+    // Playwright writes spec.file relative to config.rootDir for every project, also when the testDir of a project differs.
     const config = isObject(report.config) ? report.config : {};
     const rootDir = typeof config.rootDir === 'string' ? config.rootDir : undefined;
-    const dirOfProject = new Map<string, string>();
-    for (const p of Array.isArray(config.projects) ? config.projects : []) {
-      if (isObject(p) && typeof p.testDir === 'string') for (const id of [p.id, p.name]) if (typeof id === 'string') dirOfProject.set(id, p.testDir);
-    }
-    const fileOf = (file: string, project: unknown): string => {
-      const dir = (typeof project === 'string' ? dirOfProject.get(project) : undefined) ?? rootDir;
-      const absolute = isAbsolute(file) ? file : dir && isAbsolute(dir) ? resolve(dir, file) : undefined;
+    const fileOf = (file: string): string => {
+      const absolute = isAbsolute(file) ? file : rootDir && isAbsolute(rootDir) ? resolve(rootDir, file) : undefined;
       if (!absolute) return file;
       const inside = relative(options.root, absolute);
       return !inside.startsWith('..') && !isAbsolute(inside) ? inside.split('\\').join('/') : file;
@@ -55,7 +50,7 @@ export const playwrightAdapter: EvidenceAdapter = {
           // A report with no status of the test: the last try decides. A test with no try did not run.
           if (outcome === undefined) outcome = isObject(last) && typeof last.status === 'string' ? BY_TRY_STATUS[last.status] ?? 'not-run' : 'not-run';
           results.push({
-            key: { file: fileOf(spec.file, test.projectId ?? test.projectName), name: spec.title, titlePath: [...here, spec.title].join(options.separator) },
+            key: { file: fileOf(spec.file), name: spec.title, titlePath: [...here, spec.title].join(options.separator) },
             outcome,
           });
         }

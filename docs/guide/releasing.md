@@ -69,6 +69,7 @@ The job skips these packages:
 
 - A package that npm does not know yet. It names the package on stderr. Trusted publishing cannot create a package, so the first publish is by hand.
 - The version 0.0.0.
+- A package whose workspace dependency has no version on npm, when the plan does not publish that dependency. The job names both packages on stderr. This holds with `--new` too.
 - A version that npm has.
 - A private package.
 

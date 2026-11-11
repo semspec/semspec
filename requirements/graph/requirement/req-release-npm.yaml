@@ -9,7 +9,7 @@ area:
   - repository
 acceptance:
   - id: publish
-    text: "On a push to master, after every gate passes, the release job publishes each public package whose version npm does not have. It never publishes a private package and never publishes a version twice. The job skips a package that npm does not know yet and names it, because the first publish of a package is by hand. It never publishes the version 0.0.0."
+    text: "On a push to master, after every gate passes, the release job publishes each public package whose version npm does not have. It never publishes a private package and never publishes a version twice. The job skips a package that npm does not know yet and names it, because the first publish of a package is by hand. It never publishes the version 0.0.0. It skips, and names, a package whose workspace dependency has no version on npm when the plan does not publish that dependency, with or without --new."
     status: verified
     tests:
       - type: unit
@@ -47,10 +47,19 @@ acceptance:
         name: "never plans the version 0.0.0, with or without --new"
       - type: unit
         file: test/npm-release.test.ts
-        name: "skips a package that npm does not know and names it on stderr, and plans it with --new"
+        name: "skips and names a package whose workspace dependency version npm does not have and the plan does not publish, with and without --new"
       - type: unit
         file: test/npm-release.test.ts
-        name: "never plans the version 0.0.0, also with --new"
+        name: "plans a package whose workspace dependency version is on npm already or is in the plan"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "names a skipped dependant on stderr in the command"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "never plans the version 0.0.0 in the command, also with --new"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "skips a package that npm does not know and names it on stderr, and plans it with --new"
   - id: own-version
     text: "A package publishes when its own version is new, also when the version of semspec has a tag already. A changeset that bumps only 1 plugin package publishes that package."
     status: verified
@@ -65,7 +74,7 @@ acceptance:
         file: test/npm-release.test.ts
         name: "puts each package after the public packages that it depends on and the root package last"
   - id: trusted
-    text: "The job publishes with npm trusted publishing: the job has the permission id-token write, the workflow has no npm token secret, and npm adds provenance to each version. The job installs with --ignore-scripts, and no other job has that permission."
+    text: "The job publishes with npm trusted publishing: the job has the permission id-token write, the workflow has no npm token secret, and npm adds provenance to each version. The job installs with --ignore-scripts, and no other job has that permission. Each public package names the GitHub repository of the project in its repository field, as trusted publishing needs, and has the licence and the homepage."
     status: verified
     note: "The files prove the permission, the missing token and the npm version. Only a real run on master proves that npm accepts the OIDC token, adds the provenance and that the trusted publisher of each package is set on npmjs.com."
     tests:
@@ -75,6 +84,9 @@ acceptance:
       - type: unit
         file: test/npm-release.test.ts
         name: "has no other job with the permission id-token write"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "names the GitHub repository, the homepage and the licence, as trusted publishing needs"
       - type: unit
         file: test/npm-release.test.ts
         name: "installs the dependencies of the publish job with --ignore-scripts, so no install script runs next to the token"

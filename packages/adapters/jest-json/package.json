@@ -4,6 +4,12 @@
   "description": "A Semspec evidence adapter for the JSON report of Jest.",
   "keywords": ["semspec", "semspec-adapter", "semspec-plugin"],
   "license": "Apache-2.0",
+  "homepage": "https://semspec.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/semspec/semspec.git",
+    "directory": "packages/adapters/jest-json"
+  },
   "author": "The Semspec Authors",
   "type": "module",
   "main": "./dist/index.js",

@@ -3,6 +3,7 @@
 // Tests of the Playwright JSON adapter: the conformance kit and the reading of the report.
 // playwright-cart.json is a real run of Playwright 1.65.0 with 2 projects and 1 retry on an invented project.
 // The errors, the output and the attachments are cut and the paths are /work/cart.
+// playwright-testdir.json is written by hand from the documented format: the rootDir is /work/cart and the testDirs of the 2 projects differ from it.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -90,9 +91,11 @@ describe('the package @semspec/adapter-playwright-json', () => {
     expect(aggregate(outcomes({ status: 'expected', tries: ['passed'] }, { status: 'skipped', tries: ['skipped'] }))).toBe('not-run');
   });
 
-  it('makes the file relative to the testDir of the project of the test', () => {
-    const read = playwrightAdapter.read(report({ tries: ['passed'], project: 'one' }, { tries: ['passed'], project: 'two' }), options('r.json'));
-    expect(read.results.map((r) => r.key.file)).toEqual(['tests/a.spec.js', 'other/a.spec.js']);
+  it('makes the file relative to the rootDir of the report, also when the testDir of a project differs', () => {
+    const read = playwrightAdapter.read(fixture('playwright-testdir.json'), options('r.json'));
+    // 2 projects with 2 testDirs run the same file. Both give 1 key.
+    expect(read.results.map((r) => r.key.file)).toEqual(['tests/a.spec.js', 'tests/a.spec.js']);
+    expect(read.results.map((r) => r.key.file)[0]).not.toContain('tests/tests');
     expect(playwrightAdapter.read(report({ tries: ['passed'] }), { root: '/elsewhere', separator: ' > ', source: 'r.json' }).results[0].key.file).toBe('a.spec.js');
   });
 
