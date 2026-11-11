@@ -40,7 +40,7 @@ describe('the package @semspec/adapter-playwright-json', () => {
   });
 
   it('exports a manifest for the evidence port that reads the extension .json', () => {
-    expect(plugin.manifest).toEqual({ name: '@semspec/adapter-playwright-json', port: 'evidence', apiVersion: '1.0.0', formats: ['.json'] });
+    expect(plugin.manifest).toEqual({ name: '@semspec/adapter-playwright-json', port: 'evidence', apiVersion: '1.0.0', formats: ['.json'], keyParts: ['file', 'name', 'titlePath'] });
     expect(plugin.adapter).toBe(playwrightAdapter);
   });
 

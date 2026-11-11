@@ -1,0 +1,120 @@
+id: req-release-npm
+kind: requirement
+title: Publish the public packages to npm
+statement: "After the gates pass on a push to master, the release job publishes to npm each public package whose version is not on npm yet. It uses npm trusted publishing, so no npm token is stored in the repository."
+rationale: "Projects install Semspec and its plugins from npm. A plugin is an npm package, so the plugin ecosystem needs the packages on npm."
+capabilities:
+  - cap-release
+area:
+  - repository
+acceptance:
+  - id: publish
+    text: "On a push to master, after every gate passes, the release job publishes each public package whose version npm does not have. It never publishes a private package and never publishes a version twice. The job skips a package that npm does not know yet and names it, because the first publish of a package is by hand. It never publishes the version 0.0.0."
+    status: verified
+    tests:
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "lists the public packages and the root package, and never a private package"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "publishes each package that npm knows and whose version npm does not have"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "never publishes a version that npm has"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "stops at the first failed publish and publishes nothing after it"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "publishes in dependency order with --ignore-scripts and --access public for a scoped package"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "exits with 1 when npm gives an error other than not found"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "publishes on each push to master after the gates, with its own plan that does not depend on the tag"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "installs without scripts and builds before it publishes"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "skips a package that npm does not know and names it"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "plans a package that npm does not know with the option --new"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "never plans the version 0.0.0, with or without --new"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "skips a package that npm does not know and names it on stderr, and plans it with --new"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "never plans the version 0.0.0, also with --new"
+  - id: own-version
+    text: "A package publishes when its own version is new, also when the version of semspec has a tag already. A changeset that bumps only 1 plugin package publishes that package."
+    status: verified
+    tests:
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "publishes a package when its own version is new, also when the version of semspec is not new"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "prints the packages to publish without publishing"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "puts each package after the public packages that it depends on and the root package last"
+  - id: trusted
+    text: "The job publishes with npm trusted publishing: the job has the permission id-token write, the workflow has no npm token secret, and npm adds provenance to each version. The job installs with --ignore-scripts, and no other job has that permission."
+    status: verified
+    note: "The files prove the permission, the missing token and the npm version. Only a real run on master proves that npm accepts the OIDC token, adds the provenance and that the trusted publisher of each package is set on npmjs.com."
+    tests:
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "gives the permission id-token write to the publish job only, with contents read"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "has no other job with the permission id-token write"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "installs the dependencies of the publish job with --ignore-scripts, so no install script runs next to the token"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "installs without scripts and builds before it publishes"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "keeps the release job free of the npm install, the build and the publish"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "publishes with trusted publishing: no npm token anywhere and the npm registry in setup-node"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "installs an exact npm version of 11.5.1 or later before it publishes"
+      - type: unit
+        file: test/release-flow.test.ts
+        name: "has the permission contents write on this job only, and read as the default"
+  - id: tarball
+    text: "The tarball of each public package holds LICENSE, NOTICE, README.md, package.json and the build output, and holds no source of the tests. The LICENSE and NOTICE files of each package are equal to the files of the repository."
+    status: verified
+    tests:
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "holds a LICENSE and a NOTICE that equal the files of the repository"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "lists LICENSE, NOTICE, README.md, package.json and the build output, and no source of the tests"
+  - id: install
+    text: "The packed public packages install from their tarballs into an empty project, with no link to the workspace, and the command semspec runs there and loads a plugin package."
+    status: verified
+    note: "The script scripts/pack-smoke.mjs builds, packs, installs and runs semspec plugins outside the workspace. A local run passed. The test proves that the Check workflow runs it. A run of the workflow in CI shows it on a clean machine."
+    tests:
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "runs the pack smoke script in the check job after the build"
+  - id: guide
+    text: "The release guide states the steps that a maintainer does once on npm: the organisation of the scope, the first publish of a new package by hand, and the trusted publisher of each package. The maintainer does the first publish with `node scripts/publish-plan.mjs --run --new` after `npm login` and the build, from the commit of the release."
+    status: verified
+    tests:
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "states the one-time steps: the organisation, the first publish by hand and the trusted publisher of each package"

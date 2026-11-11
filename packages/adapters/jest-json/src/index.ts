@@ -36,7 +36,7 @@ export const jestAdapter: EvidenceAdapter = {
 };
 
 export const plugin = definePlugin({
-  manifest: { name: '@semspec/adapter-jest-json', port: 'evidence', apiVersion: API_VERSION, formats: ['.json'] },
+  manifest: { name: '@semspec/adapter-jest-json', port: 'evidence', apiVersion: API_VERSION, formats: ['.json'], keyParts: ['file', 'name', 'titlePath'] },
   adapter: jestAdapter,
 });
 export default plugin;

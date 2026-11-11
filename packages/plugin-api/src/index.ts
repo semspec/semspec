@@ -57,6 +57,9 @@ export interface PluginManifest {
   apiVersion: string;
   // The extensions of the report files that the plugin reads, each with a leading dot, such as ".xml".
   formats: string[];
+  // The parts of the key that each result of the plugin gives, such as "file", "name", "titlePath", "class" and "method".
+  // The profile check refuses a key rule that reads a part that is not in this list.
+  keyParts: string[];
 }
 
 // A plugin of the evidence port: the manifest and the entry of the port, which is the adapter with its function `read`.
@@ -96,6 +99,7 @@ export function pluginProblems(value: unknown): string[] {
   if (m.port !== 'evidence') problems.push(`The manifest port must be "evidence", not ${JSON.stringify(m.port)}.`);
   if (typeof m.apiVersion !== 'string' || !VERSION.test(m.apiVersion)) problems.push('The manifest apiVersion must be a version of the form 1.2.3.');
   if (!Array.isArray(m.formats) || !m.formats.length || m.formats.some((f) => typeof f !== 'string' || !/^\.[^.\s/\\]+$/.test(f))) problems.push('The manifest formats must be a list of file extensions with a leading dot, such as ".xml".');
+  if (!Array.isArray(m.keyParts) || !m.keyParts.length || m.keyParts.some((k) => typeof k !== 'string' || !k) || new Set(m.keyParts).size !== m.keyParts.length) problems.push('The manifest keyParts must be a list of different key part names, such as ["file", "name"].');
   const a = value.adapter;
   if (!isObject(a) || typeof a.read !== 'function') problems.push('The plugin has no adapter with a function read.');
   else {

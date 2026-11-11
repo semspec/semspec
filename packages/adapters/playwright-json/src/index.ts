@@ -71,7 +71,7 @@ export const playwrightAdapter: EvidenceAdapter = {
 };
 
 export const plugin = definePlugin({
-  manifest: { name: '@semspec/adapter-playwright-json', port: 'evidence', apiVersion: API_VERSION, formats: ['.json'] },
+  manifest: { name: '@semspec/adapter-playwright-json', port: 'evidence', apiVersion: API_VERSION, formats: ['.json'], keyParts: ['file', 'name', 'titlePath'] },
   adapter: playwrightAdapter,
 });
 export default plugin;

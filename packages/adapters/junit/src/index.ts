@@ -134,7 +134,7 @@ export const junitAdapter: EvidenceAdapter = {
 };
 
 export const plugin = definePlugin({
-  manifest: { name: '@semspec/adapter-junit', port: 'evidence', apiVersion: API_VERSION, formats: ['.xml'] },
+  manifest: { name: '@semspec/adapter-junit', port: 'evidence', apiVersion: API_VERSION, formats: ['.xml'], keyParts: ['class', 'method', 'name', 'file', 'titlePath'] },
   adapter: junitAdapter,
 });
 export default plugin;

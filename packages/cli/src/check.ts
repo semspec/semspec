@@ -94,7 +94,7 @@ function checkGraph(graphPath: string, profilePath: string, exclude: string[]): 
   let profile: Profile;
   try {
     const read = resolveVocabularyFiles(readInput(profilePath, 'profile'), profilePath);
-    const problems = read.errors.length ? read.errors : validateProfile(read.profile);
+    const problems = read.errors.length ? read.errors : validateProfile(read.profile, undefined, dirname(resolve(profilePath)));
     if (problems.length) {
       problems.forEach((p) => error(profilePath, p));
       return { findings };

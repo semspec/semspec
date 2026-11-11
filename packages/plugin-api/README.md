@@ -8,7 +8,7 @@ The plugin API of Semspec. It holds the types of the evidence port, the API vers
 import { API_VERSION, definePlugin } from '@semspec/plugin-api';
 
 export default definePlugin({
-  manifest: { name: 'semspec-adapter-example', port: 'evidence', apiVersion: API_VERSION, formats: ['.txt'] },
+  manifest: { name: 'semspec-adapter-example', port: 'evidence', apiVersion: API_VERSION, formats: ['.txt'], keyParts: ['file', 'name'] },
   adapter: { id: 'example', read: (text, options) => ({ results: [], run: { tool: 'example', source: options.source }, warnings: [] }) },
 });
 ```

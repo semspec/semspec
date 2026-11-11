@@ -33,7 +33,7 @@ describe('the package @semspec/adapter-vitest-json', () => {
   });
 
   it('exports a manifest for the evidence port that reads the extension .json', () => {
-    expect(plugin.manifest).toEqual({ name: '@semspec/adapter-vitest-json', port: 'evidence', apiVersion: '1.0.0', formats: ['.json'] });
+    expect(plugin.manifest).toEqual({ name: '@semspec/adapter-vitest-json', port: 'evidence', apiVersion: '1.0.0', formats: ['.json'], keyParts: ['file', 'name', 'titlePath'] });
     expect(plugin.adapter).toBe(vitestAdapter);
   });
 

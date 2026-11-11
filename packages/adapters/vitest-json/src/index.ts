@@ -35,7 +35,7 @@ export const vitestAdapter: EvidenceAdapter = {
 };
 
 export const plugin = definePlugin({
-  manifest: { name: '@semspec/adapter-vitest-json', port: 'evidence', apiVersion: API_VERSION, formats: ['.json'] },
+  manifest: { name: '@semspec/adapter-vitest-json', port: 'evidence', apiVersion: API_VERSION, formats: ['.json'], keyParts: ['file', 'name', 'titlePath'] },
   adapter: vitestAdapter,
 });
 export default plugin;

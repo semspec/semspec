@@ -212,7 +212,7 @@ describe('the release job of the check workflow', () => {
   });
 
   it('needs every other job of the workflow and runs only when each gate passed or was skipped', () => {
-    const others = Object.keys(check.jobs).filter((n) => n !== 'release').sort();
+    const others = Object.keys(check.jobs).filter((n) => n !== 'release' && n !== 'publish').sort();
     expect([...job.needs].sort()).toEqual(others);
     expect(job.if).toContain('always()');
     expect(job.if).toContain("needs.check.result == 'success'");
@@ -225,7 +225,7 @@ describe('the release job of the check workflow', () => {
     expect(check.permissions).toEqual({ contents: 'read' });
     expect(job.permissions).toEqual({ contents: 'write' });
     for (const [name, j] of Object.entries(check.jobs)) {
-      if (name !== 'release') expect((j as { permissions?: unknown }).permissions, name).toBeUndefined();
+      if (name !== 'release' && name !== 'publish') expect((j as { permissions?: unknown }).permissions, name).toBeUndefined();
     }
   });
 
@@ -333,7 +333,7 @@ describe('the dependabot rule', () => {
 
   it('keeps the other jobs independent of the changeset job, so a skip does not skip them', () => {
     for (const [name, j] of Object.entries(check.jobs)) {
-      if (name === 'release') continue;
+      if (name === 'release' || name === 'publish') continue;
       expect((j as { needs?: unknown }).needs, name).toBeUndefined();
     }
     const release = check.jobs.release as unknown as { if: string };
@@ -356,7 +356,7 @@ describe('the release guide', () => {
   it('has the front matter of a guide that documents the release requirements', () => {
     const front = parse(/^---\n([\s\S]*?)\n---/.exec(guide)![1]);
     expect(front).toMatchObject({ id: 'releasing', kind: 'guide' });
-    expect(front.documents).toEqual(['cap-release', 'req-release-changeset', 'req-release-version-pr', 'req-release-tag']);
+    expect(front.documents).toEqual(['cap-release', 'req-release-changeset', 'req-release-version-pr', 'req-release-tag', 'req-release-npm']);
   });
 });
 

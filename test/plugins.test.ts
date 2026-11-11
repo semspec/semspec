@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Profile } from '@semspec/core';
 import { run } from '../packages/cli/src/index';
 import { loadInputs } from '../packages/cli/src/inputs';
+import { validateProfile } from '../packages/cli/src/validate';
 import { mcpLoader } from '../packages/cli/src/mcp';
 import { candidatesOf, loadPlugin, pluginsOf } from '../packages/cli/src/plugins';
 import { beginTestRecord, collectTestRecord } from '../packages/cli/src/test-record';
@@ -24,7 +25,7 @@ const temp = () => { const dir = realpathSync(mkdtempSync(join(tmpdir(), 'semspe
 
 // The source of a plugin module. `tag` shows which package a test loaded. `apiVersion` is the version in the manifest.
 const pluginSource = (tag: string, apiVersion = '1.0.0') => `export default {
-  manifest: { name: '${tag}', port: 'evidence', apiVersion: '${apiVersion}', formats: ['.txt'] },
+  manifest: { name: '${tag}', port: 'evidence', apiVersion: '${apiVersion}', formats: ['.txt'], keyParts: ['file', 'name'] },
   adapter: { id: '${tag}', read(text, options) {
     const results = text.split('\\n').filter(Boolean).map((line) => { const [file, name, outcome] = line.split(' '); return { key: { file, name }, outcome }; });
     return { results, run: { tool: '${tag}', source: options.source }, warnings: [] };
@@ -163,7 +164,7 @@ describe('Plugin resolution', () => {
   it('names the plugin when the manifest or the module is not valid', () => {
     const { dir } = project('lines');
     install(dir, 'semspec-adapter-lines', 'lines', { source: "export default { manifest: { name: 'x' } };" });
-    expect(() => loadPlugin('lines', dir)).toThrow(/"semspec-adapter-lines" is not valid.*port.*apiVersion.*formats.*no adapter/);
+    expect(() => loadPlugin('lines', dir)).toThrow(/"semspec-adapter-lines" is not valid.*port.*apiVersion.*formats.*keyParts.*no adapter/);
     install(dir, 'semspec-adapter-broken', 'broken', { source: 'throw new Error("boom");' });
     expect(() => loadPlugin('broken', dir)).toThrow(/"semspec-adapter-broken" does not load: boom/);
   });
@@ -271,5 +272,58 @@ describe('The command plugins', () => {
     const result = spawnSync(process.execPath, [join(repo, 'bin', 'semspec.js'), 'plugins', '--profile', f.profilePath, '--json'], { cwd: f.dir, encoding: 'utf8' });
     expect(result.status, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout).plugins).toEqual([expect.objectContaining({ package: '@semspec/adapter-vitest-json', source: 'bundled', apiVersion: '1.0.0' })]);
+  });
+});
+
+describe('the key parts of a plugin', () => {
+  const withRule = (f: ReturnType<typeof project>, adapter: string, rule: 'class-method' | 'file-name' | 'file-titlepath') =>
+    ({ ...f.profile, evidence: { ...f.profile.evidence!, adapters: [{ adapter, reports: ['reports'], key: { rule } }] } });
+
+  it('refuses a key rule that reads a part that the plugin does not give, for each plugin alike', () => {
+    for (const adapter of ['vitest-json', 'jest-json', 'playwright-json', 'node-test']) {
+      const f = project(adapter);
+      const problems = validateProfile(withRule(f, adapter, 'class-method'), undefined, f.dir);
+      expect(problems, adapter).toHaveLength(1);
+      expect(problems[0]).toMatch(new RegExp(`key rule class-method reads "class" and "method", which the plugin "${adapter}" does not give.*Use the key rule file-name or file-titlepath`));
+    }
+    const f = project('lines');
+    install(f.dir, 'semspec-adapter-lines', 'lines');
+    expect(validateProfile(withRule(f, 'lines', 'file-titlepath'), undefined, f.dir)[0]).toMatch(/reads "titlePath", which the plugin "lines" does not give.*Use the key rule file-name\./);
+    expect(validateProfile(withRule(f, 'lines', 'file-name'), undefined, f.dir)).toEqual([]);
+  });
+
+  it('accepts each key rule that the first-party adapters that give both parts support', () => {
+    const f = project('junit');
+    for (const rule of ['class-method', 'file-name', 'file-titlepath'] as const) expect(validateProfile(withRule(f, 'junit', rule), undefined, f.dir)).toEqual([]);
+    const go = project('go-test-json');
+    for (const rule of ['class-method', 'file-name', 'file-titlepath'] as const) expect(validateProfile(withRule(go, 'go-test-json', rule), undefined, go.dir)).toEqual([]);
+    const vitest = project('vitest-json');
+    for (const rule of ['file-name', 'file-titlepath'] as const) expect(validateProfile(withRule(vitest, 'vitest-json', rule), undefined, vitest.dir)).toEqual([]);
+  });
+
+  it('keeps the error of a plugin that does not resolve and checks no key part for it', () => {
+    const f = project('lines');
+    expect(validateProfile(withRule(f, 'lines', 'class-method'), undefined, f.dir)).toEqual([]);
+  });
+
+  it('gives an error in check for a key rule that the plugin does not give', async () => {
+    const f = project('vitest-json');
+    write(f.profilePath, JSON.stringify(withRule(f, 'vitest-json', 'class-method')));
+    const { out, err } = capture();
+    expect(await run(['check', '--graph', f.graphPath, '--profile', f.profilePath])).toBe(1);
+    expect([...out, ...err].join('\n')).toMatch(/key rule class-method reads "class" and "method", which the plugin "vitest-json" does not give/);
+  });
+
+  it('names the key parts of each first-party adapter in its manifest', () => {
+    const f = project('junit');
+    const given = Object.fromEntries(['junit', 'vitest-json', 'jest-json', 'playwright-json', 'node-test', 'go-test-json'].map((n) => [n, loadPlugin(n, f.dir).plugin.manifest.keyParts]));
+    expect(given).toEqual({
+      junit: ['class', 'method', 'name', 'file', 'titlePath'],
+      'vitest-json': ['file', 'name', 'titlePath'],
+      'jest-json': ['file', 'name', 'titlePath'],
+      'playwright-json': ['file', 'name', 'titlePath'],
+      'node-test': ['file', 'name', 'titlePath'],
+      'go-test-json': ['class', 'method', 'file', 'name', 'titlePath'],
+    });
   });
 });

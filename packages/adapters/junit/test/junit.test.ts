@@ -18,17 +18,17 @@ describe('the package @semspec/adapter-junit', () => {
   it('passes the conformance kit of the plugin API', () => {
     checkConformance({
       plugin,
-      valid: '<testsuite><testcase classname="example.RulesTest" name="works()"/><testcase classname="example.RulesTest" name="breaks()"><failure message="bad"/></testcase></testsuite>',
+      valid: '<testsuite><testcase classname="example.RulesTest" name="works()" file="src/rules.test.ts"/><testcase classname="example.RulesTest" name="breaks()" file="src/rules.test.ts"><failure message="bad"/></testcase></testsuite>',
       expected: [
-        { key: { class: 'example.RulesTest', method: 'works()', name: 'works()', titlePath: 'works()' }, outcome: 'passed' },
-        { key: { class: 'example.RulesTest', method: 'breaks()', name: 'breaks()', titlePath: 'breaks()' }, outcome: 'failed' },
+        { key: { class: 'example.RulesTest', method: 'works()', name: 'works()', file: 'src/rules.test.ts', titlePath: 'works()' }, outcome: 'passed' },
+        { key: { class: 'example.RulesTest', method: 'breaks()', name: 'breaks()', file: 'src/rules.test.ts', titlePath: 'breaks()' }, outcome: 'failed' },
       ],
       invalid: '<testsuite><testcase classname="a" name="b"></testsuite>',
     });
   });
 
   it('exports a manifest for the evidence port that reads the extension .xml', () => {
-    expect(plugin.manifest).toEqual({ name: '@semspec/adapter-junit', port: 'evidence', apiVersion: '1.0.0', formats: ['.xml'] });
+    expect(plugin.manifest).toEqual({ name: '@semspec/adapter-junit', port: 'evidence', apiVersion: '1.0.0', formats: ['.xml'], keyParts: ['class', 'method', 'name', 'file', 'titlePath'] });
     expect(plugin.adapter).toBe(junitAdapter);
   });
 

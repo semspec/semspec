@@ -45,6 +45,7 @@ export function checkConformance(options: ConformanceOptions): void {
     assert.ok(r.key && typeof r.key === 'object' && !Array.isArray(r.key), `${at} has a key object.`);
     for (const [part, value] of Object.entries(r.key)) assert.equal(typeof value, 'string', `${at}: the key part ${part} is a string.`);
     assert.ok(MATCH_RULES.some(([a, b]) => r.key[a] && r.key[b]), `${at}: the key has both parts of a key rule: class and method, file and name, or file and titlePath.`);
+    for (const part of plugin.manifest.keyParts) assert.ok(typeof r.key[part] === 'string' && r.key[part], `${at}: the key has no part ${part}, but the manifest names it in keyParts.`);
     // 3. The outcome rules.
     assert.ok(OUTCOMES.includes(r.outcome), `${at}: the outcome is passed, failed or not-run, not ${JSON.stringify(r.outcome)}.`);
     assert.ok(r.invocations === undefined || (Number.isInteger(r.invocations) && r.invocations > 0), `${at}: invocations is a positive integer or missing.`);

@@ -5,7 +5,7 @@ title: Releasing
 description: Add a changeset to each pull request and merge the Version Packages pull request. The Check workflow makes the tag and the release.
 order: 14
 related: [develop, gates]
-documents: [cap-release, req-release-changeset, req-release-version-pr, req-release-tag]
+documents: [cap-release, req-release-changeset, req-release-version-pr, req-release-tag, req-release-npm]
 ---
 This guide is for maintainers. A release has 3 steps. The packages `semspec` and `@semspec/core` always have the same version. The packages `@semspec/plugin-api` and the 6 adapter packages (`@semspec/adapter-junit`, `-vitest-json`, `-jest-json`, `-playwright-json`, `-node-test` and `-go-test-json`) are public too. Each has its own version and its own `CHANGELOG.md`. The packages `app`, `cli`, `mcp` and the site are private. They get no version and no tag.
 
@@ -60,6 +60,48 @@ The job Release of the workflow Check runs after every gate job passes on the me
 3. Otherwise the job writes the section of the version from `packages/core/CHANGELOG.md` and runs `gh release create` with it. The command makes the tag on the merge commit and the GitHub Release.
 
 Only this job has the permission `contents: write`. No workflow starts on a tag push. In short, no person makes a tag.
+
+## 5. Publish to npm
+
+The job Publish to npm is separate from the job Release. It runs under the same conditions, after the gates pass on each push to master. It does not depend on the tag. `node scripts/publish-plan.mjs --run` asks npm which versions exist. It publishes each public package that npm knows and whose own version npm does not have, in dependency order. A changeset that bumps only 1 plugin package publishes only that package.
+
+The job skips these packages:
+
+- A package that npm does not know yet. It names the package on stderr. Trusted publishing cannot create a package, so the first publish is by hand.
+- The version 0.0.0.
+- A version that npm has.
+- A private package.
+
+Run `node scripts/publish-plan.mjs` on your machine to see the plan. It changes nothing.
+
+The job Publish to npm is the only job with the permission `id-token: write`. It has `contents: read` and no other permission. npm adds provenance to each version. The repository holds no npm token. The job runs `npm ci --ignore-scripts`, so no install script runs next to the token. It installs an exact npm version, because trusted publishing needs npm 11.5.1 or later.
+
+## First release on npm
+
+A maintainer does these steps once. They need an npm account that can create the organisation.
+
+1. Create the npm organisation `semspec` on npmjs.com. It owns the scope `@semspec`. Add each maintainer who publishes.
+2. Merge the Version Packages pull request. It bumps the plugin packages to 0.1.0 and makes the tag. The job Publish to npm skips every package, because npm knows none of them.
+3. Check out the commit of the release. Run `npm ci`, `npm run build` and `npm login`. Then run:
+
+   ```
+   node scripts/publish-plan.mjs --run --new
+   ```
+
+   The option `--new` plans the packages that npm does not know. The script publishes in dependency order: `@semspec/plugin-api`, `@semspec/core`, the 6 adapters (`junit`, `vitest-json`, `jest-json`, `playwright-json`, `node-test` and `go-test-json`) and `semspec`. Run it with `--dry-run` first. It never publishes the version 0.0.0.
+4. Set the trusted publisher of each of the 9 packages. Open the package on npmjs.com, then Settings > Trusted Publisher, and enter:
+
+   | Field | Value |
+   |---|---|
+   | Publisher | GitHub Actions |
+   | Organisation or user | `semspec` |
+   | Repository | `semspec` (the repository `semspec/semspec`) |
+   | Workflow filename | `check.yml` |
+   | Environment | empty |
+
+   You can then set "Require two-factor authentication and disallow tokens" for the package. The job needs no token.
+
+After step 4, the job Publish to npm publishes each new version without a person. A new package later needs steps 3 and 4 again.
 
 ## Repository setting
 

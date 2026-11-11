@@ -113,7 +113,7 @@ export const nodeTestAdapter: EvidenceAdapter = {
 };
 
 export const plugin = definePlugin({
-  manifest: { name: '@semspec/adapter-node-test', port: 'evidence', apiVersion: API_VERSION, formats: ['.tap', '.txt'] },
+  manifest: { name: '@semspec/adapter-node-test', port: 'evidence', apiVersion: API_VERSION, formats: ['.tap', '.txt'], keyParts: ['file', 'name', 'titlePath'] },
   adapter: nodeTestAdapter,
 });
 export default plugin;

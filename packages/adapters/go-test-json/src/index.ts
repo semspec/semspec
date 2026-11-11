@@ -49,7 +49,7 @@ export const goTestAdapter: EvidenceAdapter = {
 };
 
 export const plugin = definePlugin({
-  manifest: { name: '@semspec/adapter-go-test-json', port: 'evidence', apiVersion: API_VERSION, formats: ['.json', '.jsonl', '.ndjson'] },
+  manifest: { name: '@semspec/adapter-go-test-json', port: 'evidence', apiVersion: API_VERSION, formats: ['.json', '.jsonl', '.ndjson'], keyParts: ['class', 'method', 'file', 'name', 'titlePath'] },
   adapter: goTestAdapter,
 });
 export default plugin;

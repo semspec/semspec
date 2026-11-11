@@ -30,6 +30,7 @@ Each of the 4 native adapters has its own key rule notes in its README:
 - `jest-json` and `vitest-json` give the key `file`, `name` and `titlePath` of a test. The title path joins the group titles and the test title.
 - `playwright-json` gives the same key for each project of a test. The key has no project, so a failure in 1 project fails the test, and a test that passed on a retry is passed. Use `key: { rule: file-titlepath }`.
 - `node-test` gives the key `file`, `name` and `titlePath`. Node prints a location only for a failed test, so the adapter skips a test with no file and warns. For all tests, use the JUnit reporter of Node with the adapter `junit`.
+- `junit` names all 5 parts, but a JUnit report gives `file` only when the runner writes it. A report without a file name gives results that the rules `file-name` and `file-titlepath` do not find.
 - `go-test-json` gives `class` and `file` (the package import path), and `method` and `name` (the test name, with a subtest as `Parent/Sub`). Use `key: { rule: class-method }`. The title path splits a subtest name at the slashes.
 
 ## Use a plugin
@@ -71,9 +72,12 @@ A plugin package exports one object. The object has a `manifest` and an `adapter
 | `manifest.port` | The port that the plugin implements. Use `evidence`. |
 | `manifest.apiVersion` | The version of the plugin API that the plugin was written for. Use `API_VERSION` of `@semspec/plugin-api`. |
 | `manifest.formats` | The extensions of the report files that the plugin reads, each with a leading dot. Semspec reads only the files with these extensions in the report folders. |
+| `manifest.keyParts` | The parts of the key that each result gives, such as `file`, `name`, `titlePath`, `class` and `method`. |
 | `adapter.id` | A short id of the adapter. |
 | `adapter.read(text, options)` | Reads the text of one report. It returns `{ results, run, warnings }`, or throws an `Error` with a message when the report is not valid. |
 | `adapter.normalise(key)` | Optional. Changes a key before the join, for results and for checks alike. |
+
+The key parts decide which key rules a profile can use with the plugin. The rule `class-method` reads `class` and `method`. The rule `file-name` reads `file` and `name`. The rule `file-titlepath` reads `file` and `titlePath`. `semspec check` refuses an evidence entry whose key rule reads a part that the plugin does not name in `keyParts`. The conformance kit checks that each result has every part that the manifest names, so name only the parts that every result gives.
 
 A result has a `key` and an `outcome`. The outcome is `passed`, `failed` or `not-run`. The key holds strings. It needs both parts of one key rule: `class` and `method`, `file` and `name`, or `file` and `titlePath`. The `options` of `read` hold `root` (the absolute evidence root), `separator` (the string that joins a title path) and `source` (the report path, relative to `root`).
 
@@ -108,7 +112,7 @@ import { API_VERSION, definePlugin } from '@semspec/plugin-api';
 const OUTCOMES = ['passed', 'failed', 'not-run'];
 
 export default definePlugin({
-  manifest: { name: 'semspec-adapter-lines', port: 'evidence', apiVersion: API_VERSION, formats: ['.txt'] },
+  manifest: { name: 'semspec-adapter-lines', port: 'evidence', apiVersion: API_VERSION, formats: ['.txt'], keyParts: ['file', 'name'] },
   adapter: {
     id: 'lines',
     read(text, options) {
@@ -133,7 +137,7 @@ export default definePlugin({
 The package `@semspec/plugin-api` has a conformance kit in the entry `@semspec/plugin-api/kit`. The function `checkConformance` takes the plugin, the text of a valid report, the results that the plugin must give, and the text of a report that is not valid. It uses only `node:assert`, so it works in every test framework. It checks:
 
 1. The manifest has all fields, and its API version has the same major number as the API of Semspec.
-2. Each result has a key of strings with both parts of a key rule, and an outcome of `passed`, `failed` or `not-run`.
+2. Each result has a key of strings with both parts of a key rule and every part that `keyParts` names, and an outcome of `passed`, `failed` or `not-run`.
 3. The results and the warnings equal the expected ones, and a second read of the same text gives the same answer.
 4. The report that is not valid makes `read` throw an `Error` with a message. An optional pattern checks the message.
 

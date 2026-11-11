@@ -11,7 +11,7 @@ const here = new URL('..', import.meta.url).pathname;
 
 // A small plugin for lines of the form `<file> <name> <outcome>`. It is invented for these tests.
 const lines: EvidencePlugin = {
-  manifest: { name: 'example-lines', port: 'evidence', apiVersion: API_VERSION, formats: ['.txt'] },
+  manifest: { name: 'example-lines', port: 'evidence', apiVersion: API_VERSION, formats: ['.txt'], keyParts: ['file', 'name'] },
   adapter: {
     id: 'lines',
     read(text, options) {
@@ -52,6 +52,10 @@ describe('the package @semspec/plugin-api', () => {
     expect(bad({ ...ok, apiVersion: '1' })[0]).toMatch(/apiVersion/);
     expect(bad({ ...ok, formats: [] })[0]).toMatch(/formats/);
     expect(bad({ ...ok, formats: ['xml'] })[0]).toMatch(/leading dot/);
+    expect(bad({ ...ok, keyParts: [] })[0]).toMatch(/keyParts/);
+    expect(bad({ ...ok, keyParts: undefined })[0]).toMatch(/keyParts/);
+    expect(bad({ ...ok, keyParts: ['file', 'file'] })[0]).toMatch(/keyParts/);
+    expect(bad({ ...ok, keyParts: ['file', 2] })[0]).toMatch(/keyParts/);
     expect(bad(ok, { id: 'x' })[0]).toMatch(/function read/);
     expect(bad(ok, { read() {} })[0]).toMatch(/no id/);
     expect(pluginProblems(undefined)[0]).toMatch(/not an object/);
@@ -80,6 +84,12 @@ describe('the package @semspec/plugin-api', () => {
   it('fails the conformance kit for a manifest that is not valid or has another major API version', () => {
     expect(() => checkConformance(kit({ plugin: { ...lines, manifest: { ...lines.manifest, formats: [] } } }))).toThrow(/not valid/);
     expect(() => checkConformance(kit({ plugin: { ...lines, manifest: { ...lines.manifest, apiVersion: '2.0.0' } } }))).toThrow(/API version/);
+  });
+
+  it('fails the conformance kit for a result that lacks a key part of the manifest', () => {
+    const expected = [{ key: { file: 'a.test', name: 'adds' }, outcome: 'passed' as const }];
+    const more = { ...lines, manifest: { ...lines.manifest, keyParts: ['file', 'name', 'titlePath'] } };
+    expect(() => checkConformance(kit({ plugin: more, expected }))).toThrow(/no part titlePath/);
   });
 
   it('fails the conformance kit for a result with a wrong shape or a wrong outcome', () => {

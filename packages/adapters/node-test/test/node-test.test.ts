@@ -53,7 +53,7 @@ describe('the package @semspec/adapter-node-test', () => {
   });
 
   it('exports a manifest for the evidence port that reads the extensions .tap and .txt', () => {
-    expect(plugin.manifest).toEqual({ name: '@semspec/adapter-node-test', port: 'evidence', apiVersion: '1.0.0', formats: ['.tap', '.txt'] });
+    expect(plugin.manifest).toEqual({ name: '@semspec/adapter-node-test', port: 'evidence', apiVersion: '1.0.0', formats: ['.tap', '.txt'], keyParts: ['file', 'name', 'titlePath'] });
     expect(plugin.adapter).toBe(nodeTestAdapter);
   });
 

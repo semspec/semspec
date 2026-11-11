@@ -4,21 +4,24 @@
 // the names that the profile gives.
 import { readFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
-import { embeddingConfigProblems, profileExternalLinkProblems, profileDeliverableProblems, profileIriProblems, parentFields, profileProvenanceProblems, profileSpecProblems, profileVocabularyProblems, refsOf, validateGraph, type Profile } from '@semspec/core';
+import { embeddingConfigProblems, evidenceOf, KEY_PARTS, profileExternalLinkProblems, profileDeliverableProblems, profileIriProblems, parentFields, profileProvenanceProblems, profileSpecProblems, profileVocabularyProblems, refsOf, validateGraph, type Profile } from '@semspec/core';
+
+import { loadPlugin } from './plugins';
 
 export { validateGraph };
 
 const schemaPath = new URL('../../../schema/profile.schema.json', import.meta.url);
 
-export function validateProfile(profile: unknown, schema: object = JSON.parse(readFileSync(schemaPath, 'utf8'))): string[] {
+// `baseDir` is the folder of the profile. With it, the check also resolves each evidence plugin and compares the key rule with the key parts of its manifest.
+export function validateProfile(profile: unknown, schema: object = JSON.parse(readFileSync(schemaPath, 'utf8')), baseDir?: string): string[] {
   const ajv = new Ajv({ allErrors: true, strict: false });
   const validate = ajv.compile(schema);
-  if (validate(profile)) return crossCheckProfile(profile as Profile);
+  if (validate(profile)) return crossCheckProfile(profile as Profile, baseDir);
   return (validate.errors ?? []).map((e) => `profile${e.instancePath} ${e.message}`);
 }
 
 // A profile must name kinds that it defines.
-function crossCheckProfile(p: Profile): string[] {
+function crossCheckProfile(p: Profile, baseDir?: string): string[] {
   const errors: string[] = [];
   const kinds = new Set(p.kinds.map((k) => k.id));
   const need = (where: string, id: string | undefined) => id !== undefined && !kinds.has(id) && errors.push(`profile ${where} names the unknown kind "${id}"`);
@@ -45,7 +48,7 @@ function crossCheckProfile(p: Profile): string[] {
   need('facets groupKind', p.facets?.groupKind);
   need('entry kind', p.entry?.kind);
   need('entry childKind', p.entry?.childKind);
-  errors.push(...profileEvidenceProblems(p));
+  errors.push(...profileEvidenceProblems(p, baseDir));
   if (p.status) {
     const tones = p.status.values.map((x) => x.tone).join(',');
     if (tones !== 'good,warn,bad') errors.push(`profile status values have the tones ${tones}. They must have the tones good, warn, bad in this order.`);
@@ -82,7 +85,7 @@ function crossCheckProfile(p: Profile): string[] {
 
 
 // The evidence settings need parts, checks and a status. The adapters need known check types.
-function profileEvidenceProblems(p: Profile): string[] {
+function profileEvidenceProblems(p: Profile, baseDir?: string): string[] {
   const errors: string[] = [];
   if (p.evidence && p.verification) errors.push('profile has evidence and verification. Use evidence alone. The key verification is the alias for 1 JUnit adapter.');
   const spec = p.evidence ?? p.verification;
@@ -90,8 +93,26 @@ function profileEvidenceProblems(p: Profile): string[] {
   if (!p.parts?.length || !p.checks || !p.status) errors.push(`profile ${p.evidence ? 'evidence' : 'verification'} needs parts, checks and status.`);
   p.evidence?.adapters.forEach((a, i) => {
     for (const t of a.checkTypes ?? []) if (p.checks && !p.checks.types?.[t]) errors.push(`profile evidence adapter ${i + 1} names the unknown check type "${t}".`);
-    if (a.adapter === 'vitest-json' && a.key.rule === 'class-method') errors.push(`profile evidence adapter ${i + 1}: the adapter vitest-json has no class and method. Use the key rule file-name or file-titlepath.`);
-    if (a.adapter === 'trx' && a.key.rule !== 'class-method') errors.push(`profile evidence adapter ${i + 1}: the adapter trx has no file, name or title path. Use the key rule class-method.`);
+  });
+  if (baseDir !== undefined) errors.push(...keyPartProblems(p, baseDir));
+  return errors;
+}
+
+// A key rule reads 2 parts of the key. The plugin must name both parts in the keyParts of its manifest.
+// A plugin that does not resolve gives no error here. The load of the evidence reports its error.
+function keyPartProblems(p: Profile, baseDir: string): string[] {
+  const errors: string[] = [];
+  (evidenceOf(p)?.adapters ?? []).forEach((a, i) => {
+    let given: string[];
+    try {
+      given = loadPlugin(a.adapter, baseDir).plugin.manifest.keyParts;
+    } catch {
+      return;
+    }
+    const missing = KEY_PARTS[a.key.rule].filter((part) => !given.includes(part));
+    if (!missing.length) return;
+    const usable = (Object.keys(KEY_PARTS) as (keyof typeof KEY_PARTS)[]).filter((rule) => KEY_PARTS[rule].every((part) => given.includes(part)));
+    errors.push(`profile evidence adapter ${i + 1}: the key rule ${a.key.rule} reads ${missing.map((m) => `"${m}"`).join(' and ')}, which the plugin "${a.adapter}" does not give. The plugin gives ${given.join(', ')}.${usable.length ? ` Use the key rule ${usable.join(' or ')}.` : ''}`);
   });
   return errors;
 }

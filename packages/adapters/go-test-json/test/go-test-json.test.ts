@@ -38,7 +38,7 @@ describe('the package @semspec/adapter-go-test-json', () => {
   });
 
   it('exports a manifest for the evidence port that reads the extensions .json, .jsonl and .ndjson', () => {
-    expect(plugin.manifest).toEqual({ name: '@semspec/adapter-go-test-json', port: 'evidence', apiVersion: '1.0.0', formats: ['.json', '.jsonl', '.ndjson'] });
+    expect(plugin.manifest).toEqual({ name: '@semspec/adapter-go-test-json', port: 'evidence', apiVersion: '1.0.0', formats: ['.json', '.jsonl', '.ndjson'], keyParts: ['class', 'method', 'file', 'name', 'titlePath'] });
     expect(plugin.adapter).toBe(goTestAdapter);
   });
 

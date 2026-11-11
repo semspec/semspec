@@ -164,4 +164,4 @@ acceptance:
   - id: release
     text: "Each adapter package has its own version and changelog, and the release workflow publishes it with the other public packages."
     status: partial
-    note: "The version and the changelog of each adapter package come from Changesets. No workflow publishes a package to npm yet, so the publish step is open."
+    note: "The version and the changelog of each adapter package come from Changesets. The publish to npm is the requirement req-release-npm."

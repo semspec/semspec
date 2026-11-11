@@ -41,6 +41,49 @@ acceptance:
       - type: unit
         file: packages/adapters/go-test-json/test/go-test-json.test.ts
         name: exports a manifest for the evidence port that reads the extensions .json, .jsonl and .ndjson
+  - id: key-parts
+    text: "The manifest of an evidence plugin names the key parts that its results give, such as file, name, titlePath, class and method. The profile check refuses an evidence entry whose key rule reads a part that its plugin does not give, for each plugin alike, and the conformance kit checks that each result gives the parts that the manifest names."
+    status: verified
+    tests:
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: "names each problem of a manifest that is not valid"
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: "fails the conformance kit for a result that lacks a key part of the manifest"
+      - type: unit
+        file: test/plugins.test.ts
+        name: "refuses a key rule that reads a part that the plugin does not give, for each plugin alike"
+      - type: unit
+        file: test/plugins.test.ts
+        name: "accepts each key rule that the first-party adapters that give both parts support"
+      - type: unit
+        file: test/plugins.test.ts
+        name: "keeps the error of a plugin that does not resolve and checks no key part for it"
+      - type: unit
+        file: test/plugins.test.ts
+        name: "gives an error in check for a key rule that the plugin does not give"
+      - type: unit
+        file: test/plugins.test.ts
+        name: "names the key parts of each first-party adapter in its manifest"
+      - type: unit
+        file: packages/adapters/junit/test/junit.test.ts
+        name: "passes the conformance kit of the plugin API"
+      - type: unit
+        file: packages/adapters/vitest-json/test/vitest-json.test.ts
+        name: "passes the conformance kit of the plugin API"
+      - type: unit
+        file: packages/adapters/jest-json/test/jest-json.test.ts
+        name: "passes the conformance kit of the plugin API"
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: "passes the conformance kit of the plugin API"
+      - type: unit
+        file: packages/adapters/node-test/test/node-test.test.ts
+        name: "passes the conformance kit of the plugin API"
+      - type: unit
+        file: packages/adapters/go-test-json/test/go-test-json.test.ts
+        name: "passes the conformance kit of the plugin API"
   - id: resolve
     text: "The profile names a plugin by its short name or by its package name. Semspec looks for @semspec/adapter-<name>, then semspec-adapter-<name>, in the packages that the project has installed, and the error names the packages it tried."
     status: verified
