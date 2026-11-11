@@ -1,0 +1,24 @@
+id: req-decision-routing
+kind: requirement
+title: Route a decision by its kind
+state: draft
+priority: next
+statement: "The project states rules that route a decision by its kind, its area or the nodes it concerns: the agent takes it with its recommendation, or a named person or role must take it."
+rationale: "Most decisions on the go are small. A person must see only the ones that need a person, and the project decides which ones those are."
+capabilities:
+  - cap-decisions
+area:
+  - core
+acceptance:
+  - id: rules
+    text: "The profile or the workspace holds routing rules. A rule matches a decision by kind, area, a node or a lifecycle state, and routes it to the agent or to a person or role."
+    status: partial
+    note: "Not built yet."
+  - id: self
+    text: "A decision that a rule routes to the agent is taken with the recommended option at once, recorded as taken by the agent, and shown to people only in the history."
+    status: partial
+    note: "Not built yet."
+  - id: default
+    text: "A decision that no rule matches goes to a person, so a new kind of decision is never taken in silence."
+    status: partial
+    note: "Not built yet."

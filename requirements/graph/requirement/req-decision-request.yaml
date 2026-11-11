@@ -1,0 +1,29 @@
+id: req-decision-request
+kind: requirement
+title: Ask for a decision through the MCP server
+state: draft
+priority: next
+statement: "An agent asks for a decision through an MCP tool, with the question, the options, its recommendation and the context. The tool records an open decision and returns its id, so the agent can go on with other work."
+rationale: "Agents that build software stop with a question and wait. The question and its answer are lost in a chat. A decision that Semspec records is visible, can be routed to the right person, and stays in the graph as the reason of the work."
+capabilities:
+  - cap-decisions
+area:
+  - harness
+  - core
+acceptance:
+  - id: ask
+    text: "The MCP tool decide records an open decision with the question, 2 or more options, the recommended option with its reason, the nodes it concerns, the project and the agent that asks."
+    status: partial
+    note: "Not built yet."
+  - id: blocking
+    text: "An open decision states whether it blocks the work of the agent, and what the agent does meanwhile."
+    status: partial
+    note: "Not built yet."
+  - id: answer
+    text: "The agent reads the answer through the MCP server, by the id of the decision or as a list of its answered decisions."
+    status: partial
+    note: "Not built yet."
+  - id: no-duplicate
+    text: "A request that asks the same question about the same nodes as an open decision joins that decision and creates no second one."
+    status: partial
+    note: "Not built yet."

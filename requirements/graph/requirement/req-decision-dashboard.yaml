@@ -1,0 +1,28 @@
+id: req-decision-dashboard
+kind: requirement
+title: Answer the open decisions of all projects in 1 place
+state: draft
+priority: next
+statement: "A dashboard shows the open decisions of all projects that a person follows, with the question, the options, the recommendation and the context, and the person answers each one there."
+capabilities:
+  - cap-decisions
+  - cap-remote-review
+area:
+  - app
+acceptance:
+  - id: across
+    text: "The dashboard lists the open decisions of several projects, newest and blocking first, with a filter by project, kind and agent."
+    status: partial
+    note: "Not built yet."
+  - id: answer
+    text: "A person picks an option or writes another answer with a reason, and the answer reaches the agent that asked."
+    status: partial
+    note: "Not built yet."
+  - id: context
+    text: "Each decision shows the nodes it concerns, with their statements and status, so a person decides without opening the project."
+    status: partial
+    note: "Not built yet."
+  - id: any-device
+    text: "The dashboard works on a phone."
+    status: partial
+    note: "Not built yet."
