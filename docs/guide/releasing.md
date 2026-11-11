@@ -7,7 +7,7 @@ order: 14
 related: [develop, gates]
 documents: [cap-release, req-release-changeset, req-release-version-pr, req-release-tag]
 ---
-This guide is for maintainers. A release has 3 steps. The packages `semspec` and `@semspec/core` always have the same version. The packages `app`, `cli`, `mcp` and the site are private. They get no version and no tag.
+This guide is for maintainers. A release has 3 steps. The packages `semspec` and `@semspec/core` always have the same version. The packages `@semspec/plugin-api`, `@semspec/adapter-junit` and `@semspec/adapter-vitest-json` are public too. Each has its own version and its own `CHANGELOG.md`. The packages `app`, `cli`, `mcp` and the site are private. They get no version and no tag.
 
 ```mermaid
 flowchart TD
@@ -19,7 +19,7 @@ flowchart TD
 
 ## 1. Add a changeset in each pull request
 
-Run `npx changeset` and choose `@semspec/core` and the bump. The command writes a Markdown file in `.changeset/`. The file holds the bump and the release note. Write the note for a user, in short sentences.
+Run `npx changeset` and choose `@semspec/core` and the bump. Choose a plugin package too when the change touches it. The command writes a Markdown file in `.changeset/`. The file holds the bump and the release note. Write the note for a user, in short sentences.
 
 | Change | Bump |
 |---|---|
@@ -28,7 +28,7 @@ Run `npx changeset` and choose `@semspec/core` and the bump. The command writes 
 | Break for a profile author, a graph author or a user of the CLI, the MCP server or `@semspec/core` | major |
 | Nothing for a user (docs, tests, CI) | `npx changeset add --empty` |
 
-A user-facing change in `app`, `cli` or `mcp` puts its bump on `@semspec/core`. These packages are private, and `@semspec/core` carries the version of both public packages.
+A user-facing change in `app`, `cli` or `mcp` puts its bump on `@semspec/core`. A change in a plugin package puts its bump on that package. These packages are private. `@semspec/core` carries the version of the root package `semspec`.
 
 A pull request of Dependabot needs no changeset. The job Changeset is skipped when the author is `dependabot[bot]`.
 
@@ -40,7 +40,7 @@ After each merge to master, the workflow Version runs `npm run version`. The scr
 
 1. It raises the version of `@semspec/core`.
 2. It sets the version of `semspec` (the root `package.json` and `package-lock.json`) to the same value.
-3. It writes the release notes into `packages/core/CHANGELOG.md`.
+3. It writes the release notes into `packages/core/CHANGELOG.md`, and the notes of a plugin package into the `CHANGELOG.md` of that package.
 4. It removes the changeset files.
 
 The workflow commits through the GitHub API, so the commits show as verified. It never pushes to master and never makes a tag. Each new merge updates the same pull request.

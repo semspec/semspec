@@ -2,9 +2,9 @@
 id: test-records
 kind: guide
 title: Test evidence
-description: Derive the status of the conditions from test reports, with adapters for JUnit XML, Vitest JSON and TRX.
+description: Derive the status of the conditions from test reports, with adapters for JUnit XML and Vitest JSON.
 order: 16
-related: [gates, profile]
+related: [gates, profile, plugins]
 documents: [req-test-record, cap-evidence]
 ---
 
@@ -45,8 +45,8 @@ Each adapter entry has these settings:
 
 | Setting | Meaning |
 | --- | --- |
-| `adapter` | `junit`, `vitest-json` or `trx`. |
-| `reports` | Report files or folders, relative to `root`. The adapter reads the files with its extension: `.xml`, `.json` or `.trx`. |
+| `adapter` | The plugin that reads the format. `junit` and `vitest-json` ship with Semspec. Another short name `x` loads the installed package `@semspec/adapter-x` or `semspec-adapter-x`. A package name and a path to a module also work. See [Plugins](plugins.md). |
+| `reports` | Report files or folders, relative to `root`. The adapter reads the files with the extensions of its manifest: `.xml` for JUnit and `.json` for Vitest. |
 | `checkTypes` | The check types that the adapter answers. Without it, the adapter answers every check type. A check of a type that no adapter answers is not-run. |
 | `key` | The key rule. |
 
@@ -66,7 +66,7 @@ A title path joins the titles of the groups and of the test with the `separator`
 
 Matching follows these rules:
 
-- Both parts must be equal. A simple class name matches a full class name only when the results hold exactly one class with that name. Semspec removes a final repetition suffix such as `[1]` and an empty parameter list `()` from a JUnit method. It removes a final argument list such as `(qty: 1)` from a TRX method.
+- Both parts must be equal. A simple class name matches a full class name only when the results hold exactly one class with that name. Semspec removes a final repetition suffix such as `[1]` and an empty parameter list `()` from a JUnit method.
 - A file path in a check matches a result path that ends with it. Two different result paths that end the same way are ambiguous and give not-run.
 - Repeated cases count together. A failure wins. All cases must pass for a pass. A skipped case, a missing case and an ambiguous name give not-run.
 - A condition passes when all its checks pass. A failed check fails the condition. A condition with no check is not-run.
@@ -141,55 +141,6 @@ A result has these key parts:
 ### vitest-json
 
 The adapter reads the report of `vitest run --reporter=json --outputFile=<path>`. A test has the file (`name` of the file result), the group titles (`ancestorTitles`) and its own `title`. The key holds `file` (relative to `root`), `name` (the title) and `titlePath` (the group titles and the title, joined with the separator). The status `passed` is passed and `failed` is failed. The statuses `skipped`, `pending` and `todo` are not-run. A file that failed to load has no cases, so its conditions are not-run, and a warning names the file.
-
-### trx
-
-The adapter reads the Visual Studio TRX reports of `dotnet test`. It has the key rule `class-method` only. Run the tests with the TRX logger and a results directory:
-
-```sh
-dotnet test --logger "trx;LogFilePrefix=run" --results-directory build/trx
-```
-
-Use this profile entry:
-
-```yaml
-evidence:
-  root: ../..
-  record: ../../build/evidence.json
-  inputs: [src, tests, requirements]
-  exclude: [build, bin, obj]
-  adapters:
-    - adapter: trx
-      reports: [build/trx]
-      checkTypes: [unit]
-      key: { rule: class-method, class: class, method: method }
-```
-
-The check holds the class and the method of the test, for example `class: Shop.Cart.Tests.TotalsTests` and `method: SumsLineItems`. A simple class name such as `TotalsTests` also matches when exactly one class has it.
-
-A result has these key parts:
-
-| Key part | Value |
-| --- | --- |
-| `class` | The `className` of the `TestMethod` of the test, with the full namespace. |
-| `method` | The `name` of the `TestMethod`, without an argument list. |
-| `name` | The `testName` of the result, with the arguments of a theory row. |
-
-The adapter joins each `UnitTestResult` with its `UnitTest` by id. A result with no `UnitTest` is an error. The outcomes map as follows:
-
-| TRX outcome | Result |
-| --- | --- |
-| `Passed` | passed |
-| `Failed`, `Error`, `Timeout`, `Aborted` | failed |
-| Any other outcome, such as `NotExecuted` (a skipped test), `Inconclusive` or `Pending` | not-run |
-
-Each row of a theory is one result with the same class and method. The rows count together: a failing row fails the method, and all rows must pass for a pass. A check can give the method with or without an argument list.
-
-The adapter checks the `total`, `passed` and failure counters of `ResultSummary` against the results. A mismatch is an error. A summary with the outcome `Failed` or `Error` and no results gives a warning. The adapter rejects DTDs and custom entities. It accepts the byte order mark that `dotnet` writes. The start of the run (`Times`) is the time of the run.
-
-Keep the results directory out of `inputs`, or put it in `exclude`. The report path must not contain authored inputs.
-
-Each test project writes its own file. The option `LogFileName=<name>` gives all projects the same file name, and the later project overwrites the earlier file. Use `LogFilePrefix=<prefix>` instead. It adds the framework and the time to the name, so each project keeps its own file. The adapter reads every `.trx` file in a folder.
 
 ## A report of a zero-case run
 

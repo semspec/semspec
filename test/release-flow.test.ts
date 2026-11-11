@@ -44,6 +44,7 @@ describe('the changeset config', () => {
   it('gives private packages no version and no tag', () => {
     expect(config.privatePackages).toEqual({ version: false, tag: false });
     const privateNames = readdirSync(join(repo, 'packages'))
+      .filter((d) => existsSync(join(repo, 'packages', d, 'package.json')))
       .map((d) => json(`packages/${d}/package.json`))
       .filter((p) => p.private === true)
       .map((p) => p.name);
@@ -53,6 +54,7 @@ describe('the changeset config', () => {
 
   it('keeps @semspec/core public', () => {
     expect(json('packages/core/package.json').private).not.toBe(true);
+    for (const dir of ['packages/plugin-api', 'packages/adapters/junit', 'packages/adapters/vitest-json']) expect(json(`${dir}/package.json`).private, dir).not.toBe(true);
     expect(json('package.json').private).not.toBe(true);
   });
 
@@ -71,6 +73,9 @@ describe('the changeset config', () => {
   });
 });
 
+// The public packages. The core carries the version of the root package. The plugin packages have their own versions.
+const PUBLIC_PACKAGES = ['@semspec/core', '@semspec/plugin-api', '@semspec/adapter-junit', '@semspec/adapter-vitest-json'];
+
 describe('the changeset files', () => {
   const files = readdirSync(join(repo, '.changeset')).filter((f) => f.endsWith('.md') && f !== 'README.md');
 
@@ -83,7 +88,7 @@ describe('the changeset files', () => {
       for (const line of header.split('\n')) {
         const entry = /^'?"?([^'":]+)'?"?:\s*(patch|minor|major)$/.exec(line.trim());
         expect(entry, `${file}: ${line}`).not.toBeNull();
-        expect(['@semspec/core']).toContain(entry![1]);
+        expect(PUBLIC_PACKAGES).toContain(entry![1]);
       }
       expect(m![2].trim().length, file).toBeGreaterThan(0);
     }

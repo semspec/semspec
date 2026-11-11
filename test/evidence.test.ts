@@ -13,9 +13,9 @@ import {
   type EvidenceResult, type Graph, type Profile,
 } from '@semspec/core';
 import { callTool } from '@semspec/mcp';
-import { junitAdapter, readJUnit } from '../packages/cli/src/evidence-junit';
+import { junitAdapter } from '@semspec/adapter-junit';
+import { vitestAdapter } from '@semspec/adapter-vitest-json';
 import { trxAdapter } from '../packages/cli/src/evidence-trx';
-import { vitestAdapter } from '../packages/cli/src/evidence-vitest';
 import { loadInputs, loadProfile } from '../packages/cli/src/inputs';
 import { run } from '../packages/cli/src/index';
 import { validateProfile } from '../packages/cli/src/validate';
@@ -241,65 +241,6 @@ describe('Evidence port', () => {
     expect(unknown.warnings).toContain('Test verification is stale or absent. Every condition is not-run.');
     expect(buildModel(unknown.graph, profile).nodes.find((n) => n.id === 'r1#one')).toMatchObject({ derivedStatus: 'pending' });
     expect(await run(['check', '--graph', graphPath, '--profile', profilePath])).toBe(0);
-  });
-
-  it('reads the reports of node test and cargo nextest and Playwright with each key rule', () => {
-    // node-test.xml is a real run of node --test --test-reporter=junit. nextest.xml and playwright.xml are written by hand.
-    const node = junitAdapter.read(fixtureFile('node-test.xml'), options('node-test.xml'));
-    const join1 = (c: Record<string, string>, r: EvidenceResult[], rule: Parameters<typeof joinCheck>[2]) => joinCheck(c, r, rule, junitAdapter.normalise);
-    expect(node.results.map((r) => r.key.file)).toEqual(['sample.test.js', 'sample.test.js', 'sample.test.js', 'sample.test.js']);
-    expect(node.run).toMatchObject({ tool: 'junit', source: 'node-test.xml', at: '2026-11-03T23:47:47.469Z' });
-    expect(join1({ file: 'sample.test.js', name: 'reads a number' }, node.results, { rule: 'file-name' })).toBe('passed');
-    expect(join1({ file: 'sample.test.js', name: 'reports a failure' }, node.results, { rule: 'file-name' })).toBe('failed');
-    expect(join1({ file: 'sample.test.js', name: 'skips this case' }, node.results, { rule: 'file-name' })).toBe('not-run');
-    expect(join1({ file: 'sample.test.js', name: 'Parser > with errors > reports a failure' }, node.results, { rule: 'file-titlepath' })).toBe('failed');
-    expect(join1({ file: 'sample.test.js', name: 'runs at the top level' }, node.results, { rule: 'file-titlepath' })).toBe('passed');
-    expect(join1({ class: 'Parser.with errors', method: 'reports a failure' }, node.results, { rule: 'class-method' })).toBe('failed');
-    // A case of the top level is a child of testsuites.
-    expect(readJUnit(fixtureFile('node-test.xml')).cases.map((c) => c.class)).toContain('test');
-
-    const nextest = junitAdapter.read(fixtureFile('nextest.xml'), options('nextest.xml'));
-    expect(join1({ class: 'cart-core', method: 'totals::adds_an_item' }, nextest.results, { rule: 'class-method' })).toBe('passed');
-    expect(join1({ class: 'cart-core', method: 'totals::rejects_an_old_coupon' }, nextest.results, { rule: 'class-method' })).toBe('failed');
-    expect(join1({ class: 'cart-core', method: 'totals::keeps_a_skipped_case' }, nextest.results, { rule: 'class-method' })).toBe('not-run');
-    expect(join1({ file: 'cart-core', name: 'totals::adds_an_item' }, nextest.results, { rule: 'file-name' })).toBe('none');
-
-    const playwright = junitAdapter.read(fixtureFile('playwright.xml'), options('playwright.xml', ' › '));
-    expect(playwright.results[0].key).toMatchObject({ file: 'cart.spec.ts', name: 'Cart › adds an item', titlePath: 'Cart › adds an item' });
-    expect(join1({ file: 'cart.spec.ts', name: 'Cart › adds an item' }, playwright.results, { rule: 'file-name' })).toBe('passed');
-    expect(join1({ file: 'cart.spec.ts', name: 'Cart › with a coupon › rejects an old coupon' }, playwright.results, { rule: 'file-titlepath', separator: ' › ' })).toBe('failed');
-    expect(join1({ file: 'cart.spec.ts', name: 'Cart › keeps a skipped case' }, playwright.results, { rule: 'file-titlepath', separator: ' › ' })).toBe('not-run');
-    expect(playwright.run.at).toBe('2026-11-03T10:00:00.000Z');
-
-    // The JUnit reporter of Vitest writes the file as classname and joins the titles with " > ".
-    const vitestXml = '<testsuites><testsuite name="test/cart.test.ts" tests="2" failures="0" errors="0" skipped="0"><testcase classname="test/cart.test.ts" name="Cart &gt; adds an item"/><testcase classname="test/cart.test.ts" name="runs at the top level"/></testsuite></testsuites>';
-    const viaVitest = junitAdapter.read(vitestXml, options('v.xml'));
-    expect(join1({ file: 'test/cart.test.ts', name: 'Cart > adds an item' }, viaVitest.results, { rule: 'file-titlepath' })).toBe('passed');
-    expect(join1({ file: 'test/cart.test.ts', name: 'runs at the top level' }, viaVitest.results, { rule: 'file-name' })).toBe('passed');
-    // The class and method rule still reads Java names.
-    const java = junitAdapter.read('<testsuite><testcase classname="example.RulesTest" name="works()"/></testsuite>', options('j.xml'));
-    expect(join1({ class: 'RulesTest', method: 'works' }, java.results, { rule: 'class-method' })).toBe('passed');
-  });
-
-  it('reads a Vitest JSON report with the title array in the key', () => {
-    // vitest-cart.json is a real run of Vitest on an invented spec. vitest-semspec-cut.json is a cut copy of a real run of this repository.
-    const cart = vitestAdapter.read(fixtureFile('vitest-cart.json'), { root: '/work/cart', separator: ' > ', source: 'vitest.json' });
-    expect(cart.run).toEqual({ tool: 'vitest', source: 'vitest.json', at: '2026-11-03T23:57:33.950Z' });
-    expect(cart.results.map((r) => `${r.outcome} ${r.key.titlePath}`)).toEqual([
-      'passed Cart > adds an item', 'passed Cart > with a coupon > lowers the total', 'failed Cart > with a coupon > rejects an old coupon',
-      'not-run Cart > keeps a skipped case', 'not-run Cart > handles gift cards', 'passed runs at the top level',
-    ]);
-    expect(cart.results[1].key).toEqual({ file: 'shapes.test.ts', name: 'lowers the total', titlePath: 'Cart > with a coupon > lowers the total' });
-    // A title with the separator inside it is no problem, because the key holds the title itself.
-    const odd = JSON.stringify({ testResults: [{ name: '/work/cart/a.test.ts', status: 'passed', assertionResults: [{ ancestorTitles: ['a > b'], title: 'c', status: 'passed' }] }] });
-    expect(vitestAdapter.read(odd, options('o.json')).results[0].key).toMatchObject({ name: 'c', titlePath: 'a > b > c' });
-    const cut = vitestAdapter.read(fixtureFile('vitest-semspec-cut.json'), { root: '/work/semspec', separator: ' > ', source: 'cut.json' });
-    expect(cut.results).toHaveLength(4);
-    expect(cut.results.every((r) => r.outcome === 'passed' && r.key.file === 'test/core.test.ts' && r.key.titlePath.startsWith('titles > '))).toBe(true);
-    expect(joinCheck({ type: 'unit', file: 'test/core.test.ts', name: 'derives a sentence from an id' }, cut.results, { rule: 'file-name' })).toBe('passed');
-    for (const bad of ['not json', '[]', '{"testResults":[{"name":"a.ts"}]}', '{"testResults":[{"name":"a.ts","assertionResults":[{"title":"x","ancestorTitles":[1],"status":"passed"}]}]}']) expect(() => vitestAdapter.read(bad, options('b.json'))).toThrow(/Vitest report/);
-    const failedLoad = vitestAdapter.read(JSON.stringify({ testResults: [{ name: '/work/cart/b.test.ts', status: 'failed', assertionResults: [] }] }), options('f.json'));
-    expect(failedLoad.warnings).toEqual(['The Vitest file failed to load: b.test.ts']);
   });
 
   it('reads the TRX reports of dotnet test with the class and method key', () => {

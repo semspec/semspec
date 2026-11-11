@@ -1,50 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 // The evidence port. An adapter reads 1 report format and gives results. The core joins the results to the checks of the conditions.
-// This module does no I/O. The adapters live in the command line package.
+// This module does no I/O. The types an adapter needs live in @semspec/plugin-api. The adapters are plugin packages.
+import type { EvidenceOutcome, EvidenceResult } from '@semspec/plugin-api';
 import type { EvidenceAdapterSpec, EvidenceKeyRule, EvidenceSpec, Graph, Profile } from './types.js';
 import { getPath } from './profile.js';
 
-export type EvidenceOutcome = 'passed' | 'failed' | 'not-run';
-
-// The result of 1 test. The key holds the parts that the key rules read: class, method, file, name, titlePath.
-export interface EvidenceResult {
-  key: Record<string, string>;
-  outcome: EvidenceOutcome;
-  // The number of invocations that the result stands for. A missing value means 1.
-  invocations?: number;
-}
-
-// One run of a test tool. The run record of a later release will keep it.
-export interface EvidenceRun {
-  id?: string;
-  at?: string;
-  tool: string;
-  source: string;
-}
-
-export interface AdapterResult {
-  results: EvidenceResult[];
-  run: EvidenceRun;
-  warnings: string[];
-}
-
-export interface AdapterOptions {
-  // The absolute root. An adapter makes the file paths of a report relative to it.
-  root: string;
-  // Joins the titles of a title path.
-  separator: string;
-  // The report path, relative to root.
-  source: string;
-}
-
-// An adapter reads the text of 1 report. It throws an error with a message when the report is not valid.
-export interface EvidenceAdapter {
-  id: string;
-  read(text: string, options: AdapterOptions): AdapterResult;
-  // Changes a key before the join, for results and for checks alike.
-  normalise?(key: Record<string, string>): Record<string, string>;
-}
+// The port types come from @semspec/plugin-api. The core re-exports them as types, so no runtime import remains.
+export type { AdapterOptions, AdapterResult, EvidenceAdapter, EvidenceOutcome, EvidenceResult, EvidenceRun } from '@semspec/plugin-api';
 
 export type KeyNormaliser = (key: Record<string, string>) => Record<string, string>;
 

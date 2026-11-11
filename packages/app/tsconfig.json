@@ -13,7 +13,8 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "@semspec/core": ["../core/src/index.ts"]
+      "@semspec/core": ["../core/src/index.ts"],
+      "@semspec/plugin-api": ["../plugin-api/src/index.ts"]
     }
   },
   "include": ["src"]

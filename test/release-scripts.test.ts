@@ -86,6 +86,17 @@ describe('sync-version', () => {
     expect(read(join(dir, 'package-lock.json')).packages['packages/app'].dependencies['@semspec/core']).toBe('0.3.0');
   });
 
+  it('writes the version and the range of a package in packages/adapters into the lock file', () => {
+    const dir = workspace();
+    write(join(dir, 'packages/adapters/x/package.json'), { name: '@semspec/adapter-x', version: '0.2.0', dependencies: { '@semspec/core': '0.3.0' } });
+    write(join(dir, 'packages/core/package.json'), { name: '@fake/core', version: '0.3.0' });
+    const lock = read(join(dir, 'package-lock.json'));
+    lock.packages['packages/adapters/x'] = { name: '@semspec/adapter-x', version: '0.1.0', dependencies: { '@semspec/core': '0.1.0' } };
+    write(join(dir, 'package-lock.json'), lock);
+    syncVersion(dir);
+    expect(read(join(dir, 'package-lock.json')).packages['packages/adapters/x']).toEqual({ name: '@semspec/adapter-x', version: '0.2.0', dependencies: { '@semspec/core': '0.3.0' } });
+  });
+
   it('changes no file when the versions already match', () => {
     const dir = workspace();
     expect(syncVersion(dir).changed).toEqual([]);

@@ -9,6 +9,10 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 export default defineConfig({
   resolve: {
     alias: [
+      { find: /^@semspec\/plugin-api$/, replacement: here('./packages/plugin-api/src/index.ts') },
+      { find: /^@semspec\/plugin-api\/kit$/, replacement: here('./packages/plugin-api/src/kit.ts') },
+      { find: /^@semspec\/adapter-junit$/, replacement: here('./packages/adapters/junit/src/index.ts') },
+      { find: /^@semspec\/adapter-vitest-json$/, replacement: here('./packages/adapters/vitest-json/src/index.ts') },
       { find: /^@semspec\/core$/, replacement: here('./packages/core/src/index.ts') },
       { find: /^@semspec\/mcp$/, replacement: here('./packages/mcp/src/index.ts') },
       { find: /^@semspec\/app\//, replacement: here('./packages/app/src/') },
@@ -21,7 +25,7 @@ export default defineConfig({
     hookTimeout: 60000,
     // The Node tests stay in one project. The app tests render components, so they run in jsdom.
     projects: [
-      { extends: true, test: { name: 'node', include: ['test/**/*.test.ts'], environment: 'node' } },
+      { extends: true, test: { name: 'node', include: ['test/**/*.test.ts', 'packages/plugin-api/test/**/*.test.ts', 'packages/adapters/*/test/**/*.test.ts'], environment: 'node' } },
       { extends: true, test: { name: 'dom', include: ['test/app/**/*.test.tsx'], environment: 'jsdom', setupFiles: ['test/app/setup.ts'] } },
     ],
   },

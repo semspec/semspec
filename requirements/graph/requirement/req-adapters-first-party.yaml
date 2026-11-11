@@ -14,10 +14,39 @@ area:
 acceptance:
   - id: move
     text: "The JUnit XML and the Vitest JSON adapters move out of the command line package into @semspec/adapter-junit and @semspec/adapter-vitest-json, with the same results for the same reports."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: packages/adapters/junit/test/junit.test.ts
+        name: reads the reports of node test and cargo nextest and Playwright with each key rule
+      - type: unit
+        file: packages/adapters/vitest-json/test/vitest-json.test.ts
+        name: reads a Vitest JSON report with the title array in the key
+      - type: unit
+        file: test/packages.test.ts
+        name: give an adapter package the dependency on plugin-api and no other package of Semspec
+      - type: unit
+        file: packages/adapters/junit/test/junit.test.ts
+        name: removes the empty parameter list and the index of a method name
   - id: compatible
     text: "A profile with the key verification, or with an evidence adapter junit or vitest-json, works with no change, because the command line package depends on the 2 adapter packages."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/plugins.test.ts
+        name: falls back to the first-party adapters that Semspec contains
+      - type: unit
+        file: test/plugins.test.ts
+        name: lists the first-party adapters of a profile with the key verification
+      - type: unit
+        file: test/plugins.test.ts
+        name: runs from the built command line tool in a folder with no installed packages
+      - type: unit
+        file: test/packages.test.ts
+        name: are listed in the dependencies of the cli, which bundles them
+      - type: unit
+        file: test/evidence.test.ts
+        name: loads a record of version 1 and makes a record of an unknown version stale
   - id: native
     text: "New adapter packages read the native report of their runner: @semspec/adapter-jest-json (jest --json), @semspec/adapter-playwright-json (the JSON reporter of Playwright), @semspec/adapter-node-test (the TAP output of node --test) and @semspec/adapter-go-test-json (go test -json)."
     status: open
@@ -26,7 +55,15 @@ acceptance:
     status: open
   - id: conformance
     text: "Each adapter package passes the conformance kit of @semspec/plugin-api in its own tests."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: packages/adapters/junit/test/junit.test.ts
+        name: passes the conformance kit of the plugin API
+      - type: unit
+        file: packages/adapters/vitest-json/test/vitest-json.test.ts
+        name: passes the conformance kit of the plugin API
   - id: release
     text: "Each adapter package has its own version and changelog, and the release workflow publishes it with the other public packages."
-    status: open
+    status: partial
+    note: "The version and the changelog of each adapter package come from Changesets. No workflow publishes a package to npm yet, so the publish step is open."

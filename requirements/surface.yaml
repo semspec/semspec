@@ -17,6 +17,7 @@ cli-command:
   schema: req-schema-per-kind
   version: req-build-info
   export: req-export-rdf-cypher
+  plugins: req-plugin-packages
 cli-flag:
   "--sources": req-node-source
   "--graph": req-mcp-serve

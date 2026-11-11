@@ -4,11 +4,11 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
-import { parseJUnit } from './evidence-junit';
+import { parseJUnit } from '@semspec/adapter-junit';
 import { DEFAULT_SEPARATOR, applyEvidence, evidenceOf, type AdapterSet, type EvidenceOutcome, type EvidenceResult, type EvidenceRun, type Graph, type Profile, type TestCase } from '@semspec/core';
 import { excludeMatcher } from './yaml';
-import { adapterFor } from './evidence-adapters';
-export { parseJUnit } from './evidence-junit';
+import { adapterFor } from './plugins';
+export { parseJUnit } from '@semspec/adapter-junit';
 
 const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 const digest = (value: unknown) => hash(JSON.stringify(value));
@@ -80,10 +80,10 @@ function sourcesOf(spec: NonNullable<ReturnType<typeof evidenceOf>>, extra: stri
   return spec.adapters.map((a, i) => [...new Set([...(a.reports ?? []), ...(i === firstJunit ? extra : [])])]);
 }
 
-function reportsAt(root: string, spec: NonNullable<ReturnType<typeof evidenceOf>>, sources: string[][], versioned = true): Report[] {
+function reportsAt(root: string, dir: string, spec: NonNullable<ReturnType<typeof evidenceOf>>, sources: string[][], versioned = true): Report[] {
   return spec.adapters.flatMap((a, adapter) => {
-    const extension = adapterFor(a.adapter).extension;
-    return [...new Set(sources[adapter].flatMap((p) => files(resolve(root, p), true)).filter((p) => p.endsWith(extension)))].sort().map((p) => ({ path: relative(root, p), hash: hash(readFileSync(p)), ...(versioned ? { adapter } : {}) }));
+    const extensions = adapterFor(a.adapter, dir).extensions;
+    return [...new Set(sources[adapter].flatMap((p) => files(resolve(root, p), true)).filter((p) => extensions.some((extension) => p.endsWith(extension))))].sort().map((p) => ({ path: relative(root, p), hash: hash(readFileSync(p)), ...(versioned ? { adapter } : {}) }));
   });
 }
 
@@ -165,14 +165,14 @@ export function beginTestRecord(profile: Profile, profilePath: string, extraPath
   const paths = [...new Set(sources.flat())];
   if (!paths.length) throw new Error('At least one report path is required at begin. Set reports on an evidence adapter, or pass --junit.');
   preflightOutputs(profile, profilePath, paths);
-  const snapshot: Snapshot = { version: 2, fingerprint: sourceFingerprint(profile, profilePath), started: Date.now(), reports: reportsAt(root, spec, sources), locations: paths, sources };
+  const snapshot: Snapshot = { version: 2, fingerprint: sourceFingerprint(profile, profilePath), started: Date.now(), reports: reportsAt(root, dirname(profilePath), spec, sources), locations: paths, sources };
   writeEvidence(pending, seal(snapshot));
   // Invalidate prior evidence only after the complete new snapshot is safe on disk.
   if (existsSync(record)) unlinkSync(record);
 }
 
 // Reads every report with the adapter of its group. The results are in the order of the adapters.
-function readReports(root: string, spec: NonNullable<ReturnType<typeof evidenceOf>>, reports: Report[]): { results: EvidenceResult[][]; runs: EvidenceRun[]; warnings: string[] } {
+function readReports(root: string, dir: string, spec: NonNullable<ReturnType<typeof evidenceOf>>, reports: Report[]): { results: EvidenceResult[][]; runs: EvidenceRun[]; warnings: string[] } {
   const results: EvidenceResult[][] = spec.adapters.map(() => []);
   const runs: EvidenceRun[] = [];
   const warnings: string[] = [];
@@ -180,7 +180,7 @@ function readReports(root: string, spec: NonNullable<ReturnType<typeof evidenceO
     const index = r.adapter ?? 0;
     const entry = spec.adapters[index];
     if (!entry) throw new Error(`The report ${r.path} names an adapter that the profile does not have.`);
-    const read = adapterFor(entry.adapter).adapter.read(readFileSync(resolve(root, r.path), 'utf8'), { root, separator: entry.key.separator ?? DEFAULT_SEPARATOR, source: r.path });
+    const read = adapterFor(entry.adapter, dir).adapter.read(readFileSync(resolve(root, r.path), 'utf8'), { root, separator: entry.key.separator ?? DEFAULT_SEPARATOR, source: r.path });
     results[index].push(...read.results);
     runs.push(read.run);
     warnings.push(...read.warnings);
@@ -196,12 +196,12 @@ export function collectTestRecord(profile: Profile, profilePath: string): Record
   if (!Array.isArray(snapshot.locations) || !snapshot.locations.length || snapshot.locations.some((p) => typeof p !== 'string' || !p)) throw new Error('Invalid snapshot report locations.');
   preflightOutputs(profile, profilePath, snapshot.locations);
   if (sourceFingerprint(profile, profilePath) !== snapshot.fingerprint) throw new Error('The source changed during the test run.');
-  const reports = reportsAt(root, spec, snapshot.sources);
+  const reports = reportsAt(root, dirname(profilePath), spec, snapshot.sources);
   if (!reports.length) throw new Error('No test reports found.');
   for (const report of reports) {
     if (snapshot.reports.some((old) => old.path === report.path && old.hash === report.hash && old.adapter === report.adapter) || statSync(resolve(root, report.path)).mtimeMs < snapshot.started) throw new Error(`The test report was not refreshed: ${report.path}`);
   }
-  const read = readReports(root, spec, reports);
+  const read = readReports(root, dirname(profilePath), spec, reports);
   const data: RecordV2 = { version: 2, fingerprint: snapshot.fingerprint, started: snapshot.started, reports, locations: snapshot.locations, sources: snapshot.sources, results: read.results, runs: read.runs };
   if (sourceFingerprint(profile, profilePath) !== snapshot.fingerprint) throw new Error('The source changed during collection.');
   preflightOutputs(profile, profilePath, snapshot.locations);
@@ -214,8 +214,9 @@ const OUTCOMES = ['passed', 'failed', 'not-run'];
 const validResult = (r: any) => r && typeof r === 'object' && r.key && typeof r.key === 'object' && !Array.isArray(r.key) && Object.values(r.key).every((v) => typeof v === 'string') && OUTCOMES.includes(r.outcome) && (r.invocations === undefined || Number.isInteger(r.invocations) && r.invocations > 0);
 
 // The adapters with their results, for the join of the core.
-function setsOf(profile: Profile, results: EvidenceResult[][]): AdapterSet[] {
-  return evidenceOf(profile)!.adapters.map((spec, i) => ({ spec, results: results[i] ?? [], normalise: adapterFor(spec.adapter).adapter.normalise }));
+// With `dir` undefined, no adapter loads. A stale graph has no results, so it needs no normaliser, and a plugin that is not installed gives no error there.
+function setsOf(profile: Profile, results: EvidenceResult[][], dir?: string): AdapterSet[] {
+  return evidenceOf(profile)!.adapters.map((spec, i) => ({ spec, results: results[i] ?? [], normalise: dir === undefined ? undefined : adapterFor(spec.adapter, dir).adapter.normalise }));
 }
 
 // The graph with stale evidence: every condition is not-run.
@@ -226,6 +227,8 @@ export function staleGraph(graph: Graph, profile: Profile): Graph {
 export function verifiedGraph(graph: Graph, profile: Profile, profilePath: string, graphPath: string): { graph: Graph; warnings: string[] } {
   if (!evidenceOf(profile)) return { graph, warnings: [] };
   const { root, record, spec } = locations(profile, profilePath);
+  // A plugin that is not installed, or that needs another API version, is an error here. The caller turns it into a warning where needed.
+  for (const a of spec.adapters) adapterFor(a.adapter, dirname(profilePath));
   const absoluteGraph = realpathSync(graphPath);
   const excluded = exclusions(profile, profilePath);
   if (excluded(absoluteGraph) || files(absoluteGraph).some(excluded)) throw new Error('Fingerprint exclusions cannot hide graph inputs.');
@@ -244,13 +247,13 @@ export function verifiedGraph(graph: Graph, profile: Profile, profilePath: strin
       const changed = data.reports.filter((r) => { const path = resolve(root, r.path); return !existsSync(path) || hash(readFileSync(path)) !== r.hash; }).length;
       const sources = data.version === 1 ? [data.locations, ...spec.adapters.slice(1).map(() => [] as string[])] : data.sources;
       let setChanged: boolean;
-      try { setChanged = sources.length !== spec.adapters.length || digest(reportsAt(root, spec, sources, data.version !== 1)) !== digest(data.reports); }
+      try { setChanged = sources.length !== spec.adapters.length || digest(reportsAt(root, dirname(profilePath), spec, sources, data.version !== 1)) !== digest(data.reports); }
       catch { setChanged = true; }
       if (changed || setChanged) {
         warnings.push(`The test reports changed after collection: ${changed} of ${data.reports.length} changed or missing${setChanged ? ', and the report set changed' : ''}. Run the tests and collect again.`);
       } else {
         // The reports are the ones the record sealed, so the results must agree with them exactly.
-        const actual = readReports(root, spec, data.reports);
+        const actual = readReports(root, dirname(profilePath), spec, data.reports);
         if (data.version === 1) {
           const cases = data.reports.flatMap((r) => parseJUnit(readFileSync(resolve(root, r.path), 'utf8'))).map((c) => ({ class: c.class, method: c.method, outcome: c.outcome as EvidenceOutcome }));
           if (digest(cases) !== digest(data.cases)) throw new Error('The test record cases do not match the JUnit reports.');
@@ -264,5 +267,5 @@ export function verifiedGraph(graph: Graph, profile: Profile, profilePath: strin
   }
   if (stale && spec.fallback === 'authored') return { graph, warnings: [...warnings, 'Test evidence is stale or absent. The statuses stay authored.'] };
   if (stale) warnings.push('Test verification is stale or absent. Every condition is not-run.');
-  return { graph: applyEvidence(graph, profile, setsOf(profile, stale ? [] : results), stale), warnings };
+  return { graph: applyEvidence(graph, profile, setsOf(profile, stale ? [] : results, stale ? undefined : dirname(profilePath)), stale), warnings };
 }

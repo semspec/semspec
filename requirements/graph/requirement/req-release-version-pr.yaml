@@ -46,6 +46,9 @@ acceptance:
         name: "copies the range of a workspace dependency into the lock file"
       - type: unit
         file: test/release-scripts.test.ts
+        name: "writes the version and the range of a package in packages/adapters into the lock file"
+      - type: unit
+        file: test/release-scripts.test.ts
         name: "gives the root package and the core package the same version after npm run version steps"
   - id: verified-commits
     text: "The workflow makes its commits through the GitHub API, so they show as verified and pass a rule that needs signed commits."

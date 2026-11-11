@@ -2,7 +2,7 @@
 // Copyright 2026 The Semspec Authors
 // Checks the licences of the installed packages against the rule in CONTRIBUTING.md.
 //
-// The shipped set holds the production closure of the root package and of packages/core, and every
+// The shipped set holds the production closure of the root package and of every public workspace package, and every
 // package that a bundle inlines. A package in this set needs a shipped licence. The tools set holds
 // every other installed package. It may also use the tool licences.
 //
@@ -178,16 +178,19 @@ if (!rootPkg) {
 }
 const workspaceDirs = [];
 const packagesDir = join(root, 'packages');
-if (existsSync(packagesDir)) {
-  for (const name of readdirSync(packagesDir)) {
-    if (existsSync(join(packagesDir, name, 'package.json'))) workspaceDirs.push(realpathSync(join(packagesDir, name)));
+// The workspaces are in packages/ and, for the adapter packages, in packages/adapters/.
+for (const base of [packagesDir, join(packagesDir, 'adapters')]) {
+  if (!existsSync(base)) continue;
+  for (const name of readdirSync(base)) {
+    if (existsSync(join(base, name, 'package.json'))) workspaceDirs.push(realpathSync(join(base, name)));
   }
 }
-const coreDir = join(packagesDir, 'core');
+// The published workspace packages. A workspace that is not private is a shipped package.
+const publicDirs = workspaceDirs.filter((dir) => readJson(join(dir, 'package.json'))?.private !== true);
 
 // The production closure of the published packages.
 const PROD = ['dependencies', 'optionalDependencies'];
-const shipped = walk([root, ...(existsSync(join(coreDir, 'package.json')) ? [coreDir] : [])], PROD);
+const shipped = walk([root, ...publicDirs], PROD);
 const bundledBy = new Map(); // package dir -> reason
 
 // Adds a package and its production closure to the shipped set.

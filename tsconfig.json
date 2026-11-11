@@ -14,10 +14,14 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./packages/app/src/*"],
+      "@semspec/plugin-api": ["./packages/plugin-api/src/index.ts"],
+      "@semspec/plugin-api/kit": ["./packages/plugin-api/src/kit.ts"],
+      "@semspec/adapter-junit": ["./packages/adapters/junit/src/index.ts"],
+      "@semspec/adapter-vitest-json": ["./packages/adapters/vitest-json/src/index.ts"],
       "@semspec/core": ["./packages/core/src/index.ts"],
       "@semspec/mcp": ["./packages/mcp/src/index.ts"],
       "@semspec/app/*": ["./packages/app/src/*"]
     }
   },
-  "include": ["packages/*/src", "packages/app/vite.config.ts", "packages/cli/scripts", "test", "vitest.config.ts"]
+  "include": ["packages/*/src", "packages/adapters/*/src", "packages/adapters/*/test", "packages/plugin-api/test", "packages/app/vite.config.ts", "packages/cli/scripts", "test", "vitest.config.ts"]
 }

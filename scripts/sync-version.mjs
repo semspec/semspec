@@ -17,11 +17,14 @@ const writeJson = (file, value) => writeFileSync(file, `${JSON.stringify(value, 
 
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 
-// The folder names below packages/ that hold a package.json.
-const workspaceDirs = (root) =>
-  readdirSync(join(root, 'packages'), { withFileTypes: true })
-    .filter((e) => e.isDirectory() && existsSync(join(root, 'packages', e.name, 'package.json')))
-    .map((e) => e.name);
+// The folders below packages/ that hold a package.json, as paths relative to packages/. The adapter packages are 1 level deeper, in packages/adapters/.
+const workspaceDirs = (root) => {
+  const found = (base) =>
+    readdirSync(join(root, 'packages', base), { withFileTypes: true })
+      .filter((e) => e.isDirectory() && existsSync(join(root, 'packages', base, e.name, 'package.json')))
+      .map((e) => (base ? `${base}/${e.name}` : e.name));
+  return [...found(''), ...(existsSync(join(root, 'packages', 'adapters')) ? found('adapters') : [])];
+};
 
 // Returns the version that it wrote and the files that changed.
 export function syncVersion(root) {
