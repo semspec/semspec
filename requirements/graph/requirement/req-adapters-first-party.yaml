@@ -1,0 +1,32 @@
+id: req-adapters-first-party
+kind: requirement
+title: Ship the evidence adapters as plugin packages
+state: draft
+priority: now
+statement: "Each first-party evidence adapter is its own plugin package. The core holds the evidence port and no report format."
+rationale: "A team installs the adapter of its test runner and nothing else. The first-party adapters show plugin authors how a plugin works."
+capabilities:
+  - cap-plugins
+  - cap-evidence
+area:
+  - core
+  - cli
+acceptance:
+  - id: move
+    text: "The JUnit XML and the Vitest JSON adapters move out of the command line package into @semspec/adapter-junit and @semspec/adapter-vitest-json, with the same results for the same reports."
+    status: open
+  - id: compatible
+    text: "A profile with the key verification, or with an evidence adapter junit or vitest-json, works with no change, because the command line package depends on the 2 adapter packages."
+    status: open
+  - id: native
+    text: "New adapter packages read the native report of their runner: @semspec/adapter-jest-json (jest --json), @semspec/adapter-playwright-json (the JSON reporter of Playwright), @semspec/adapter-node-test (the TAP output of node --test) and @semspec/adapter-go-test-json (go test -json)."
+    status: open
+  - id: fixtures
+    text: "Each adapter package has fixtures cut from a real report of its runner where the runner runs on the build machine, and says which fixtures are written by hand."
+    status: open
+  - id: conformance
+    text: "Each adapter package passes the conformance kit of @semspec/plugin-api in its own tests."
+    status: open
+  - id: release
+    text: "Each adapter package has its own version and changelog, and the release workflow publishes it with the other public packages."
+    status: open

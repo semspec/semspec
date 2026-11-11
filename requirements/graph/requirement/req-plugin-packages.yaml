@@ -1,0 +1,35 @@
+id: req-plugin-packages
+kind: requirement
+title: Load plugins from npm packages
+state: draft
+priority: now
+statement: "A plugin is an npm package that declares the port it implements and the API version it needs. The profile names a plugin, and Semspec resolves it from the packages that the project has installed."
+rationale: "Semspec connects to many test runners, models and tools. An ecosystem of plugins lets each team add the format it needs, and keeps the core free of any format."
+capabilities:
+  - cap-plugins
+  - cap-evidence
+area:
+  - core
+  - cli
+acceptance:
+  - id: manifest
+    text: "A plugin package exports a manifest with its name, the port it implements, the API version and the formats it reads, and 1 entry function of that port."
+    status: open
+  - id: resolve
+    text: "The profile names a plugin by its short name or by its package name. Semspec looks for @semspec/adapter-<name>, then semspec-adapter-<name>, in the packages that the project has installed, and the error names the packages it tried."
+    status: open
+  - id: no-install
+    text: "Semspec never installs or downloads a plugin. A plugin that the project has not installed is an error of check and a warning of serve and of the MCP server."
+    status: open
+  - id: plugin-api
+    text: "The package @semspec/plugin-api publishes the port types, the API version and helpers for plugin authors. A plugin with another major API version is an error that names the plugin and both versions."
+    status: open
+  - id: kit
+    text: "@semspec/plugin-api ships a conformance kit that a plugin author runs in the tests of the plugin. The kit checks the manifest, the result shape, the outcome rules and the error of a report that is not valid."
+    status: open
+  - id: list
+    text: "The command semspec plugins lists the plugins that the profile names, with the package, the version, the port and the API version of each, and the plugins that do not resolve."
+    status: open
+  - id: guide
+    text: "A guide for plugin authors shows how to write, test and publish a plugin, with a complete small example."
+    status: open
