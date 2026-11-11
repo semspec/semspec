@@ -44,6 +44,9 @@ const packageOf = (spec: string) => (spec.startsWith('@') ? spec.split('/').slic
 
 // The packages that a package may import. The package plugin-api imports none. The core takes the port types from it.
 // An adapter package imports only plugin-api, so a new adapter package is a copy of an existing one.
+// The first-party adapter packages.
+const ADAPTERS = ['adapter-junit', 'adapter-vitest-json', 'adapter-jest-json', 'adapter-playwright-json', 'adapter-node-test', 'adapter-go-test-json'];
+
 const allowed: Record<string, string[]> = {
   'plugin-api': [],
   core: ['plugin-api'],
@@ -51,7 +54,11 @@ const allowed: Record<string, string[]> = {
   mcp: ['core'],
   'adapter-junit': ['plugin-api'],
   'adapter-vitest-json': ['plugin-api'],
-  cli: ['core', 'app', 'mcp', 'plugin-api', 'adapter-junit', 'adapter-vitest-json'],
+  'adapter-jest-json': ['plugin-api'],
+  'adapter-playwright-json': ['plugin-api'],
+  'adapter-node-test': ['plugin-api'],
+  'adapter-go-test-json': ['plugin-api'],
+  cli: ['core', 'app', 'mcp', 'plugin-api', 'adapter-junit', 'adapter-vitest-json', 'adapter-jest-json', 'adapter-playwright-json', 'adapter-node-test', 'adapter-go-test-json'],
 };
 
 // The packages that the sources of a package import, as folder names.
@@ -76,10 +83,10 @@ afterAll(() => {
 });
 
 describe('the package layout', () => {
-  it('has the packages plugin-api, core, app, mcp, cli and the 2 adapter packages, each with its own package.json', () => {
-    expect([...packageNames].sort()).toEqual(['adapter-junit', 'adapter-vitest-json', 'app', 'cli', 'core', 'mcp', 'plugin-api']);
+  it('has the packages plugin-api, core, app, mcp, cli and the 6 adapter packages, each with its own package.json', () => {
+    expect([...packageNames].sort()).toEqual(['adapter-go-test-json', 'adapter-jest-json', 'adapter-junit', 'adapter-node-test', 'adapter-playwright-json', 'adapter-vitest-json', 'app', 'cli', 'core', 'mcp', 'plugin-api']);
     for (const name of packageNames) expect(manifest(name).name).toBe(`@semspec/${name}`);
-    for (const name of ['adapter-junit', 'adapter-vitest-json']) expect(packageDirs[name]).toBe(join(packagesDir, 'adapters', name.replace('adapter-', '')));
+    for (const name of ADAPTERS) expect(packageDirs[name]).toBe(join(packagesDir, 'adapters', name.replace('adapter-', '')));
   });
 
   it('lets no package import from a package that it must not depend on', () => {
@@ -154,7 +161,7 @@ describe('the package core', () => {
 });
 
 describe('the plugin packages', () => {
-  const published = ['plugin-api', 'adapter-junit', 'adapter-vitest-json'];
+  const published = ['plugin-api', ...ADAPTERS];
 
   it('are public, have their own version and export a build for require and import', () => {
     for (const name of published) {
@@ -174,7 +181,7 @@ describe('the plugin packages', () => {
 
   it('give an adapter package the dependency on plugin-api and no other package of Semspec', () => {
     expect(manifest('plugin-api').dependencies ?? {}).toEqual({});
-    for (const name of ['adapter-junit', 'adapter-vitest-json']) {
+    for (const name of ADAPTERS) {
       expect(manifest(name).dependencies, name).toEqual({ '@semspec/plugin-api': manifest('plugin-api').version });
       expect(manifest(name).keywords, name).toContain('semspec-adapter');
     }

@@ -67,6 +67,15 @@ describe('sync-version', () => {
     expect(lock.packages['packages/core'].version).toBe('0.3.0');
   });
 
+  it('writes the version of the plugin API into the example plugin of the plugin guide', () => {
+    const dir = workspace();
+    write(join(dir, 'packages/plugin-api/package.json'), { name: '@fake/plugin-api', version: '0.1.0' });
+    mkdirSync(join(dir, 'docs/guide'), { recursive: true });
+    writeFileSync(join(dir, 'docs/guide/plugins.md'), '```json\n{ "dependencies": { "@semspec/plugin-api": "0.0.0" } }\n```\n');
+    expect(syncVersion(dir).changed).toContain('docs/guide/plugins.md');
+    expect(readFileSync(join(dir, 'docs/guide/plugins.md'), 'utf8')).toContain('"@semspec/plugin-api": "0.1.0"');
+  });
+
   it('keeps the other fields and the version of a private package', () => {
     const dir = workspace();
     write(join(dir, 'packages/core/package.json'), { name: '@fake/core', version: '0.3.0' });

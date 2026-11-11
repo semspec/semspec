@@ -17,6 +17,14 @@ import junitPlugin from '@semspec/adapter-junit';
 import junitPackage from '@semspec/adapter-junit/package.json';
 import vitestPlugin from '@semspec/adapter-vitest-json';
 import vitestPackage from '@semspec/adapter-vitest-json/package.json';
+import jestPlugin from '@semspec/adapter-jest-json';
+import jestPackage from '@semspec/adapter-jest-json/package.json';
+import playwrightPlugin from '@semspec/adapter-playwright-json';
+import playwrightPackage from '@semspec/adapter-playwright-json/package.json';
+import nodeTestPlugin from '@semspec/adapter-node-test';
+import nodeTestPackage from '@semspec/adapter-node-test/package.json';
+import goTestPlugin from '@semspec/adapter-go-test-json';
+import goTestPackage from '@semspec/adapter-go-test-json/package.json';
 
 // Where a plugin came from. `project` is a package that the project installed. `bundled` is a first-party adapter inside Semspec.
 // `file` is a local module that the profile names by a path.
@@ -36,6 +44,10 @@ export interface LoadedPlugin {
 const BUNDLED: Record<string, { plugin: EvidencePlugin; version: string }> = {
   '@semspec/adapter-junit': { plugin: junitPlugin, version: junitPackage.version },
   '@semspec/adapter-vitest-json': { plugin: vitestPlugin, version: vitestPackage.version },
+  '@semspec/adapter-jest-json': { plugin: jestPlugin, version: jestPackage.version },
+  '@semspec/adapter-playwright-json': { plugin: playwrightPlugin, version: playwrightPackage.version },
+  '@semspec/adapter-node-test': { plugin: nodeTestPlugin, version: nodeTestPackage.version },
+  '@semspec/adapter-go-test-json': { plugin: goTestPlugin, version: goTestPackage.version },
 };
 
 // An error of the plugin loader. It names the plugin and, for a package that is missing, the packages that it tried.

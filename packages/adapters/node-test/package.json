@@ -1,0 +1,38 @@
+{
+  "name": "@semspec/adapter-node-test",
+  "version": "0.0.0",
+  "description": "A Semspec evidence adapter for the TAP output of node --test.",
+  "keywords": ["semspec", "semspec-adapter", "semspec-plugin"],
+  "license": "Apache-2.0",
+  "author": "The Semspec Authors",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@semspec/plugin-api": "0.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "typescript": "5.9.3"
+  }
+}

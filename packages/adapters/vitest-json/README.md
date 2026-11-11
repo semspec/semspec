@@ -22,6 +22,10 @@ npm install --save-exact @semspec/adapter-vitest-json
 
 The package exports the plugin as its default export and as `plugin`. It also exports `vitestAdapter`.
 
+## Fixtures
+
+The fixtures are in `fixtures/evidence` at the root of the repository. `vitest-cart.json` is real: a run of Vitest on an invented spec. `vitest-semspec-cut.json` is a cut copy of a real run of this repository. No fixture is written by hand.
+
 See the guide [Test evidence](../../../docs/guide/test-records.md) and [Plugins](../../../docs/guide/plugins.md).
 
 ## Licence

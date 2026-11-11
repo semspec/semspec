@@ -1,0 +1,35 @@
+# @semspec/adapter-playwright-json
+
+A Semspec evidence adapter for the JSON report of Playwright (`reporter: [['json', { outputFile: 'playwright.json' }]]`). It reads files with the extension `.json`. The key of a test holds its file, its name and its title path.
+
+A test runs once for each project, and may run again on a retry. The adapter gives 1 result for each project and takes the outcome of the last try. A test that passed on a retry (flaky) is passed. A test that failed or timed out on its last try is failed. A skipped test is not-run. The key has no project, because the key rules `file-name` and `file-titlepath` do not read it. The results of all projects join into 1 key, and the port gives failed when 1 project failed, passed when all projects passed, and not-run in all other cases.
+
+## Use
+
+Semspec ships this adapter. A profile names it with `adapter: playwright-json`:
+
+```yaml
+evidence:
+  adapters:
+    - adapter: playwright-json
+      reports: [build/playwright.json]
+      key: { rule: file-titlepath }
+```
+
+To pin another version in a project, install the package. Semspec prefers the installed package over the copy inside Semspec.
+
+```
+npm install --save-exact @semspec/adapter-playwright-json
+```
+
+The package exports the plugin as its default export and as `plugin`. It also exports `playwrightAdapter`.
+
+## Fixtures
+
+Fixture `test/fixtures/playwright-cart.json` is real: a run of Playwright 1.65.0 with 2 projects and 1 retry on an invented cart project, with the errors, the output and the attachments cut and the paths replaced by `/work/cart`. The tests need no browser. No fixture is written by hand.
+
+See the guide [Test evidence](../../../docs/guide/test-records.md) and [Plugins](../../../docs/guide/plugins.md).
+
+## Licence
+
+Apache 2.0.

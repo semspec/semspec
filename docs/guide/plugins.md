@@ -8,9 +8,29 @@ related: [test-records, profile, cli]
 documents: [req-plugin-packages, cap-plugins]
 ---
 
-A plugin is an npm package. It implements one port of Semspec. Today the port is the evidence port: an adapter reads one report format of a test tool and gives results. The first-party adapters `@semspec/adapter-junit` and `@semspec/adapter-vitest-json` are plugins too.
+A plugin is an npm package. It implements one port of Semspec. Today the port is the evidence port: an adapter reads one report format of a test tool and gives results. The 6 first-party adapters are plugins too.
 
 Semspec never installs or downloads a plugin. The project installs the plugin with its package manager, and the profile names it.
+
+## First-party adapters
+
+Semspec contains 6 adapters. A profile names an adapter by its short name. The package of the project wins over the copy inside Semspec.
+
+| Short name | Package | Reads | Key rules |
+|---|---|---|---|
+| `junit` | `@semspec/adapter-junit` | JUnit XML, including `node --test --test-reporter=junit`, cargo nextest and the JUnit reporter of Playwright and Vitest | `class-method`, `file-name`, `file-titlepath` |
+| `vitest-json` | `@semspec/adapter-vitest-json` | `vitest run --reporter=json` | `file-name`, `file-titlepath` |
+| `jest-json` | `@semspec/adapter-jest-json` | `jest --json --outputFile=<path>` | `file-name`, `file-titlepath` |
+| `playwright-json` | `@semspec/adapter-playwright-json` | The JSON reporter of Playwright | `file-name`, `file-titlepath` |
+| `node-test` | `@semspec/adapter-node-test` | `node --test --test-reporter=tap` | `file-name`, `file-titlepath` |
+| `go-test-json` | `@semspec/adapter-go-test-json` | `go test -json` | `class-method`, `file-name`, `file-titlepath` |
+
+Each of the 4 native adapters has its own key rule notes in its README:
+
+- `jest-json` and `vitest-json` give the key `file`, `name` and `titlePath` of a test. The title path joins the group titles and the test title.
+- `playwright-json` gives the same key for each project of a test. The key has no project, so a failure in 1 project fails the test, and a test that passed on a retry is passed. Use `key: { rule: file-titlepath }`.
+- `node-test` gives the key `file`, `name` and `titlePath`. Node prints a location only for a failed test, so the adapter skips a test with no file and warns. For all tests, use the JUnit reporter of Node with the adapter `junit`.
+- `go-test-json` gives `class` and `file` (the package import path), and `method` and `name` (the test name, with a subtest as `Parent/Sub`). Use `key: { rule: class-method }`. The title path splits a subtest name at the slashes.
 
 ## Use a plugin
 
@@ -76,7 +96,7 @@ File `package.json`:
   "exports": { ".": { "default": "./index.js" } },
   "files": ["index.js"],
   "scripts": { "test": "node --test" },
-  "dependencies": { "@semspec/plugin-api": "0.1.0" }
+  "dependencies": { "@semspec/plugin-api": "0.0.0" }
 }
 ```
 

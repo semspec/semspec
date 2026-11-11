@@ -1,0 +1,185 @@
+{
+  "numFailedTestSuites": 1,
+  "numFailedTests": 1,
+  "numPassedTestSuites": 1,
+  "numPassedTests": 5,
+  "numPendingTestSuites": 0,
+  "numPendingTests": 1,
+  "numRuntimeErrorTestSuites": 0,
+  "numTodoTests": 1,
+  "numTotalTestSuites": 2,
+  "numTotalTests": 8,
+  "startTime": 1794402051118,
+  "success": false,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [
+            "Totals",
+            "of many lines"
+          ],
+          "duration": 3,
+          "failing": false,
+          "failureDetails": [],
+          "failureMessages": [],
+          "fullName": "Totals of many lines sums 1 and 2 to 3",
+          "invocations": 1,
+          "location": null,
+          "numPassingAsserts": 1,
+          "retryMessages": [],
+          "retryReasons": [],
+          "status": "passed",
+          "title": "sums 1 and 2 to 3",
+          "startAt": 1794402053868
+        },
+        {
+          "ancestorTitles": [
+            "Totals",
+            "of many lines"
+          ],
+          "duration": 0,
+          "failing": false,
+          "failureDetails": [],
+          "failureMessages": [],
+          "fullName": "Totals of many lines sums 2 and 2 to 4",
+          "invocations": 1,
+          "location": null,
+          "numPassingAsserts": 1,
+          "retryMessages": [],
+          "retryReasons": [],
+          "status": "passed",
+          "title": "sums 2 and 2 to 4",
+          "startAt": 1794402053872
+        }
+      ],
+      "endTime": 1794402053873,
+      "message": "",
+      "name": "/work/cart/src/totals.test.js",
+      "startTime": 1794402053317,
+      "status": "passed",
+      "summary": ""
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [
+            "Cart"
+          ],
+          "duration": 4,
+          "failing": false,
+          "failureDetails": [],
+          "failureMessages": [],
+          "fullName": "Cart adds an item",
+          "invocations": 1,
+          "location": null,
+          "numPassingAsserts": 1,
+          "retryMessages": [],
+          "retryReasons": [],
+          "status": "passed",
+          "title": "adds an item",
+          "startAt": 1794402053850
+        },
+        {
+          "ancestorTitles": [
+            "Cart",
+            "with a coupon"
+          ],
+          "duration": 1,
+          "failing": false,
+          "failureDetails": [],
+          "failureMessages": [],
+          "fullName": "Cart with a coupon lowers the total",
+          "invocations": 1,
+          "location": null,
+          "numPassingAsserts": 1,
+          "retryMessages": [],
+          "retryReasons": [],
+          "status": "passed",
+          "title": "lowers the total",
+          "startAt": 1794402053854
+        },
+        {
+          "ancestorTitles": [
+            "Cart",
+            "with a coupon"
+          ],
+          "duration": 1,
+          "failing": false,
+          "failureDetails": [],
+          "failureMessages": [
+            "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: 80\nReceived: 90"
+          ],
+          "fullName": "Cart with a coupon rejects an old coupon",
+          "invocations": 1,
+          "location": null,
+          "numPassingAsserts": 0,
+          "retryMessages": [],
+          "retryReasons": [],
+          "status": "failed",
+          "title": "rejects an old coupon",
+          "startAt": 1794402053856
+        },
+        {
+          "ancestorTitles": [
+            "Cart"
+          ],
+          "duration": null,
+          "failing": false,
+          "failureDetails": [],
+          "failureMessages": [],
+          "fullName": "Cart keeps a skipped case",
+          "invocations": 1,
+          "location": null,
+          "numPassingAsserts": 0,
+          "retryMessages": [],
+          "retryReasons": [],
+          "status": "pending",
+          "title": "keeps a skipped case",
+          "startAt": 1794402053867
+        },
+        {
+          "ancestorTitles": [
+            "Cart"
+          ],
+          "duration": null,
+          "failing": false,
+          "failureDetails": [],
+          "failureMessages": [],
+          "fullName": "Cart handles gift cards",
+          "invocations": 1,
+          "location": null,
+          "numPassingAsserts": 0,
+          "retryMessages": [],
+          "retryReasons": [],
+          "status": "todo",
+          "title": "handles gift cards",
+          "startAt": 1794402053867
+        },
+        {
+          "ancestorTitles": [],
+          "duration": 1,
+          "failing": false,
+          "failureDetails": [],
+          "failureMessages": [],
+          "fullName": "runs at the top level",
+          "invocations": 1,
+          "location": null,
+          "numPassingAsserts": 1,
+          "retryMessages": [],
+          "retryReasons": [],
+          "status": "passed",
+          "title": "runs at the top level",
+          "startAt": 1794402053867
+        }
+      ],
+      "endTime": 1794402053884,
+      "message": "Failed: see the assertion results.",
+      "name": "/work/cart/src/cart.test.js",
+      "startTime": 1794402053303,
+      "status": "failed",
+      "summary": ""
+    }
+  ],
+  "wasInterrupted": false
+}

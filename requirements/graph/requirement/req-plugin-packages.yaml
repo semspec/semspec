@@ -29,6 +29,18 @@ acceptance:
       - type: unit
         file: packages/adapters/vitest-json/test/vitest-json.test.ts
         name: exports a manifest for the evidence port that reads the extension .json
+      - type: unit
+        file: packages/adapters/jest-json/test/jest-json.test.ts
+        name: exports a manifest for the evidence port that reads the extension .json
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: exports a manifest for the evidence port that reads the extension .json
+      - type: unit
+        file: packages/adapters/node-test/test/node-test.test.ts
+        name: exports a manifest for the evidence port that reads the extensions .tap and .txt
+      - type: unit
+        file: packages/adapters/go-test-json/test/go-test-json.test.ts
+        name: exports a manifest for the evidence port that reads the extensions .json, .jsonl and .ndjson
   - id: resolve
     text: "The profile names a plugin by its short name or by its package name. Semspec looks for @semspec/adapter-<name>, then semspec-adapter-<name>, in the packages that the project has installed, and the error names the packages it tried."
     status: verified

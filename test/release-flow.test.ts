@@ -54,7 +54,7 @@ describe('the changeset config', () => {
 
   it('keeps @semspec/core public', () => {
     expect(json('packages/core/package.json').private).not.toBe(true);
-    for (const dir of ['packages/plugin-api', 'packages/adapters/junit', 'packages/adapters/vitest-json']) expect(json(`${dir}/package.json`).private, dir).not.toBe(true);
+    for (const dir of ['packages/plugin-api', 'packages/adapters/junit', 'packages/adapters/vitest-json', 'packages/adapters/jest-json', 'packages/adapters/playwright-json', 'packages/adapters/node-test', 'packages/adapters/go-test-json']) expect(json(`${dir}/package.json`).private, dir).not.toBe(true);
     expect(json('package.json').private).not.toBe(true);
   });
 
@@ -74,7 +74,7 @@ describe('the changeset config', () => {
 });
 
 // The public packages. The core carries the version of the root package. The plugin packages have their own versions.
-const PUBLIC_PACKAGES = ['@semspec/core', '@semspec/plugin-api', '@semspec/adapter-junit', '@semspec/adapter-vitest-json'];
+const PUBLIC_PACKAGES = ['@semspec/core', '@semspec/plugin-api', '@semspec/adapter-junit', '@semspec/adapter-vitest-json', '@semspec/adapter-jest-json', '@semspec/adapter-playwright-json', '@semspec/adapter-node-test', '@semspec/adapter-go-test-json'];
 
 describe('the changeset files', () => {
   const files = readdirSync(join(repo, '.changeset')).filter((f) => f.endsWith('.md') && f !== 'README.md');

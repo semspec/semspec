@@ -1,6 +1,6 @@
 {
   "name": "@semspec/adapter-junit",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "description": "A Semspec evidence adapter for JUnit XML reports, including node test, cargo nextest, Playwright and Vitest JUnit output.",
   "keywords": ["semspec", "semspec-adapter", "semspec-plugin"],
   "license": "Apache-2.0",
@@ -29,7 +29,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@semspec/plugin-api": "0.1.0"
+    "@semspec/plugin-api": "0.0.0"
   },
   "devDependencies": {
     "@types/node": "26.6.5",

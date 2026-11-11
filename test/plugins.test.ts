@@ -126,7 +126,7 @@ describe('Plugin resolution', () => {
 
   it('falls back to the first-party adapters that Semspec contains', () => {
     const { dir } = project('junit');
-    for (const [name, pkg, formats, folder] of [['junit', '@semspec/adapter-junit', ['.xml'], 'adapters/junit'], ['vitest-json', '@semspec/adapter-vitest-json', ['.json'], 'adapters/vitest-json'], ['@semspec/adapter-junit', '@semspec/adapter-junit', ['.xml'], 'adapters/junit']] as const) {
+    for (const [name, pkg, formats, folder] of [['junit', '@semspec/adapter-junit', ['.xml'], 'adapters/junit'], ['vitest-json', '@semspec/adapter-vitest-json', ['.json'], 'adapters/vitest-json'], ['jest-json', '@semspec/adapter-jest-json', ['.json'], 'adapters/jest-json'], ['playwright-json', '@semspec/adapter-playwright-json', ['.json'], 'adapters/playwright-json'], ['node-test', '@semspec/adapter-node-test', ['.tap', '.txt'], 'adapters/node-test'], ['go-test-json', '@semspec/adapter-go-test-json', ['.json', '.jsonl', '.ndjson'], 'adapters/go-test-json'], ['@semspec/adapter-junit', '@semspec/adapter-junit', ['.xml'], 'adapters/junit']] as const) {
       const loaded = loadPlugin(name, dir);
       expect(loaded).toMatchObject({ package: pkg, source: 'bundled', version: versionOf(folder) });
       expect(loaded.plugin.manifest.formats).toEqual(formats);

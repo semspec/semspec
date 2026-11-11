@@ -7,7 +7,7 @@ order: 14
 related: [develop, gates]
 documents: [cap-release, req-release-changeset, req-release-version-pr, req-release-tag]
 ---
-This guide is for maintainers. A release has 3 steps. The packages `semspec` and `@semspec/core` always have the same version. The packages `@semspec/plugin-api`, `@semspec/adapter-junit` and `@semspec/adapter-vitest-json` are public too. Each has its own version and its own `CHANGELOG.md`. The packages `app`, `cli`, `mcp` and the site are private. They get no version and no tag.
+This guide is for maintainers. A release has 3 steps. The packages `semspec` and `@semspec/core` always have the same version. The packages `@semspec/plugin-api` and the 6 adapter packages (`@semspec/adapter-junit`, `-vitest-json`, `-jest-json`, `-playwright-json`, `-node-test` and `-go-test-json`) are public too. Each has its own version and its own `CHANGELOG.md`. The packages `app`, `cli`, `mcp` and the site are private. They get no version and no tag.
 
 ```mermaid
 flowchart TD

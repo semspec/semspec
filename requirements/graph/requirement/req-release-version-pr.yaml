@@ -26,9 +26,12 @@ acceptance:
         file: test/release-flow.test.ts
         name: "runs on a push to master"
   - id: one-version
-    text: "The packages semspec and @semspec/core always have the same version, and the private packages get no version and no tag."
+    text: "The packages semspec and @semspec/core always have the same version, the private packages get no version and no tag, and the example plugin of the plugin guide names the current version of the plugin API."
     status: verified
     tests:
+      - type: unit
+        file: test/release-scripts.test.ts
+        name: writes the version of the plugin API into the example plugin of the plugin guide
       - type: unit
         file: test/release-flow.test.ts
         name: "keeps the root package and @semspec/core at the same version"

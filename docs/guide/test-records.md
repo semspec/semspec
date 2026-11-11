@@ -45,8 +45,8 @@ Each adapter entry has these settings:
 
 | Setting | Meaning |
 | --- | --- |
-| `adapter` | The plugin that reads the format. `junit` and `vitest-json` ship with Semspec. Another short name `x` loads the installed package `@semspec/adapter-x` or `semspec-adapter-x`. A package name and a path to a module also work. See [Plugins](plugins.md). |
-| `reports` | Report files or folders, relative to `root`. The adapter reads the files with the extensions of its manifest: `.xml` for JUnit and `.json` for Vitest. |
+| `adapter` | The plugin that reads the format. `junit`, `vitest-json`, `jest-json`, `playwright-json`, `node-test` and `go-test-json` ship with Semspec. Another short name `x` loads the installed package `@semspec/adapter-x` or `semspec-adapter-x`. A package name and a path to a module also work. See [Plugins](plugins.md). |
+| `reports` | Report files or folders, relative to `root`. The adapter reads the files with the extensions of its manifest: `.xml` for JUnit, `.json` for Vitest, Jest, Playwright and Go, and `.tap` or `.txt` for `node --test`. |
 | `checkTypes` | The check types that the adapter answers. Without it, the adapter answers every check type. A check of a type that no adapter answers is not-run. |
 | `key` | The key rule. |
 
