@@ -1,0 +1,62 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="c49f1769-7fd2-491b-8aff-c4a1125e04c3" name="@runner 2026-11-18 01:05:25" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-18T01:05:25.6806600+02:00" queuing="2026-11-18T01:05:25.6806610+02:00" start="2026-11-18T01:05:25.0714040+02:00" finish="2026-11-18T01:05:25.6848910+02:00" />
+  <TestSettings name="default" id="642e6c3a-e950-4450-aa4e-3d74ebebe05c">
+    <Deployment runDeploymentRoot="_runner_2026-11-18_01_05_25" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="8240fd58-2e62-47d8-a362-ff05133f14e5" testId="120e66fb-68c1-81d3-5dd6-c123779b690f" testName="Shop.Cart.Tests.TotalsTests.AppliesCoupon" computerName="runner" duration="00:00:00.0002513" startTime="2026-11-18T01:05:25.5664000+02:00" endTime="2026-11-18T01:05:25.5664000+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" relativeResultsDirectory="8240fd58-2e62-47d8-a362-ff05133f14e5">
+      <Output>
+        <ErrorInfo>
+          <Message>Assert.Equal() Failure: Values differ
+Expected: 9
+Actual:   8</Message>
+          <StackTrace>   at Shop.Cart.Tests.TotalsTests.AppliesCoupon() in /work/cart/Shop.Cart.Tests/TotalsTests.cs:line 6</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="fe135269-65a7-44cb-a8b4-e1c71b7120bf" testId="b6b2d391-9818-b69f-f6b8-731bc57e24e6" testName="Shop.Cart.Tests.TotalsTests.SumsLineItems" computerName="runner" duration="00:00:00.0000451" startTime="2026-11-18T01:05:25.5664290+02:00" endTime="2026-11-18T01:05:25.5664290+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" relativeResultsDirectory="fe135269-65a7-44cb-a8b4-e1c71b7120bf" />
+    <UnitTestResult executionId="18c42e53-ba59-4a14-9ba8-3b7c9622e425" testId="c6faf63a-646b-9c45-c108-88047e4753c2" testName="Shop.Cart.Tests.TotalsTests.DoublesQuantity(qty: 1, expected: 2)" computerName="runner" duration="00:00:00.0005557" startTime="2026-11-18T01:05:25.5659650+02:00" endTime="2026-11-18T01:05:25.5659650+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" relativeResultsDirectory="18c42e53-ba59-4a14-9ba8-3b7c9622e425" />
+    <UnitTestResult executionId="d0ee536f-f09e-4dae-abc7-4937615a53ff" testId="d2660e93-1ae5-c9d1-8bc6-5be8ff61d28c" testName="Shop.Cart.Tests.TotalsTests.StacksCoupons" computerName="runner" duration="00:00:00.0010000" startTime="2026-11-18T01:05:25.5348820+02:00" endTime="2026-11-18T01:05:25.5348920+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="NotExecuted" relativeResultsDirectory="d0ee536f-f09e-4dae-abc7-4937615a53ff">
+      <Output>
+        <ErrorInfo>
+          <Message>Coupon stacking is not built yet</Message>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="db156295-1b4a-4643-88e0-ee43ebe61af4" testId="82ef43ee-12b3-9763-2eb7-7fa5dd66bf32" testName="Shop.Cart.Tests.TotalsTests.DoublesQuantity(qty: 2, expected: 4)" computerName="runner" duration="00:00:00.0000031" startTime="2026-11-18T01:05:25.5660160+02:00" endTime="2026-11-18T01:05:25.5660160+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" relativeResultsDirectory="db156295-1b4a-4643-88e0-ee43ebe61af4" />
+    <UnitTestResult executionId="45465bb9-338b-441d-8798-9a9afe345466" testId="4f1a0a90-03db-9960-d9cd-a0db00aa4a4a" testName="Shop.Cart.Tests.TotalsTests.DoublesQuantity(qty: 3, expected: 5)" computerName="runner" duration="00:00:00.0037301" startTime="2026-11-18T01:05:25.5655600+02:00" endTime="2026-11-18T01:05:25.5655610+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" relativeResultsDirectory="45465bb9-338b-441d-8798-9a9afe345466">
+      <Output>
+        <ErrorInfo>
+          <Message>Assert.Equal() Failure: Values differ
+Expected: 5
+Actual:   6</Message>
+          <StackTrace>   at Shop.Cart.Tests.TotalsTests.DoublesQuantity(Int32 qty, Int32 expected) in /work/cart/Shop.Cart.Tests/TotalsTests.cs:line 12</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Shop.Cart.Tests.TotalsTests.DoublesQuantity(qty: 1, expected: 2)" storage="/work/cart/shop.cart.tests/bin/debug/net8.0/shop.cart.tests.dll" id="c6faf63a-646b-9c45-c108-88047e4753c2">
+      <TestMethod codeBase="/work/cart/Shop.Cart.Tests/bin/Debug/net8.0/Shop.Cart.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Shop.Cart.Tests.TotalsTests" name="DoublesQuantity" />
+    </UnitTest>
+    <UnitTest name="Shop.Cart.Tests.TotalsTests.AppliesCoupon" storage="/work/cart/shop.cart.tests/bin/debug/net8.0/shop.cart.tests.dll" id="120e66fb-68c1-81d3-5dd6-c123779b690f">
+      <TestMethod codeBase="/work/cart/Shop.Cart.Tests/bin/Debug/net8.0/Shop.Cart.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Shop.Cart.Tests.TotalsTests" name="AppliesCoupon" />
+    </UnitTest>
+    <UnitTest name="Shop.Cart.Tests.TotalsTests.DoublesQuantity(qty: 3, expected: 5)" storage="/work/cart/shop.cart.tests/bin/debug/net8.0/shop.cart.tests.dll" id="4f1a0a90-03db-9960-d9cd-a0db00aa4a4a">
+      <TestMethod codeBase="/work/cart/Shop.Cart.Tests/bin/Debug/net8.0/Shop.Cart.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Shop.Cart.Tests.TotalsTests" name="DoublesQuantity" />
+    </UnitTest>
+    <UnitTest name="Shop.Cart.Tests.TotalsTests.SumsLineItems" storage="/work/cart/shop.cart.tests/bin/debug/net8.0/shop.cart.tests.dll" id="b6b2d391-9818-b69f-f6b8-731bc57e24e6">
+      <TestMethod codeBase="/work/cart/Shop.Cart.Tests/bin/Debug/net8.0/Shop.Cart.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Shop.Cart.Tests.TotalsTests" name="SumsLineItems" />
+    </UnitTest>
+    <UnitTest name="Shop.Cart.Tests.TotalsTests.DoublesQuantity(qty: 2, expected: 4)" storage="/work/cart/shop.cart.tests/bin/debug/net8.0/shop.cart.tests.dll" id="82ef43ee-12b3-9763-2eb7-7fa5dd66bf32">
+      <TestMethod codeBase="/work/cart/Shop.Cart.Tests/bin/Debug/net8.0/Shop.Cart.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Shop.Cart.Tests.TotalsTests" name="DoublesQuantity" />
+    </UnitTest>
+    <UnitTest name="Shop.Cart.Tests.TotalsTests.StacksCoupons" storage="/work/cart/shop.cart.tests/bin/debug/net8.0/shop.cart.tests.dll" id="d2660e93-1ae5-c9d1-8bc6-5be8ff61d28c">
+      <TestMethod codeBase="/work/cart/Shop.Cart.Tests/bin/Debug/net8.0/Shop.Cart.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Shop.Cart.Tests.TotalsTests" name="StacksCoupons" />
+    </UnitTest>
+  </TestDefinitions>
+  <ResultSummary outcome="Failed">
+    <Counters total="6" executed="5" passed="3" failed="2" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+  </ResultSummary>
+</TestRun>

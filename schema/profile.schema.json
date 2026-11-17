@@ -179,7 +179,7 @@
             "additionalProperties": false,
             "required": ["adapter", "key"],
             "properties": {
-              "adapter": { "enum": ["junit", "vitest-json"], "description": "The report format." },
+              "adapter": { "enum": ["junit", "vitest-json", "trx"], "description": "The report format." },
               "reports": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "The report files or folders that the adapter reads, relative to root." },
               "checkTypes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "The check types that the adapter answers. Without it, the adapter answers every check type." },
               "key": {

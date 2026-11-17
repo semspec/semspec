@@ -3,6 +3,7 @@
 // The adapters of the evidence port, by name. Each adapter reads the files with 1 extension.
 import type { EvidenceAdapter } from '@semspec/core';
 import { junitAdapter } from './evidence-junit';
+import { trxAdapter } from './evidence-trx';
 import { vitestAdapter } from './evidence-vitest';
 
 export interface RegisteredAdapter { adapter: EvidenceAdapter; extension: string }
@@ -10,6 +11,7 @@ export interface RegisteredAdapter { adapter: EvidenceAdapter; extension: string
 export const ADAPTERS: Record<string, RegisteredAdapter> = {
   junit: { adapter: junitAdapter, extension: '.xml' },
   'vitest-json': { adapter: vitestAdapter, extension: '.json' },
+  trx: { adapter: trxAdapter, extension: '.trx' },
 };
 
 export function adapterFor(name: string): RegisteredAdapter {
