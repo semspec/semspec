@@ -8,13 +8,13 @@ related: [test-records, profile, cli]
 documents: [req-plugin-packages, cap-plugins]
 ---
 
-A plugin is an npm package. It implements one port of Semspec. Today the port is the evidence port: an adapter reads one report format of a test tool and gives results. The 6 first-party adapters are plugins too.
+A plugin is an npm package. It implements one port of Semspec. Today the port is the evidence port: an adapter reads one report format of a test tool and gives results. The 7 first-party adapters are plugins too.
 
 Semspec never installs or downloads a plugin. The project installs the plugin with its package manager, and the profile names it.
 
 ## First-party adapters
 
-Semspec contains 6 adapters. A profile names an adapter by its short name. The package of the project wins over the copy inside Semspec.
+Semspec contains 7 adapters. A profile names an adapter by its short name. The package of the project wins over the copy inside Semspec.
 
 | Short name | Package | Reads | Key rules |
 |---|---|---|---|
@@ -24,13 +24,15 @@ Semspec contains 6 adapters. A profile names an adapter by its short name. The p
 | `playwright-json` | `@semspec/adapter-playwright-json` | The JSON reporter of Playwright | `file-name`, `file-titlepath` |
 | `node-test` | `@semspec/adapter-node-test` | `node --test --test-reporter=tap` | `file-name`, `file-titlepath` |
 | `go-test-json` | `@semspec/adapter-go-test-json` | `go test -json` | `class-method`, `file-name`, `file-titlepath` |
+| `trx` | `@semspec/adapter-trx` | The TRX reports of `dotnet test --logger trx` | `class-method` |
 
-Each of the 4 native adapters has its own key rule notes in its README:
+Notes on the key of each adapter:
 
 - `jest-json` and `vitest-json` give the key `file`, `name` and `titlePath` of a test. The title path joins the group titles and the test title.
 - `playwright-json` gives the same key for each project of a test. The key has no project, so a failure in 1 project fails the test, and a test that passed on a retry is passed. Use `key: { rule: file-titlepath }`.
 - `node-test` gives the key `file`, `name` and `titlePath`. Node prints a location only for a failed test, so the adapter skips a test with no file and warns. For all tests, use the JUnit reporter of Node with the adapter `junit`.
 - `junit` names all 5 parts, but a JUnit report gives `file` only when the runner writes it. A report without a file name gives results that the rules `file-name` and `file-titlepath` do not find.
+- `trx` gives `class`, `method` and `name`, so only the key rule `class-method` works. See [Test evidence](test-records.md).
 - `go-test-json` gives `class` and `file` (the package import path), and `method` and `name` (the test name, with a subtest as `Parent/Sub`). Use `key: { rule: class-method }`. The title path splits a subtest name at the slashes.
 
 ## Use a plugin

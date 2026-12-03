@@ -123,6 +123,28 @@ acceptance:
       - type: unit
         file: packages/adapters/go-test-json/test/go-test-json.test.ts
         name: uses the separator of the profile for the title path of a subtest
+  - id: trx
+    text: "The adapter for the TRX reports of dotnet test is the plugin package @semspec/adapter-trx. The command line package bundles it, and a profile that names the adapter trx gets the same results for the same reports. The manifest names the key parts class, method and name."
+    status: verified
+    tests:
+      - type: unit
+        file: packages/adapters/trx/test/trx.test.ts
+        name: exports a manifest for the evidence port that reads the extension .trx
+      - type: unit
+        file: packages/adapters/trx/test/trx.test.ts
+        name: reads the TRX reports of dotnet test with the class and method key
+      - type: unit
+        file: test/evidence.test.ts
+        name: reads a folder with many TRX files through the test record
+      - type: unit
+        file: test/plugins.test.ts
+        name: falls back to the first-party adapters that Semspec contains
+      - type: unit
+        file: test/plugins.test.ts
+        name: refuses a key rule that reads a part that the plugin does not give, for each plugin alike
+      - type: unit
+        file: test/packages.test.ts
+        name: are listed in the dependencies of the cli, which bundles them
   - id: fixtures
     text: "Each adapter package has fixtures cut from a real report of its runner where the runner runs on the build machine, and says which fixtures are written by hand."
     status: verified
@@ -140,7 +162,7 @@ acceptance:
         file: test/adapter-fixtures.test.ts
         name: has a fixtures folder of the 2 older adapter packages at the root of the repository
   - id: conformance
-    text: "Each of the 6 adapter packages passes the conformance kit of @semspec/plugin-api in its own tests."
+    text: "Each of the 7 adapter packages passes the conformance kit of @semspec/plugin-api in its own tests."
     status: verified
     tests:
       - type: unit
@@ -160,6 +182,9 @@ acceptance:
         name: passes the conformance kit of the plugin API
       - type: unit
         file: packages/adapters/go-test-json/test/go-test-json.test.ts
+        name: passes the conformance kit of the plugin API
+      - type: unit
+        file: packages/adapters/trx/test/trx.test.ts
         name: passes the conformance kit of the plugin API
   - id: release
     text: "Each adapter package has its own version and changelog, and the release workflow publishes it with the other public packages."

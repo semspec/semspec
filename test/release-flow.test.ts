@@ -74,7 +74,7 @@ describe('the changeset config', () => {
 });
 
 // The public packages. The core carries the version of the root package. The plugin packages have their own versions.
-const PUBLIC_PACKAGES = ['@semspec/core', '@semspec/plugin-api', '@semspec/adapter-junit', '@semspec/adapter-vitest-json', '@semspec/adapter-jest-json', '@semspec/adapter-playwright-json', '@semspec/adapter-node-test', '@semspec/adapter-go-test-json'];
+const PUBLIC_PACKAGES = ['@semspec/core', '@semspec/plugin-api', '@semspec/adapter-junit', '@semspec/adapter-vitest-json', '@semspec/adapter-jest-json', '@semspec/adapter-playwright-json', '@semspec/adapter-node-test', '@semspec/adapter-go-test-json', '@semspec/adapter-trx'];
 
 describe('the changeset files', () => {
   const files = readdirSync(join(repo, '.changeset')).filter((f) => f.endsWith('.md') && f !== 'README.md');

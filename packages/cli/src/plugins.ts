@@ -25,6 +25,8 @@ import nodeTestPlugin from '@semspec/adapter-node-test';
 import nodeTestPackage from '@semspec/adapter-node-test/package.json';
 import goTestPlugin from '@semspec/adapter-go-test-json';
 import goTestPackage from '@semspec/adapter-go-test-json/package.json';
+import trxPlugin from '@semspec/adapter-trx';
+import trxPackage from '@semspec/adapter-trx/package.json';
 
 // Where a plugin came from. `project` is a package that the project installed. `bundled` is a first-party adapter inside Semspec.
 // `file` is a local module that the profile names by a path.
@@ -48,6 +50,7 @@ const BUNDLED: Record<string, { plugin: EvidencePlugin; version: string }> = {
   '@semspec/adapter-playwright-json': { plugin: playwrightPlugin, version: playwrightPackage.version },
   '@semspec/adapter-node-test': { plugin: nodeTestPlugin, version: nodeTestPackage.version },
   '@semspec/adapter-go-test-json': { plugin: goTestPlugin, version: goTestPackage.version },
+  '@semspec/adapter-trx': { plugin: trxPlugin, version: trxPackage.version },
 };
 
 // An error of the plugin loader. It names the plugin and, for a package that is missing, the packages that it tried.

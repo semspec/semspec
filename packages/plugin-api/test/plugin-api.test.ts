@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { API_VERSION, apiVersionProblem, definePlugin, majorOf, pluginProblems, type EvidencePlugin } from '@semspec/plugin-api';
 import { checkConformance, type ConformanceOptions } from '@semspec/plugin-api/kit';
+import { scanXml, type XmlVisitor } from '@semspec/plugin-api/xml';
 
 const here = new URL('..', import.meta.url).pathname;
 
@@ -110,5 +111,24 @@ describe('the package @semspec/plugin-api', () => {
   it('fails the conformance kit when a report that is not valid gives no error', () => {
     expect(() => checkConformance(kit({ invalid: 'a.test adds passed' }))).toThrow(/throws an Error/);
     expect(() => checkConformance(kit({ invalidMessage: /never this/ }))).toThrow();
+  });
+
+  it('exports the strict XML reader as the subpath xml, which rejects a DTD and an entity declaration', () => {
+    const seen: string[] = [];
+    const visitor: XmlVisitor = { open: (name, attrs, parents) => seen.push(`open ${parents.join('/')}/${name} ${JSON.stringify(attrs)}`), close: (name) => seen.push(`close ${name}`) };
+    scanXml('<?xml version="1.0"?><a x="1 &amp; 2"><b/><!-- note --><c>text &#65;</c></a>', 'Test', ['a'], visitor);
+    expect(seen).toEqual(['open /a {"x":"1 & 2"}', 'open a/b {}', 'close b', 'open a/c {}', 'close c', 'close a']);
+    const scan = (xml: string) => () => scanXml(xml, 'Test', ['a'], visitor);
+    expect(scan('<!DOCTYPE a [<!ENTITY x "y">]><a/>')).toThrow('Test entity declarations are forbidden.');
+    expect(scan('<!ENTITY x "y"><a/>')).toThrow('Test entity declarations are forbidden.');
+    expect(scan('<a>&x;</a>')).toThrow('Unknown XML entity.');
+    expect(scan('<a x="1" x="2"/>')).toThrow('Duplicate XML attribute.');
+    expect(scan('<a><b></a>')).toThrow('Unbalanced Test XML.');
+    expect(scan('<b/>')).toThrow('Invalid Test root.');
+    expect(scan('<a/><a/>')).toThrow('Invalid Test root.');
+    expect(scan('<a>')).toThrow('Incomplete Test XML.');
+    expect(scan('text<a/>')).toThrow('Text outside the XML root.');
+    expect(scan('<a x=1/>')).toThrow('Malformed Test XML.');
+    expect(readFileSync(join(here, 'src', 'xml.ts'), 'utf8')).not.toMatch(/^\s*import\b/m);
   });
 });

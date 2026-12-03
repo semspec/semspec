@@ -25,7 +25,7 @@ type Step = { name?: string; if?: string; uses?: string; run?: string; with?: Re
 type Job = { if?: string; needs?: string[]; permissions?: Record<string, string>; steps: Step[] };
 const check = parse(text('.github/workflows/check.yml')) as { jobs: Record<string, Job> };
 
-const PUBLIC = ['@semspec/plugin-api', '@semspec/core', '@semspec/adapter-go-test-json', '@semspec/adapter-jest-json', '@semspec/adapter-junit', '@semspec/adapter-node-test', '@semspec/adapter-playwright-json', '@semspec/adapter-vitest-json', 'semspec'];
+const PUBLIC = ['@semspec/plugin-api', '@semspec/core', '@semspec/adapter-go-test-json', '@semspec/adapter-jest-json', '@semspec/adapter-junit', '@semspec/adapter-node-test', '@semspec/adapter-playwright-json', '@semspec/adapter-trx', '@semspec/adapter-vitest-json', 'semspec'];
 const packages = publicPackages(repo) as Pkg[];
 const relative = (p: Pkg) => (p.isRoot ? '.' : p.dir.slice(repo.length).replace(/\/$/, ''));
 

@@ -13,7 +13,7 @@ acceptance:
     tests:
       - type: unit
         file: test/packages.test.ts
-        name: has the packages plugin-api, core, app, mcp, cli and the 6 adapter packages, each with its own package.json
+        name: has the packages plugin-api, core, app, mcp, cli and the 7 adapter packages, each with its own package.json
   - id: dependency-direction
     text: "The packages app, mcp and cli depend on core. The package core depends on none of them. It takes only types from plugin-api, and plugin-api depends on no package of Semspec."
     status: verified

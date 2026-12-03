@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 const repo = new URL('..', import.meta.url).pathname;
 const dir = (name: string) => join(repo, 'packages', 'adapters', name);
 const NATIVE = ['jest-json', 'playwright-json', 'node-test', 'go-test-json'];
-const ALL = ['junit', 'vitest-json', ...NATIVE];
+const ALL = ['junit', 'vitest-json', 'trx', ...NATIVE];
 
 describe('the fixtures of the adapter packages', () => {
   it('has a section Fixtures in the README of each adapter package that says which fixtures are real', () => {

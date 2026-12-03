@@ -41,6 +41,9 @@ acceptance:
       - type: unit
         file: packages/adapters/go-test-json/test/go-test-json.test.ts
         name: exports a manifest for the evidence port that reads the extensions .json, .jsonl and .ndjson
+      - type: unit
+        file: packages/adapters/trx/test/trx.test.ts
+        name: exports a manifest for the evidence port that reads the extension .trx
   - id: key-parts
     text: "The manifest of an evidence plugin names the key parts that its results give, such as file, name, titlePath, class and method. The profile check refuses an evidence entry whose key rule reads a part that its plugin does not give, for each plugin alike, and the conformance kit checks that each result gives the parts that the manifest names."
     status: verified
@@ -162,6 +165,22 @@ acceptance:
       - type: unit
         file: test/packages.test.ts
         name: takes only types from @semspec/plugin-api, so the built core has no import of it
+  - id: xml
+    text: "@semspec/plugin-api exports a strict XML reader as the subpath @semspec/plugin-api/xml. The reader rejects a DTD, an entity declaration, an unknown entity, a duplicate attribute and a document that is not well formed. The JUnit adapter and the TRX adapter read their reports with it."
+    status: verified
+    tests:
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: exports the strict XML reader as the subpath xml, which rejects a DTD and an entity declaration
+      - type: unit
+        file: test/packages.test.ts
+        name: are public, have their own version and export a build for require and import
+      - type: unit
+        file: test/packages.test.ts
+        name: has the XML reader in plugin-api and in no other package, and lets the JUnit and TRX adapters import it
+      - type: unit
+        file: packages/adapters/trx/test/trx.test.ts
+        name: maps the TRX outcomes and rejects a TRX report with a DTD or wrong counters
   - id: kit
     text: "@semspec/plugin-api ships a conformance kit that a plugin author runs in the tests of the plugin. The kit checks the manifest, the result shape, the outcome rules and the error of a report that is not valid."
     status: verified

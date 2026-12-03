@@ -22,6 +22,10 @@
       "types": "./dist/kit.d.ts",
       "default": "./dist/kit.js"
     },
+    "./xml": {
+      "types": "./dist/xml.d.ts",
+      "default": "./dist/xml.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

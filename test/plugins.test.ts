@@ -127,7 +127,7 @@ describe('Plugin resolution', () => {
 
   it('falls back to the first-party adapters that Semspec contains', () => {
     const { dir } = project('junit');
-    for (const [name, pkg, formats, folder] of [['junit', '@semspec/adapter-junit', ['.xml'], 'adapters/junit'], ['vitest-json', '@semspec/adapter-vitest-json', ['.json'], 'adapters/vitest-json'], ['jest-json', '@semspec/adapter-jest-json', ['.json'], 'adapters/jest-json'], ['playwright-json', '@semspec/adapter-playwright-json', ['.json'], 'adapters/playwright-json'], ['node-test', '@semspec/adapter-node-test', ['.tap', '.txt'], 'adapters/node-test'], ['go-test-json', '@semspec/adapter-go-test-json', ['.json', '.jsonl', '.ndjson'], 'adapters/go-test-json'], ['@semspec/adapter-junit', '@semspec/adapter-junit', ['.xml'], 'adapters/junit']] as const) {
+    for (const [name, pkg, formats, folder] of [['junit', '@semspec/adapter-junit', ['.xml'], 'adapters/junit'], ['vitest-json', '@semspec/adapter-vitest-json', ['.json'], 'adapters/vitest-json'], ['jest-json', '@semspec/adapter-jest-json', ['.json'], 'adapters/jest-json'], ['playwright-json', '@semspec/adapter-playwright-json', ['.json'], 'adapters/playwright-json'], ['node-test', '@semspec/adapter-node-test', ['.tap', '.txt'], 'adapters/node-test'], ['go-test-json', '@semspec/adapter-go-test-json', ['.json', '.jsonl', '.ndjson'], 'adapters/go-test-json'], ['trx', '@semspec/adapter-trx', ['.trx'], 'adapters/trx'], ['@semspec/adapter-junit', '@semspec/adapter-junit', ['.xml'], 'adapters/junit']] as const) {
       const loaded = loadPlugin(name, dir);
       expect(loaded).toMatchObject({ package: pkg, source: 'bundled', version: versionOf(folder) });
       expect(loaded.plugin.manifest.formats).toEqual(formats);
@@ -286,6 +286,9 @@ describe('the key parts of a plugin', () => {
       expect(problems, adapter).toHaveLength(1);
       expect(problems[0]).toMatch(new RegExp(`key rule class-method reads "class" and "method", which the plugin "${adapter}" does not give.*Use the key rule file-name or file-titlepath`));
     }
+    const trx = project('trx');
+    expect(validateProfile(withRule(trx, 'trx', 'class-method'), undefined, trx.dir)).toEqual([]);
+    expect(validateProfile(withRule(trx, 'trx', 'file-name'), undefined, trx.dir)[0]).toMatch(/key rule file-name reads "file", which the plugin "trx" does not give.*Use the key rule class-method\./);
     const f = project('lines');
     install(f.dir, 'semspec-adapter-lines', 'lines');
     expect(validateProfile(withRule(f, 'lines', 'file-titlepath'), undefined, f.dir)[0]).toMatch(/reads "titlePath", which the plugin "lines" does not give.*Use the key rule file-name\./);
@@ -316,7 +319,7 @@ describe('the key parts of a plugin', () => {
 
   it('names the key parts of each first-party adapter in its manifest', () => {
     const f = project('junit');
-    const given = Object.fromEntries(['junit', 'vitest-json', 'jest-json', 'playwright-json', 'node-test', 'go-test-json'].map((n) => [n, loadPlugin(n, f.dir).plugin.manifest.keyParts]));
+    const given = Object.fromEntries(['junit', 'vitest-json', 'jest-json', 'playwright-json', 'node-test', 'go-test-json', 'trx'].map((n) => [n, loadPlugin(n, f.dir).plugin.manifest.keyParts]));
     expect(given).toEqual({
       junit: ['class', 'method', 'name', 'file', 'titlePath'],
       'vitest-json': ['file', 'name', 'titlePath'],
@@ -324,6 +327,7 @@ describe('the key parts of a plugin', () => {
       'playwright-json': ['file', 'name', 'titlePath'],
       'node-test': ['file', 'name', 'titlePath'],
       'go-test-json': ['class', 'method', 'file', 'name', 'titlePath'],
+      trx: ['class', 'method', 'name'],
     });
   });
 });

@@ -29,6 +29,7 @@ See the guide [Plugins](../../docs/guide/plugins.md) for the manifest, the looku
 |---|---|
 | `@semspec/plugin-api` | The port types, `API_VERSION`, `definePlugin`, `pluginProblems` and `apiVersionProblem`. It has no import and runs in the browser. |
 | `@semspec/plugin-api/kit` | `checkConformance`. It needs Node. |
+| `@semspec/plugin-api/xml` | `scanXml`, a strict XML reader for adapters of XML reports. It rejects a DTD, an entity declaration, an unknown entity and a duplicate attribute. It has no import. |
 
 ## Licence
 

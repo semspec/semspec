@@ -7,7 +7,7 @@ order: 14
 related: [develop, gates]
 documents: [cap-release, req-release-changeset, req-release-version-pr, req-release-tag, req-release-npm]
 ---
-This guide is for maintainers. A release has 3 steps. The packages `semspec` and `@semspec/core` always have the same version. The packages `@semspec/plugin-api` and the 6 adapter packages (`@semspec/adapter-junit`, `-vitest-json`, `-jest-json`, `-playwright-json`, `-node-test` and `-go-test-json`) are public too. Each has its own version and its own `CHANGELOG.md`. The packages `app`, `cli`, `mcp` and the site are private. They get no version and no tag.
+This guide is for maintainers. A release has 3 steps. The packages `semspec` and `@semspec/core` always have the same version. The packages `@semspec/plugin-api` and the 7 adapter packages (`@semspec/adapter-junit`, `-vitest-json`, `-jest-json`, `-playwright-json`, `-node-test`, `-go-test-json` and `-trx`) are public too. Each has its own version and its own `CHANGELOG.md`. The packages `app`, `cli`, `mcp` and the site are private. They get no version and no tag.
 
 ```mermaid
 flowchart TD
@@ -89,7 +89,7 @@ A maintainer does these steps once. They need an npm account that can create the
    node scripts/publish-plan.mjs --run --new
    ```
 
-   The option `--new` plans the packages that npm does not know. The script publishes in dependency order: `@semspec/plugin-api`, `@semspec/core`, the 6 adapters (`junit`, `vitest-json`, `jest-json`, `playwright-json`, `node-test` and `go-test-json`) and `semspec`. Run it with `--dry-run` first. It never publishes the version 0.0.0.
+   The option `--new` plans the packages that npm does not know. The script publishes in dependency order: `@semspec/plugin-api`, `@semspec/core`, the 7 adapters (`junit`, `vitest-json`, `jest-json`, `playwright-json`, `node-test`, `go-test-json` and `trx`) and `semspec`. Run it with `--dry-run` first. It never publishes the version 0.0.0.
 4. Set the trusted publisher of each of the 9 packages. Open the package on npmjs.com, then Settings > Trusted Publisher, and enter:
 
    | Field | Value |
