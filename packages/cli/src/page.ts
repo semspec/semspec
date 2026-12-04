@@ -60,6 +60,8 @@ export interface PageOptions {
   sources?: Record<string, Record<string, string>>;
   // The base of the Changes mode and the change of each node. The page has no diff element without it.
   diff?: PageDiff;
+  // The secret token of a serve run. The page sends it back with each answer of a decision. A built page has none, and so it has no dashboard.
+  token?: string;
 }
 
 // A workspace page holds `{ title, graphs }`. A page of 1 graph holds the model itself.
@@ -85,6 +87,7 @@ export async function renderPage(data: Model | WorkspaceData, options: PageOptio
     '<body>',
     '<div id="root"></div>',
     `<script type="application/json" id="graph-data">${jsonForHtml(data)}</script>`,
+    ...(options.token ? [`<script type="application/json" id="serve-data">${jsonForHtml({ token: options.token })}</script>`] : []),
     ...(options.sources ? [`<script type="application/json" id="source-data">${jsonForHtml(options.sources)}</script>`] : []),
     ...(options.diff && (options.diff.base !== null || options.diff.choose || options.diff.error) ? [`<script type="application/json" id="diff-data">${jsonForHtml(options.diff)}</script>`] : []),
     `<script>${inlineScript(js)}</script>`,

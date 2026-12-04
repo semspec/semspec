@@ -488,3 +488,34 @@ export function profileDecisionsProblems(p: Profile): string[] {
   }
   return out;
 }
+
+// ---------- the answer of the server ----------
+
+// The decisions of 1 graph, as the dashboard of `serve` reads them. A graph with an unreadable log has `error` and no `decisions`.
+export interface DecisionsGraphPayload {
+  id: string;
+  label: string;
+  decisions?: Decision[];
+  error?: string;
+}
+
+// The answer of `GET /api/decisions`. `person` is the name that the server records for an answer of a person.
+export interface DecisionsPayload {
+  person: string;
+  graphs: DecisionsGraphPayload[];
+}
+
+// The body of `POST /api/decisions/answer`.
+export interface DecisionAnswerBody {
+  graph: string;
+  id: string;
+  choice?: string;
+  other?: string;
+  reason?: string;
+}
+
+// The answer of `POST /api/decisions/answer`.
+export interface DecisionAnswerResult {
+  graph: string;
+  decision: Decision;
+}

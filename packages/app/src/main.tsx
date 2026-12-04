@@ -6,6 +6,7 @@ import './index.css';
 import { App } from './App';
 import type { PageDiff, WorkspaceData } from '@semspec/core';
 import type { Model } from './lib/core';
+import { readServeToken, setDecisionsToken } from './lib/decisions-source';
 import { isLivePage, startLive } from './lib/live';
 import { readEmbeddedSources, setSourceHost } from './lib/source';
 
@@ -18,5 +19,6 @@ const workspace: WorkspaceData = 'graphs' in parsed ? parsed : { title: parsed.p
 const diffElement = document.getElementById('diff-data');
 const diff = diffElement?.textContent ? (JSON.parse(diffElement.textContent) as PageDiff) : undefined;
 setSourceHost({ live: isLivePage(), texts: readEmbeddedSources() });
+setDecisionsToken(readServeToken());
 startLive();
 createRoot(document.getElementById('root')!).render(<App data={workspace} diff={diff} />);

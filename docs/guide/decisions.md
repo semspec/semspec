@@ -5,7 +5,7 @@ title: Decisions on the go
 description: Let an agent ask for a decision through the MCP server and go on, route each decision by rules, and keep each answer as a node of the graph.
 order: 18
 related: [mcp, profile, provenance, agent-context]
-documents: [cap-decisions, req-decision-request, req-decision-routing, req-decision-record]
+documents: [cap-decisions, req-decision-request, req-decision-routing, req-decision-record, req-decision-dashboard]
 ---
 An agent that builds software often needs a decision. Without Semspec it stops and waits. The question and the answer stay in a chat.
 
@@ -119,6 +119,48 @@ Without `id`, it lists decisions, newest first. The filters are `agent` (an agen
 
 `answer.by.type` says who took the decision: `agent` or `person`. A person can replace the answer of an agent. The earlier answer then stays in the `history` of the decision.
 
+## Dashboard
+
+A person answers the open decisions of all projects in the page that `semspec serve` sends.
+
+- A graph of a workspace shows its decisions when its profile has the key `decisions`. A single graph (`--graph` and `--profile`) is a workspace with 1 graph.
+- The header has the entry Decisions. It shows the count of the open decisions and the count of the blocking ones. It shows only when at least 1 graph has decisions. The entry opens the dashboard in place of the explorer. The button Back to the explorer returns. A reload of the page keeps the dashboard open.
+- The tab Open lists the open decisions of all graphs. Blocking decisions come first, then the newest. Filters pick the project, the kind of decision and the agent.
+- Each card shows the question, the project, the kind, the agents that asked, the time and the route. A blocking decision shows the text for `meanwhile`.
+- Each card lists the nodes that the decision concerns, with the kind, the title, the statement and the status. The words come from the profile of the graph of the decision. A node that the graph no longer has shows as missing. The title opens the node in the explorer.
+- To answer, the person picks an option, or writes another answer and a reason. The recommended option shows with its reason. The button Answer stays off until the answer is valid. The answer reaches the agent through the tool `decisions`, and the graph gets the decision node.
+- The tab History lists the answered decisions, the newest answer first, with who took each one, when, the choice and the reason. The action Decide as a person on a decision of an agent replaces the answer. The earlier answers show under the card.
+- On a phone the dashboard has 1 column, and each control has the size of a touch target.
+
+Updates reach the open page. A new request in the log reloads the page like any other change of a file. The text that a person typed in a card stays in the session storage of the browser, so a reload does not lose it.
+
+### Who answers
+
+The server decides the name of the person. The page never sends a name. The dashboard shows "Answers are recorded as <name>". The name is the first one of these:
+
+1. The option `person` of the server function (tests use it).
+2. The result of `git config user.name`, run in the folder of the profile. For a workspace, it is the folder of the profile of the first graph.
+3. The user name of the operating system.
+
+### Safety
+
+`serve` binds to a local address, but any web page that the person has open can send a request to it. So the endpoint that takes an answer, `POST /api/decisions/answer`, refuses with the status 403, and writes nothing, in these cases:
+
+- The `Host` header is not the host and the port that the server listens on. A server on a loopback address also answers to `localhost`, `127.0.0.1` and `[::1]`. A server on a wildcard address (`0.0.0.0`) answers to any IP address, so a phone can reach it by the address of the computer.
+- The request has an `Origin` header that is not the origin of the server.
+- The header `x-semspec-token` is missing or wrong. The server makes a random token each time it starts and puts it into the page that it sends. The page sends it back with each answer.
+
+The endpoint also refuses a method other than POST (405), a content type other than `application/json` (415), a body over 64 KB (413), a body that is not a JSON object with the fields `graph`, `id`, `choice`, `other` and `reason` (400), an unknown graph or decision (404), an answer in other words with no reason (400) and an answer that the rules of the decision refuse (400, with the message). The other endpoints of the API (`/api/diff`, `/api/refs`, `/api/decisions`) check the `Host` and the `Origin` header too.
+
+### The endpoints
+
+- `GET /api/decisions` returns `{ "person": "<name>", "graphs": [ { "id", "label", "decisions" } ] }`. A graph with no key `decisions` is left out. A graph with an error has `error` in place of `decisions`, and the other graphs stay in the answer.
+- `POST /api/decisions/answer` takes `{ "graph", "id", "choice" | "other", "reason" }` and returns `{ "graph", "decision" }`.
+
+### A built page has no dashboard
+
+A page that `semspec build` writes has no server to take an answer. It has no token and no entry Decisions. Use `semspec serve` to answer decisions.
+
 ## Where the data lives
 
 - The event log is a JSON Lines file at `log`. Each line is 1 event: `asked`, `joined`, `routed` or `answered`. Semspec only appends to it.
@@ -136,4 +178,4 @@ The node then passes the gate `no-source` of `semspec check`. With a source kind
 
 Two graphs of a workspace must not share a log. Give each graph its own profile file or its own `log` path.
 
-A change to a log or a node file shows in the explorer after a reload. `semspec serve` already watches the graph folder.
+A change to a log or a node file shows in the explorer after a reload. `semspec serve` watches the graph folder and the decision log of each graph.

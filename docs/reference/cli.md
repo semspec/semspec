@@ -76,6 +76,8 @@ On some platforms, a change of the set of watches can lose an event. So `serve` 
 - When the new files are not valid, `serve` keeps the last valid data. The page shows the error with the name of the file. The next valid save removes the error. A page that you open while the files are not valid shows the last valid data and the error.
 - The page uses Server-Sent Events on the path `/events` of `serve`. A page that `build` writes, or that you open from a file, has no event channel and makes no network request.
 - `serve` sends the event `reload` and the event `invalid`. The data of `invalid` is `{ "message": "<error>" }`.
+- `serve` also watches the decision log of each graph with the profile key `decisions`. A new request of an agent reloads the open pages.
+- `serve` offers the decision dashboard and its 2 endpoints, `GET /api/decisions` and `POST /api/decisions/answer`. Each request to a path under `/api/` must have the `Host` of the server and no foreign `Origin`. The answer also needs the token of the server run. A page that `build` writes has no dashboard. See [Decisions on the go](../guide/decisions.md#dashboard).
 
 ## The Source section
 

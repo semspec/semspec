@@ -2,7 +2,7 @@ id: cap-decisions
 kind: capability
 title: Decisions on the go
 state: draft
-priority: next
+priority: later
 statement: "An agent that needs a decision asks for it through Semspec and goes on with other work. The project states which decisions an agent takes itself and which need a person. A person answers the open decisions of all projects in 1 place, and each answer becomes a decision node of the graph."
 features:
   - feat-harness

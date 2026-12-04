@@ -32,6 +32,7 @@
 //   semspec export --workspace <file> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
 // A graph is a JSON file, a YAML file, or a folder of YAML files. A profile is a JSON or YAML file.
 // --exclude skips the paths of a graph folder that match a pattern. It can repeat.
+import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -51,6 +52,7 @@ import { loadInputs, loadProfile } from './inputs';
 import { readInput } from './input';
 import { Channel, watchFiles } from './live';
 import { decisionStore } from './decisions';
+import { apiOriginProblem, decisionLogPaths, handleDecisions, personName, type DecisionGraphRef, type DecisionsOptions } from './decisions-api';
 import { mcpLoader } from './mcp';
 import { beginTestRecord, collectTestRecord } from './test-record';
 import { renderPage } from './page';
@@ -160,6 +162,8 @@ export interface PageChoice {
   live?: boolean;
   // build --sources puts the texts of the source files into the page.
   sources?: boolean;
+  // serve sets the secret token of the run. The page needs it to answer a decision. build never sets it.
+  token?: string;
 }
 
 interface Rendered {
@@ -177,7 +181,7 @@ export async function pageFor(graphPath: string, profilePath: string, exclude: s
   const index: SourceIndex = { root: base, base, graphs: new Map([[SINGLE_GRAPH, found]]) };
   const model = { ...buildModel(graph, profile), files: relativeFiles(found, base) };
   const diff = pageDiff([{ id: 'main', graph, profile, graphPath, exclude }], options);
-  return { html: await renderPage(model, { live: options.live, sources: options.sources ? sourceTexts(index) : undefined, diff }), warnings: [...warnings, ...(diff.warnings ?? [])], files: index };
+  return { html: await renderPage(model, { live: options.live, sources: options.sources ? sourceTexts(index) : undefined, diff, token: options.token }), warnings: [...warnings, ...(diff.warnings ?? [])], files: index };
 }
 
 // The views with their own model, for the diff part of the page.
@@ -187,7 +191,7 @@ const diffViews = (data: WorkspaceData, profiles: Map<string, Profile>): DiffVie
 export async function workspacePageFor(workspacePath: string, options: PageOptions = {}): Promise<Rendered> {
   const { data, warnings, files, sources, viewProfiles } = loadWorkspace(workspacePath);
   const diff = pageDiff(data.graphs.map((g) => ({ id: g.id, ...sources.get(g.id)! })), options, diffViews(data, viewProfiles));
-  return { html: await renderPage(data, { live: options.live, sources: options.sources ? sourceTexts(files) : undefined, diff }), warnings: [...warnings, ...(diff.warnings ?? [])], files };
+  return { html: await renderPage(data, { live: options.live, sources: options.sources ? sourceTexts(files) : undefined, diff, token: options.token }), warnings: [...warnings, ...(diff.warnings ?? [])], files };
 }
 
 // The paths that serve watches for a graph and a profile: the graph, the profile and its vocabulary files.
@@ -221,6 +225,31 @@ interface Source {
   repoPath: () => string;
   // The paths that serve watches: the inputs, not the files of the nodes.
   paths: () => string[];
+  // The graphs for the decision endpoints. A source that cannot read them gives none.
+  decisionGraphs: () => DecisionGraphRef[];
+}
+
+// The graph of a single-graph page for the decision endpoints. Its label is the project of the profile.
+function graphRefs(graphPath: string, profilePath: string, exclude: string[]): DecisionGraphRef[] {
+  let label = SINGLE_GRAPH;
+  try {
+    label = loadProfile(profilePath).project;
+  } catch {
+    // The profile is not valid. The list of decisions reports it.
+  }
+  return [{ id: SINGLE_GRAPH, label, graphPath: resolve(graphPath), profilePath: resolve(profilePath), exclude }];
+}
+
+// The graphs of a workspace for the decision endpoints. The function reads the workspace file itself, so it works while a graph is not valid.
+function workspaceRefs(workspacePath: string): DecisionGraphRef[] {
+  try {
+    const file = readInput(workspacePath, 'workspace') as { graphs?: { id?: string; label?: string; graph?: string; profile?: string; exclude?: string[] }[] };
+    const base = dirname(resolve(workspacePath));
+    return (file.graphs ?? []).flatMap((g) => (typeof g.id === 'string' && typeof g.graph === 'string' && typeof g.profile === 'string' ? [{ id: g.id, label: typeof g.label === 'string' ? g.label : g.id, graphPath: resolve(base, g.graph), profilePath: resolve(base, g.profile), exclude: g.exclude ?? [] }] : []));
+  } catch {
+    // The workspace file is not valid. serve reports it.
+    return [];
+  }
 }
 
 const graphSource = (graphPath: string, profilePath: string, exclude: string[]): Source => ({
@@ -230,7 +259,8 @@ const graphSource = (graphPath: string, profilePath: string, exclude: string[]):
     return pageDiff([{ id: 'main', graph, profile, graphPath, exclude }], { base, choose: true });
   },
   repoPath: () => graphPath,
-  paths: () => inputPaths(graphPath, profilePath),
+  paths: () => [...inputPaths(graphPath, profilePath), ...decisionLogPaths(graphRefs(graphPath, profilePath, exclude))],
+  decisionGraphs: () => graphRefs(graphPath, profilePath, exclude),
 });
 
 const workspaceSource = (workspacePath: string): Source => ({
@@ -244,26 +274,34 @@ const workspaceSource = (workspacePath: string): Source => ({
     const { data, sources } = loadWorkspace(workspacePath);
     return sources.get(data.graphs[0].id)!.graphPath;
   },
-  paths: () => workspacePaths(workspacePath),
+  paths: () => [...workspacePaths(workspacePath), ...decisionLogPaths(workspaceRefs(workspacePath))],
+  decisionGraphs: () => workspaceRefs(workspacePath),
 });
 
 // Serves the page. serve reads the files again on each request and pushes a reload to each open page when a file changes.
 // With `base`, the Changes mode of the page compares with that revision. The page can pick another base.
-export async function startServer(graphPath: string, profilePath: string, port: number, host: string, exclude: string[] = [], base?: string): Promise<{ url: string; close: () => Promise<void> }> {
-  return serve(graphSource(graphPath, profilePath, exclude), port, host, base);
+export async function startServer(graphPath: string, profilePath: string, port: number, host: string, exclude: string[] = [], base?: string, options: DecisionsOptions = {}): Promise<{ url: string; close: () => Promise<void> }> {
+  return serve(graphSource(graphPath, profilePath, exclude), port, host, base, options);
 }
 
 // Serves a workspace page. It reads all inputs again on each request and on each change.
-export async function startWorkspaceServer(workspacePath: string, port: number, host: string, base?: string): Promise<{ url: string; close: () => Promise<void> }> {
-  return serve(workspaceSource(workspacePath), port, host, base);
+export async function startWorkspaceServer(workspacePath: string, port: number, host: string, base?: string, options: DecisionsOptions = {}): Promise<{ url: string; close: () => Promise<void> }> {
+  return serve(workspaceSource(workspacePath), port, host, base, options);
 }
 
 const json = (res: import('node:http').ServerResponse, status: number, body: unknown) =>
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(body));
 
-async function serve(source: Source, port: number, host: string, base?: string): Promise<{ url: string; close: () => Promise<void> }> {
+async function serve(source: Source, port: number, host: string, base?: string, options: DecisionsOptions = {}): Promise<{ url: string; close: () => Promise<void> }> {
+  // The secret of this run. The served page holds it, and a request to answer a decision must send it back.
+  const token = randomBytes(32).toString('hex');
+  // The port is known after the server listens.
+  const address = { bind: host, port };
+  // The person is read once, at the first request that needs the name, so a server that no one asks for decisions never runs git.
+  let person: string | undefined;
+  const personOf = () => (person ??= personName(dirname(source.decisionGraphs()[0]?.profilePath ?? '.'), options.person));
   // The base of the command must read, or the server does not start.
-  const render = (requested: { base: string | null; lenient?: boolean }) => source.render({ ...requested, choose: true, live: true });
+  const render = (requested: { base: string | null; lenient?: boolean }) => source.render({ ...requested, choose: true, live: true, token });
   let last = await render({ base: base ?? null });
   last.warnings.forEach((w) => console.warn(`warning: ${w}`));
   const channel = new Channel();
@@ -298,6 +336,11 @@ async function serve(source: Source, port: number, host: string, base?: string):
       else res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(text);
       return;
     }
+    // The endpoints of the decisions check the Host and the Origin header, and the answer checks the token.
+    if (url.pathname.startsWith('/api/decisions') && (await handleDecisions(req, res, url.pathname, { graphs: source.decisionGraphs }, options, token, address, personOf))) return;
+    // The other endpoints of the API read only. They get the same check of the Host and the Origin.
+    const refused = url.pathname.startsWith('/api/') ? apiOriginProblem(req, address.bind, address.port) : undefined;
+    if (refused) return void json(res, 403, { error: refused });
     try {
       if (url.pathname === '/' || url.pathname === '/index.html') {
         // A base of the request that cannot be read shows as an error in the page, and the page still loads.
@@ -330,8 +373,9 @@ async function serve(source: Source, port: number, host: string, base?: string):
     server.once('error', fail);
     server.listen(port, host, ok);
   });
-  const address = server.address();
-  const actual = typeof address === 'object' && address ? address.port : port;
+  const bound = server.address();
+  const actual = typeof bound === 'object' && bound ? bound.port : port;
+  address.port = actual;
   return {
     url: `http://${host}:${actual}/`,
     close: () => {
