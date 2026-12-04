@@ -1,8 +1,6 @@
 id: req-phone-toolbar
 kind: requirement
 title: Wrap the toolbar and the filters
-state: draft
-priority: later
 statement: "At phone width the toolbar, the filters and the view tabs wrap or collapse."
 capabilities:
   - cap-phone-layout

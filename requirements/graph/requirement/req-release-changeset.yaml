@@ -1,8 +1,6 @@
 id: req-release-changeset
 kind: requirement
 title: State the release in each pull request
-state: draft
-priority: now
 statement: "A pull request adds a changeset that names the bump and the release note, or an empty changeset when it changes nothing for a user."
 capabilities:
   - cap-release

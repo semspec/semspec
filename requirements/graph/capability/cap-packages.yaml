@@ -2,7 +2,7 @@ id: cap-packages
 kind: capability
 title: Packages
 state: draft
-priority: now
+priority: next
 statement: "The code splits into 4 packages: core, app, mcp and cli."
 features:
   - feat-distribute

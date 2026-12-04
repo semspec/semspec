@@ -1,8 +1,6 @@
 id: req-self-surface
 kind: requirement
 title: Name every user-visible item in a requirement
-state: draft
-priority: now
 statement: Every user-visible surface item has a requirement that names it.
 capabilities:
   - cap-self-check

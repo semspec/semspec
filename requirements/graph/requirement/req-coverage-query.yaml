@@ -1,8 +1,6 @@
 id: req-coverage-query
 kind: requirement
 title: Report coverage by filter
-state: draft
-priority: now
 statement: "The MCP tool coverage and the command semspec coverage report the status of the conditions in a selection of nodes, grouped by a field or a kind."
 rationale: "Each repository that uses a requirement graph has its own script for coverage. The filters of the explorer exist only in the browser, and the tool gaps limits a scope by 1 node only."
 capabilities:

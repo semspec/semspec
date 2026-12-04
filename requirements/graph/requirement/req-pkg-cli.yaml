@@ -1,8 +1,6 @@
 id: req-pkg-cli
 kind: requirement
 title: Install 1 binary
-state: draft
-priority: now
 statement: "The package cli is the 1 binary that users install. The command mcp is a subcommand of it."
 capabilities:
   - cap-packages
