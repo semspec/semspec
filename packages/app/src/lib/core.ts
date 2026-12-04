@@ -73,6 +73,9 @@ export const Core = {
   walkCollapse: C.walkCollapse,
   walkHide: C.walkHide,
   summaryOf: C.summaryOf,
+  countText: C.countText,
+  // A count of the nodes of 1 kind, for example "1 story" and "2 stories".
+  kindCount: (n: number, kind: string) => C.kindCount(profile, n, kind),
   statusOf: C.statusOf,
   statusCountsBelow: C.statusCountsBelow,
   toCsv: C.toCsv,

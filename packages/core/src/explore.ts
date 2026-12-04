@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 // What a reader does with a model: scope by a node, filter, walk by expansion, summarise, export.
-import type { Chip, Filters, Groups, Index, NodeStatus, Summary, VEdge, VNode, Walk } from './types.js';
+import type { Chip, Filters, Groups, Index, NodeStatus, Profile, Summary, VEdge, VNode, Walk } from './types.js';
 import { filterValues } from './tagged.js';
 import { fieldLabel } from './vocabulary.js';
 import { markerOf } from './provenance.js';
@@ -458,9 +458,15 @@ export function walkHide(walk: Walk, id: string): Walk {
 }
 
 // ---------- summary ----------
-// One summary of a node. The card and the hover popover both use it.
 
-const plural = (index: Index, n: number, kind: string) => `${n} ${n === 1 ? kindLabel(index.profile, kind).toLowerCase() : kindPlural(index.profile, kind)}`;
+// A count with its noun, for example "1 node" and "2 nodes". Zero takes the plural.
+export const countText = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+// A count of the nodes of 1 kind, for example "1 story" and "2 stories". The label of the kind is the singular. The plural of the kind is the plural.
+export const kindCount = (p: Profile, n: number, kind: string) => countText(n, kindLabel(p, kind).toLowerCase(), kindPlural(p, kind));
+
+// One summary of a node. The card and the hover popover both use it.
+const plural = (index: Index, n: number, kind: string) => kindCount(index.profile, n, kind);
 
 export function summaryOf(index: Index, n: VNode): Summary {
   const P = index.profile;

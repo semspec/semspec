@@ -103,6 +103,9 @@ function Welcome({ v, onStart }: { v: Viewer; onStart?: () => void }) {
   const entry = v.model.profile.entry;
   const kind = entry?.kind;
   const childKind = entry?.childKind;
+  // The singular of the count text. The profile gives the plural in `countLabel`.
+  const childOne = childKind ? Core.KIND_LABEL[childKind].toLowerCase() : 'child';
+  const unplaced = v.model.stats.unplacedLive;
   const starts = v.model.nodes
     .filter((n) => (kind ? n.kind === kind : Core.kindSpec(n.kind)?.role === 'hierarchy'))
     .map((n) => ({ n, count: (v.index.scopeChildren.get(n.id) ?? []).filter((c) => !childKind || v.index.byId.get(c)!.kind === childKind).length }))
@@ -132,9 +135,7 @@ function Welcome({ v, onStart }: { v: Viewer; onStart?: () => void }) {
               <span className="min-w-16 flex-1 truncate font-medium">{n.title}</span>
               {v.changes && <ChangeCounts counts={Core.changesBelow(v.index, n.id)} />}
               {v.statusColour && <StatusTreeCounts counts={Core.statusCountsBelow(v.index, n.id)} />}
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {count} {entry?.countLabel ?? 'children'}
-              </span>
+              <span className="text-xs text-muted-foreground tabular-nums">{Core.countText(count, childOne, entry?.countLabel ?? 'children')}</span>
             </button>
           ))}
         </div>
@@ -145,10 +146,10 @@ function Welcome({ v, onStart }: { v: Viewer; onStart?: () => void }) {
         )}
         {left > 0 && <p className="text-xs text-muted-foreground">{left} more in the tree.</p>}
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          {v.model.stats.unplacedLive > 0 && (
+          {unplaced > 0 && (
             <span className="inline-flex items-center gap-1.5 text-warn">
               <TriangleAlert className="size-3.5" />
-              {v.model.stats.unplacedLive} live nodes are not placed under their parent kind. See the warning groups in the tree.
+              {Core.countText(unplaced, 'live node is', 'live nodes are')} not placed under {unplaced === 1 ? 'its' : 'their'} parent kind. See the warning groups in the tree.
             </span>
           )}
         </div>
@@ -302,7 +303,7 @@ function GraphApp({
   const center = focus?.center && focus.seq !== centered.current ? { node: focus.node, seq: focus.seq } : null;
   // The nodes of the scope that have no source, when the profile has a source field.
   const noSource = active ? Core.missingSource(v.index, v.baseIds) : null;
-  const status = `${v.canvasIds.length} nodes · ${v.canvasEdges.length} edges${v.walk ? ' · walk' : ''}${noSource ? ` · ${noSource.missing} of ${noSource.total} without a source` : ''}`;
+  const status = `${Core.countText(v.canvasIds.length, 'node', 'nodes')} · ${Core.countText(v.canvasEdges.length, 'edge', 'edges')}${v.walk ? ' · walk' : ''}${noSource ? ` · ${noSource.missing} of ${noSource.total} without a source` : ''}`;
 
   // Below 768 px the tree and the details panel open as sheets.
   const phone = usePhone();
@@ -370,7 +371,7 @@ function GraphApp({
             <div className="leading-tight">
               <div className="text-sm font-semibold">Semspec</div>
               <div className="text-[11px] text-muted-foreground tabular-nums">
-                {label} · {model.nodes.length} nodes · {model.edges.length} edges
+                {label} · {Core.countText(model.nodes.length, 'node', 'nodes')} · {Core.countText(model.edges.length, 'edge', 'edges')}
               </div>
             </div>
           </div>
@@ -529,7 +530,7 @@ function PhoneHeader({
         <div className="min-w-0 flex-1 px-1 leading-tight">
           <div className="truncate text-sm font-semibold">Semspec</div>
           <div className="truncate text-[11px] text-muted-foreground tabular-nums">
-            {label} · {model.nodes.length} nodes · {model.edges.length} edges
+            {label} · {Core.countText(model.nodes.length, 'node', 'nodes')} · {Core.countText(model.edges.length, 'edge', 'edges')}
           </div>
         </div>
         <Button variant="outline" size="icon" className="size-10" aria-label="Open the details" onClick={onDetails}>

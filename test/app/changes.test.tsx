@@ -312,7 +312,7 @@ describe('req-graph-diff-view: filter', () => {
     await user.click(option('Removed'));
     await settle();
     expect(useAppStore.getState().graphs.main.filters.changes).toEqual(['removed']);
-    expect(screen.getByRole('status').textContent).toContain('1 nodes');
+    expect(screen.getByRole('status').textContent).toContain('1 node');
     expect(flowNode('story-old-wallet')).toBeTruthy();
     expect(flowNode('story-pay-by-card')).toBeNull();
     // With the new filter too, the 2 values are OR. The kind filter is AND.

@@ -54,13 +54,17 @@ function buildGroups(v: Viewer): Group[] {
     if (spec.placedUnder) {
       const total = model.unplaced.filter((id) => index.byId.get(id)!.kind === k);
       const liveCount = total.filter((id) => Core.profile.lifecycle.states?.[index.byId.get(id)!.lifecycle]?.muted !== true).length;
+      const hint =
+        total.length === 1
+          ? `${Core.kindCount(1, k)} is not placed. It is ${liveCount ? 'live (not muted by its lifecycle)' : 'not live (muted by its lifecycle)'}.`
+          : `${Core.kindCount(total.length, k)} are not placed, ${liveCount} of them live (not muted by their lifecycle).`;
       groups.push({
         key: `g:unplaced:${k}`,
         label: spec.unplacedLabel ?? `Not placed: ${spec.plural}`,
         ids: sortIds(index, ids),
         count: total.length,
         warn: true,
-        hint: `${total.length} ${spec.plural} are not placed, ${liveCount} of them live (not muted by their lifecycle).`,
+        hint,
       });
     } else {
       groups.push({ key: `g:un:${k}`, label: `Not placed: ${spec.plural}`, ids: sortIds(index, ids), count: ids.length, warn: true });

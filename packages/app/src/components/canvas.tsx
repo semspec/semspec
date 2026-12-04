@@ -492,7 +492,7 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
         {v.walk && (
           <div className="flex items-center gap-2 rounded-lg border bg-card/95 px-2.5 py-1 text-xs shadow-xs">
             <span className="font-medium">Walk</span>
-            <span className="text-muted-foreground tabular-nums">{ids.length} nodes</span>
+            <span className="text-muted-foreground tabular-nums">{Core.countText(ids.length, 'node', 'nodes')}</span>
             <Button variant="ghost" size="xs" onClick={v.resetWalk}>
               {v.walkRoot ? 'Clear' : 'Back to the scope'}
             </Button>

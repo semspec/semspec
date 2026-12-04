@@ -74,3 +74,37 @@ acceptance:
       - type: unit
         file: test/core.test.ts
         name: shows no coverage chip when the profile has no checks (safety)
+  - id: count-text
+    text: A count with its noun uses the singular for 1 and the plural for every other number, zero included. The singular is the label of the kind and the plural is the plural of the kind in the profile.
+    status: verified
+    tests:
+      - type: unit
+        file: test/core.test.ts
+        name: puts the noun in the singular for 1 and in the plural for 0 and 2
+      - type: unit
+        file: test/core.test.ts
+        name: takes the noun of a count from the kind in the profile
+      - type: unit
+        file: test/core.test.ts
+        name: writes the members chip of a node in the singular for 1
+      - type: unit
+        file: test/app/counts.test.tsx
+        name: writes the count of a start card with the singular for 1 and the plural for the rest (product)
+      - type: unit
+        file: test/app/counts.test.tsx
+        name: writes the count of a start card with the singular for 1 and the plural for the rest (safety)
+      - type: unit
+        file: test/app/counts.test.tsx
+        name: names the nodes and the edges in the header with the singular for 1 (product)
+      - type: unit
+        file: test/app/counts.test.tsx
+        name: names the nodes and the edges in the header with the singular for 1 (safety)
+      - type: unit
+        file: test/app/counts.test.tsx
+        name: says in the tree which unplaced nodes are live, with the singular for 1 (product)
+      - type: unit
+        file: test/app/counts.test.tsx
+        name: says in the tree which unplaced nodes are live, with the singular for 1 (safety)
+      - type: unit
+        file: test/app/counts.test.tsx
+        name: writes the warning of the start page with the singular for 1 live node (product)

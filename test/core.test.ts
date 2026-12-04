@@ -11,12 +11,15 @@ import {
   buildModel,
   computeScope,
   applyFilters,
+  checkTitle,
+  countText,
   deriveTitle,
   facetCounts,
   fieldValues,
   checkCrossLinks,
   humanise,
   incomingCrossLinks,
+  kindCount,
   kindSchemas,
   neighbourGroups,
   neighbourIds,
@@ -84,6 +87,25 @@ describe('titles', () => {
     expect(humanise('aValidBasketIsCharged', new Map([['basket', 'Basket']]))).toBe('A valid Basket is charged');
     expect(title(pModel, 'unit:tests/pay.test.ts#showsDeclineMessage')).toBe('Shows decline message');
     expect(title(sModel, 'analysis:FMEA-3#4.2')).toBe('Analysis 4 2');
+  });
+  it('keeps a check text as written and gives it a capital first letter', () => {
+    const p = product.profile;
+    const s = safety.profile;
+    const text = 'charges the basket, then shows the PSD2 notice';
+    expect(checkTitle(p, { type: 'unit', name: text })).toBe('Charges the basket, then shows the PSD2 notice');
+    expect(checkTitle(p, { type: 'unit', name: 'Shows the PSD2 notice, if the shop asks' })).toBe('Shows the PSD2 notice, if the shop asks');
+    expect(checkTitle(p, { type: 'unit', name: text }, new Map([['basket', 'Basket']]))).toBe('Charges the basket, then shows the PSD2 notice'); // the casing of the graph does not apply to a text
+    expect(checkTitle(p, { type: 'unit', name: '', short: 'basket total, with tax' })).toBe('Basket total, with tax'); // the first field with a value gives the name
+    expect(checkTitle(s, { form: 'report', doc: 'the heater thermal fuse review' })).toBe('Report the heater thermal fuse review');
+    expect(checkTitle(s, { form: 'analysis', doc: 'FMEA-3', section: 'fuse trip, at 90 C' })).toBe('Analysis fuse trip, at 90 C');
+  });
+  it('turns a check identifier into a sentence', () => {
+    const p = product.profile;
+    const s = safety.profile;
+    expect(checkTitle(p, { type: 'unit', name: 'showsDeclineMessage' })).toBe('Shows decline message');
+    expect(checkTitle(p, { type: 'unit', name: 'aValidBasketIsCharged' }, new Map([['basket', 'Basket']]))).toBe('A valid Basket is charged');
+    expect(checkTitle(s, { form: 'analysis', doc: 'FMEA-3', section: '4.2' })).toBe('Analysis 4 2');
+    expect(checkTitle(s, { form: 'analysis', doc: 'FMEA-3' })).toBe('Analysis fmea 3');
   });
 });
 
@@ -231,6 +253,27 @@ describe('summary', () => {
     expect(dropped.chips.find((c) => c.text === 'Dropped')?.struck).toBe(true);
     expect(summaryOf(sIndex, sIndex.byId.get('hz-overheat')!).chips.map((c) => c.text)).toEqual(['critical']);
     expect(summaryOf(sIndex, sIndex.byId.get('sg-detect-overheat')!).chips.map((c) => c.text)).toEqual(['open', '1 of 2 with evidence']);
+  });
+});
+
+describe('count text', () => {
+  it('puts the noun in the singular for 1 and in the plural for 0 and 2', () => {
+    expect(countText(0, 'node', 'nodes')).toBe('0 nodes');
+    expect(countText(1, 'node', 'nodes')).toBe('1 node');
+    expect(countText(2, 'node', 'nodes')).toBe('2 nodes');
+    expect(countText(1, 'live node is', 'live nodes are')).toBe('1 live node is');
+    expect(countText(2, 'live node is', 'live nodes are')).toBe('2 live nodes are');
+  });
+  it('takes the noun of a count from the kind in the profile', () => {
+    for (const [n, text] of [[0, '0 stories'], [1, '1 story'], [2, '2 stories']] as const) expect(kindCount(product.profile, n, 'story')).toBe(text);
+    for (const [n, text] of [[0, '0 subgoals'], [1, '1 subgoal'], [2, '2 subgoals']] as const) expect(kindCount(safety.profile, n, 'subgoal')).toBe(text);
+    expect(kindCount(safety.profile, 1, 'mitigation')).toBe('1 mitigation');
+    expect(kindCount(product.profile, 1, 'no-such-kind')).toBe('1 no-such-kind'); // the id stands in for the label
+  });
+  it('writes the members chip of a node in the singular for 1', () => {
+    const members = (index: typeof pIndex, id: string) => summaryOf(index, index.byId.get(id)!).chips.find((c) => c.tone === 'count')?.text;
+    expect(members(pIndex, 'epic-checkout')).toBe('2 stories');
+    expect(members(pIndex, 'epic-search')).toBe('1 story');
   });
 });
 

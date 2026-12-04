@@ -4,7 +4,7 @@
 // and returns 1 finding for each problem. It never throws for a problem of the inputs.
 import { realpathSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { buildModel, checkCrossLinks, gateFindings, indexGraphs, validateGraph, type Graph, type Model, type Profile, type WorkspaceGraph } from '@semspec/core';
+import { buildModel, checkCrossLinks, countText, gateFindings, indexGraphs, validateGraph, type Graph, type Model, type Profile, type WorkspaceGraph } from '@semspec/core';
 import { readInput } from './input';
 import { validateProfile } from './validate';
 import { resolveVocabularyFiles } from './vocabulary';
@@ -216,14 +216,12 @@ export function sortFindings(findings: Finding[]): Finding[] {
 
 export const exitCode = (findings: Finding[], strict: boolean): number => (findings.some((f) => f.level === 'error' || (strict && f.level === 'warning')) ? 1 : 0);
 
-const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
 // The text of the result: 1 line for each finding and a summary line.
 export function formatFindings(findings: Finding[], strict: boolean): string {
   const errors = findings.filter((f) => f.level === 'error').length;
   const warnings = findings.length - errors;
   const lines = findings.map((f) => `${f.level} ${f.subject}: ${f.message.replace(/\s*\n\s*/g, ' ')}`);
-  lines.push(`${exitCode(findings, strict) ? 'check failed' : 'check passed'}: ${count(errors, 'error')}, ${count(warnings, 'warning')}`);
+  lines.push(`${exitCode(findings, strict) ? 'check failed' : 'check passed'}: ${countText(errors, 'error', 'errors')}, ${countText(warnings, 'warning', 'warnings')}`);
   return lines.join('\n');
 }
 

@@ -110,6 +110,9 @@ export function checkKey(p: Profile, edge: Record<string, unknown>, ownerId: str
   return `${type}:${values.join('#')}`;
 }
 
+// The title of a check. The first title field with a value gives the name. A name with a space is
+// a text. The title keeps the text as written and gives only the first letter a capital. A name
+// with no space is an identifier. The title is a sentence made from it, as for a node id.
 export function checkTitle(p: Profile, edge: Record<string, unknown>, casing?: Map<string, string>): string {
   const checks = p.checks!;
   const type = String(edge[checks.typeField]);
@@ -123,5 +126,11 @@ export function checkTitle(p: Profile, edge: Record<string, unknown>, casing?: M
       break;
     }
   }
-  return humanise((spec.titlePrefix ? spec.titlePrefix + ' ' : '') + name, casing);
+  const prefix = spec.titlePrefix ? spec.titlePrefix + ' ' : '';
+  const text = name.trim();
+  if (/\s/.test(text)) {
+    const title = prefix + text;
+    return title.charAt(0).toUpperCase() + title.slice(1);
+  }
+  return humanise(prefix + name, casing);
 }
