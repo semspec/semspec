@@ -2,18 +2,26 @@
 // Copyright 2026 The Semspec Authors
 // Tests of the store of the decisions: the log, the node files, the paths that it refuses and the
 // answer of a person. Each test runs on 2 profiles and writes only into a temporary folder.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { parse } from 'yaml';
-import { decisionNode, foldDecisions, planDecisionRequest, type DecisionEvent } from '@semspec/core';
-import { answerDecision, appendDecisionEvents, decisionLogPath, decisionNodePath, decisionStore, readDecisionEvents, readDecisions, type DecisionTarget } from '../packages/cli/src/decisions';
+import { parse, stringify } from 'yaml';
+import { buildModel, decisionNode, foldDecisions, planDecisionRequest, type DecisionEvent } from '@semspec/core';
+import { answerDecision, appendDecisionEvents, decisionLogPath, decisionNodePath, decisionStore, readDecisionEvents, readDecisions, withLockFile, type DecisionTarget } from '../packages/cli/src/decisions';
+import { listDecisions } from '../packages/cli/src/decisions-api';
+import { loadWorkspace } from '../packages/cli/src/workspace';
 import { loadInputs } from '../packages/cli/src/inputs';
 import { T1, T2, T3, VARIANTS, request, writeVariant, type Variant } from './helpers/decisions';
 
 const made: string[] = [];
 afterAll(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+// The model of a graph on disk, for a store that needs the index.
+const loadModel = (graphPath: string, profilePath: string) => {
+  const { graph, profile } = loadInputs(graphPath, profilePath);
+  return buildModel(graph, profile);
+};
 
 function setup(v: Variant) {
   const w = writeVariant(v);
@@ -153,5 +161,214 @@ describe.each(VARIANTS.map((v) => [v.label, v] as const))('the decision store wi
     store.append(g, events);
     expect(store.read(g)).toEqual(events);
     expect(() => store.read({ id: 'graph', profile: v.profile } as never)).toThrow(/no known place/);
+  });
+  // ---------- the lock ----------
+
+  // A lock file that another process holds: its process is this one, which runs, and it is new.
+  const holdLock = (target: DecisionTarget) => {
+    const path = `${decisionLogPath(target)}.lock`;
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify({ pid: process.pid, time: T1 }));
+    return path;
+  };
+  const quick = { timeoutMs: 50, pollMs: 10 };
+
+  it('waits for the lock of the log, fails with a clear message, and writes nothing while another process holds it', () => {
+    const { target, graphPath, profilePath } = setup(v);
+    const p = ask(v, target, { concerns: ['top1'] });
+    const log = readFileSync(decisionLogPath(target), 'utf8');
+    const lock = holdLock(target);
+    const waiting: DecisionTarget = { ...target, lock: quick };
+    expect(() => appendDecisionEvents(waiting, [{ type: 'joined', id: p.id, time: T2, agent: 'agent-2' }])).toThrow(/holds the lock .*lock.*did not finish/);
+    expect(() => answerDecision({ graphPath, profilePath, id: p.id, person: 'Eve', choice: 'short', time: T2, lock: quick })).toThrow(/holds the lock/);
+    const g = { id: 'graph', location: { graphPath, profileDir: target.profileDir }, graph: v.graph, model: { nodes: [], edges: [] }, profile: v.profile } as never;
+    expect(() => decisionStore(() => T2, quick).locked(g, () => 1)).toThrow(/holds the lock/);
+    expect(readFileSync(decisionLogPath(target), 'utf8')).toBe(log);
+    expect(existsSync(decisionNodePath(target, p.id))).toBe(false);
+    // The lock of another process stays. When it is gone, the write works and leaves no lock.
+    expect(existsSync(lock)).toBe(true);
+    rmSync(lock);
+    answerDecision({ graphPath, profilePath, id: p.id, person: 'Eve', choice: 'short', time: T2, lock: quick });
+    expect(existsSync(lock)).toBe(false);
+    expect(readdirSync(dirname(lock)).filter((f) => f.endsWith('.lock'))).toEqual([]);
+  });
+
+  it('takes over a lock whose file is old or whose process no longer runs, and removes the lock at the end', () => {
+    const { target } = setup(v);
+    const run = (options: Record<string, unknown>) => {
+      const lock = holdLock(target);
+      const seen: boolean[] = [];
+      withLockFile(lock, () => seen.push(existsSync(lock)), { ...quick, ...options });
+      expect(seen).toEqual([true]);
+      expect(existsSync(lock)).toBe(false);
+    };
+    // The file is older than the time limit.
+    run({ now: () => Date.now() + 60_000 });
+    // The process of the file does not run.
+    run({ alive: () => false });
+    // A lock of a process that runs and is new is not stale.
+    const lock = holdLock(target);
+    expect(() => withLockFile(lock, () => 1, { ...quick, alive: () => true })).toThrow(/holds the lock/);
+    // The old file time counts too.
+    const old = new Date(Date.now() - 3_600_000);
+    utimesSync(lock, old, old);
+    expect(withLockFile(lock, () => 'done', quick)).toBe('done');
+    // The lock goes away when the work fails, and a nested call does not wait for its own lock.
+    const nested = `${lock}.nested`;
+    expect(() => withLockFile(nested, () => withLockFile(nested, () => { throw new Error('boom'); }, quick), quick)).toThrow('boom');
+    expect(existsSync(nested)).toBe(false);
+  });
+
+  it('refuses an answer whose choice is not an option, and reports such a line of the log', () => {
+    const { target } = setup(v);
+    const p = ask(v, target, { concerns: ['top1'] });
+    const log = readFileSync(decisionLogPath(target), 'utf8');
+    const answer = (choice: string): DecisionEvent => ({ type: 'answered', id: p.id, time: T2, by: { type: 'person', name: 'Eve' }, choice, reason: '' });
+    expect(() => appendDecisionEvents(target, [answer('huge')])).toThrow(/"huge".*not an option/);
+    expect(readFileSync(decisionLogPath(target), 'utf8')).toBe(log);
+    // A line that a writer without the check made is reported with its number.
+    writeFileSync(decisionLogPath(target), `${log}${JSON.stringify(answer('huge'))}\n`);
+    expect(() => readDecisionEvents(target)).toThrow(/Line 3 of the decision log .*"huge".*not an option/);
+  });
+
+  // ---------- the node file ----------
+
+  it('does not replace a file that is not the decision node, and writes nothing', () => {
+    const { target, graphPath, profilePath } = setup(v);
+    const p = ask(v, target, { concerns: ['top1'] });
+    const file = decisionNodePath(target, p.id);
+    mkdirSync(dirname(file), { recursive: true });
+    const log = readFileSync(decisionLogPath(target), 'utf8');
+    // A graph that stays valid with the foreign file: the answer reaches the check of the file.
+    const low = v.nodes.find((n) => n[v.names.id] === 'low1')!;
+    const node = (id: string, over: Record<string, unknown> = {}) => ({ ...low, [v.names.id]: id, ...over });
+    const valid = [
+      stringify(node('extra-node')),
+      stringify([node('extra-1'), node('extra-2')]),
+      stringify(node('extra-decision', { [v.names.kind]: v.names.decisionKind })),
+    ];
+    for (const text of valid) {
+      writeFileSync(file, text);
+      expect(() => answerDecision({ graphPath, profilePath, id: p.id, person: 'Eve', choice: 'short', time: T2 })).toThrow(/does not replace it/);
+      expect(readFileSync(file, 'utf8')).toBe(text);
+      expect(readFileSync(decisionLogPath(target), 'utf8')).toBe(log);
+      expect(readdirSync(dirname(file)).sort()).toEqual([`${p.id}.yaml`]);
+    }
+    // The store checks the file itself, whatever the graph holds.
+    const data = { [v.names.id]: p.id, [v.names.kind]: v.names.decisionKind };
+    const events: DecisionEvent[] = [{ type: 'joined', id: p.id, time: T2, agent: 'agent-2' }];
+    for (const text of [stringify(node(p.id)), 'a: [unclosed', '', stringify([data, data])]) {
+      writeFileSync(file, text);
+      expect(() => appendDecisionEvents(target, events, { id: p.id, data })).toThrow(/does not replace it/);
+      expect(readFileSync(file, 'utf8')).toBe(text);
+      expect(readFileSync(decisionLogPath(target), 'utf8')).toBe(log);
+    }
+    // A file that holds the decision node of this id is replaced.
+    writeFileSync(file, stringify(data));
+    appendDecisionEvents(target, events, { id: p.id, data: { ...data, extra: 1 } });
+    expect(parse(readFileSync(file, 'utf8'))).toMatchObject({ extra: 1 });
+  });
+
+  it('keeps the old node and leaves no temporary file when the append to the log fails', () => {
+    // A superuser can write to a read-only file, so the failure cannot happen.
+    if (process.getuid?.() === 0) return;
+    const { target, graphPath, profilePath } = setup(v);
+    const p = ask(v, target, { kind: v.kinds.style, concerns: ['low1'] });
+    const file = decisionNodePath(target, p.id);
+    const before = readFileSync(file, 'utf8');
+    const log = readFileSync(decisionLogPath(target), 'utf8');
+    chmodSync(decisionLogPath(target), 0o444);
+    try {
+      expect(() => answerDecision({ graphPath, profilePath, id: p.id, person: 'Eve', choice: 'long', time: T2 })).toThrow();
+    } finally {
+      chmodSync(decisionLogPath(target), 0o644);
+    }
+    expect(readFileSync(file, 'utf8')).toBe(before);
+    expect(readFileSync(decisionLogPath(target), 'utf8')).toBe(log);
+    expect(readdirSync(dirname(file))).toEqual([`${p.id}.yaml`]);
+  });
+
+  it('writes the node again from the log when the node file is missing or holds an older answer', () => {
+    const { target, graphPath, profilePath } = setup(v);
+    const p = ask(v, target, { kind: v.kinds.style, concerns: ['low1'] });
+    const file = decisionNodePath(target, p.id);
+    const agentNode = readFileSync(file, 'utf8');
+    const g = { id: 'graph', location: { graphPath, profileDir: target.profileDir }, graph: loadInputs(graphPath, profilePath).graph, profile: v.profile, model: loadModel(graphPath, profilePath) } as never;
+    const store = decisionStore(() => T3, quick);
+    // A stop after the append of the log and before the rename of the node: the node is missing.
+    rmSync(file);
+    expect(store.locked(g, () => existsSync(file))).toBe(true);
+    expect(readFileSync(file, 'utf8')).toBe(agentNode);
+    // The log holds an answer of a person and the node file holds the older answer of the agent.
+    appendFileSync(decisionLogPath(target), `${JSON.stringify({ type: 'answered', id: p.id, time: T2, by: { type: 'person', name: 'Eve' }, choice: 'long', reason: 'Clear.' })}\n`);
+    expect(parse(readFileSync(file, 'utf8'))[v.names.takenBy]).toBe('agent');
+    store.locked(g, () => undefined);
+    expect(parse(readFileSync(file, 'utf8'))).toMatchObject({ [v.names.takenBy]: 'person', [v.names.by]: 'Eve', [v.names.choice]: 'long', [v.names.at]: T2 });
+    expect(readdirSync(dirname(file))).toEqual([`${p.id}.yaml`]);
+    // The next write of a person repairs a missing node first and then goes on.
+    rmSync(file);
+    answerDecision({ graphPath, profilePath, id: p.id, person: 'Eve', other: 'Use icons.', time: T3 });
+    expect(parse(readFileSync(file, 'utf8'))[v.names.choice]).toBe('Use icons.');
+  });
+
+  it('writes the node again from the log when serve reads the decisions', () => {
+    const { target, graphPath, profilePath } = setup(v);
+    const p = ask(v, target, { kind: v.kinds.style, concerns: ['low1'] });
+    const file = decisionNodePath(target, p.id);
+    const agentNode = readFileSync(file, 'utf8');
+    rmSync(file);
+    const ref = { id: 'graph', label: 'Graph', graphPath, profilePath, exclude: [] };
+    const listed = listDecisions([ref], 'Dana');
+    expect(listed.graphs[0].decisions?.map((d) => d.id)).toEqual([p.id]);
+    expect(readFileSync(file, 'utf8')).toBe(agentNode);
+    // The lock of another process does not block the read. The read tries again later.
+    rmSync(file);
+    const lock = holdLock(target);
+    expect(listDecisions([ref], 'Dana').graphs[0].decisions).toHaveLength(1);
+    expect(existsSync(file)).toBe(false);
+    rmSync(lock);
+    listDecisions([ref], 'Dana');
+    expect(readFileSync(file, 'utf8')).toBe(agentNode);
+  });
+
+  it('keeps the error of a log line with a bad nested part to its own graph', () => {
+    const bad = setup(v);
+    const good = setup(v);
+    ask(v, good.target, { concerns: ['top1'] });
+    const line = { type: 'asked', id: 'dec-bad', time: T1, agent: 'a', question: 'Q?', options: [null, null], recommended: { option: 'x', reason: 'y' }, concerns: [], blocking: false };
+    mkdirSync(dirname(decisionLogPath(bad.target)), { recursive: true });
+    writeFileSync(decisionLogPath(bad.target), `${JSON.stringify(line)}\n`);
+    const listed = listDecisions([{ id: 'bad', label: 'Bad', graphPath: bad.graphPath, profilePath: bad.profilePath, exclude: [] }, { id: 'good', label: 'Good', graphPath: good.graphPath, profilePath: good.profilePath, exclude: [] }], 'Dana');
+    expect(listed.graphs[0].error).toMatch(/Line 1 of the decision log .*option 1/);
+    expect(listed.graphs[0].decisions).toBeUndefined();
+    expect(listed.graphs[1].decisions).toHaveLength(1);
+  });
+
+  // ---------- the exclude patterns ----------
+
+  it('refuses to write a node file that an exclude pattern of the graph matches, and names the pattern', () => {
+    const { target, graphPath, profilePath } = setup(v);
+    const p = ask(v, target, { concerns: ['top1'] });
+    const log = readFileSync(decisionLogPath(target), 'utf8');
+    const first = v.names.folder.split('/')[0];
+    for (const pattern of [first, `${v.names.folder}/*.yaml`, `${p.id}.yaml`]) {
+      expect(() => answerDecision({ graphPath, profilePath, exclude: [pattern], id: p.id, person: 'Eve', choice: 'short', time: T2 })).toThrow(new RegExp(`exclude pattern "${pattern.replace(/[*.]/g, '\\$&')}"`));
+      expect(() => appendDecisionEvents({ ...target, exclude: [pattern] }, [], { id: p.id, data: { [v.names.id]: p.id } })).toThrow(/exclude pattern/);
+      expect(readFileSync(decisionLogPath(target), 'utf8')).toBe(log);
+      expect(existsSync(join(graphPath, v.names.folder))).toBe(false);
+    }
+    // A pattern that leaves the folder alone does not refuse.
+    answerDecision({ graphPath, profilePath, exclude: ['elsewhere'], id: p.id, person: 'Eve', choice: 'short', time: T2 });
+    expect(existsSync(decisionNodePath(target, p.id))).toBe(true);
+  });
+
+  it('names the exclude pattern that matches the decision folder when the workspace loads', () => {
+    const { dir } = setup(v);
+    const file = join(dir, 'workspace.yaml');
+    const first = v.names.folder.split('/')[0];
+    writeFileSync(file, stringify({ title: 'Invented', graphs: [{ id: 'g', label: 'G', graph: 'graph', profile: 'profile.yaml', exclude: [first] }] }));
+    expect(() => loadWorkspace(file)).toThrow(new RegExp(`Graph "g".*exclude pattern "${first}"`));
+    writeFileSync(file, stringify({ title: 'Invented', graphs: [{ id: 'g', label: 'G', graph: 'graph', profile: 'profile.yaml', exclude: ['elsewhere'] }] }));
+    expect(loadWorkspace(file).data.graphs).toHaveLength(1);
   });
 });

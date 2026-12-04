@@ -50,3 +50,10 @@ acceptance:
       - type: unit
         file: test/decisions.test.ts
         name: "routes a decision that no rule matches to a person"
+  - id: match-keys
+    text: "A rule that matches a field reads the node as its graph file holds it. The rule can name the id key or the kind key of the graph files."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions.test.ts
+        name: "matches a rule on the id key and on the kind key of the graph files"

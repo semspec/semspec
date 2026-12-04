@@ -38,7 +38,7 @@ import {
   type DecisionFilters,
   type Item,
 } from '@/lib/decisions';
-import { openNodeInExplorer, setDashboard } from '@/lib/store';
+import { openNodeInExplorer, setDashboard, viewOfGraph } from '@/lib/store';
 import { cn } from '@/lib/utils';
 
 // The entry in the header. It shows only when the server gave decisions for at least 1 graph. The count marks the blocking decisions.
@@ -93,6 +93,8 @@ function FilterSelect({ label, all, value, values, onChange }: { label: string; 
 // The nodes that a decision concerns. Each shows its kind, its statement and its status, read from the model that the page holds.
 function Context({ item, data }: { item: Item; data: WorkspaceData }) {
   const nodes = useMemo(() => contextOf(item.decision, data.graphs.find((g) => g.id === item.graph)?.model), [item, data]);
+  // A graph that the workspace leaves out of its views has no place in the explorer, so its nodes have no link.
+  const reachable = useMemo(() => viewOfGraph(item.graph) !== undefined, [item.graph, data]);
   if (!nodes.length) return null;
   return (
     <section aria-label="Concerned nodes" className="flex flex-col gap-1.5" data-testid="decision-context">
@@ -112,9 +114,18 @@ function Context({ item, data }: { item: Item; data: WorkspaceData }) {
               <div className="flex min-w-0 flex-col gap-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge variant="outline">{n.kindLabel}</Badge>
-                  <Button variant="link" size="sm" className="h-auto min-w-0 p-0 text-left break-words whitespace-normal max-md:min-h-10" aria-label={`Open ${n.title} in the explorer`} onClick={() => openNodeInExplorer(item.graph, n.id)}>
-                    {n.title}
-                  </Button>
+                  {reachable ? (
+                    <Button variant="link" size="sm" className="h-auto min-w-0 p-0 text-left break-words whitespace-normal max-md:min-h-10" aria-label={`Open ${n.title} in the explorer`} onClick={() => openNodeInExplorer(item.graph, n.id)}>
+                      {n.title}
+                    </Button>
+                  ) : (
+                    <>
+                      <span className="min-w-0 text-sm break-words">{n.title}</span>
+                      <span className="text-xs text-muted-foreground" data-testid="context-unreachable">
+                        Not reachable: the workspace shows no view of this graph.
+                      </span>
+                    </>
+                  )}
                   {n.status && (
                     <Badge variant="secondary" data-testid="context-status">
                       {n.status.label}

@@ -276,3 +276,10 @@ acceptance:
       - type: unit
         file: test/app/decisions.test.tsx
         name: "shows no entry and makes no request on a page without the token of the server"
+  - id: reach
+    text: "A concerned node opens in the first view of its graph. A graph that the workspace leaves out of its views shows the node as not reachable and offers no link, even when a view has the id of that graph."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "opens a concerned node in a view of its own graph, and offers no link when the workspace has no view of the graph"

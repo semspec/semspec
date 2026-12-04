@@ -94,7 +94,7 @@ A rule has `match` and `to`. The first rule that matches a decision routes it. `
 | Part | The rule matches when |
 | --- | --- |
 | `kind` | The request states this kind of decision. |
-| `field` | A node that the decision concerns has the `value` in the field `name`, as text or in a list. |
+| `field` | A node that the decision concerns has the `value` in the field `name`, as text or in a list. The rule reads the node as its graph file holds it, so `name` can be the id key or the kind key of the graph files. |
 | `node` | The decision concerns this node, or a node below it in the hierarchy. |
 | `lifecycle` | Every node that the decision concerns is in this lifecycle state. |
 
@@ -111,11 +111,13 @@ The tool `decisions` reads decisions. With `id`, it returns 1 decision with its 
 {"id":"dec-how-do-we-write-the-labels-of-the-badges-5b0c1d2e"}
 ```
 
-Without `id`, it lists decisions, newest first. The filters are `agent` (an agent that asked), `status` and `graph`. It uses `limit` and `truncated` like the other tools. The list covers all graphs that have the key `decisions`.
+Without `id`, it lists decisions of all graphs, newest first by the time of the request. Decisions with the same time keep the order of the graphs, and the later request comes first. The tool sorts the list before it applies `limit`. The filters are `agent` (an agent that asked), `status` and `graph`. It uses `limit` and `truncated` like the other tools. The list covers all graphs that have the key `decisions`.
 
 ```json
 {"total":1,"decisions":[{"graph":"graph","id":"dec-how-do-we-write-the-labels-of-the-badges-5b0c1d2e","status":"answered","question":"How do we write the labels of the badges?","kind":"naming","concerns":["story-badges"],"askedBy":["builder-1"],"route":{"to":"agent","rule":1},"answer":{"by":{"type":"agent","name":"builder-1"},"choice":"short","reason":"Short labels fit the narrow table.","time":"2026-03-02T10:00:00.000Z"}}]}
 ```
+
+Two graphs can hold the same decision id, for example when both ask the same question about the same node ids. A read by `id` with no `graph` then answers with an error that names the graphs. Give `graph` to pick one.
 
 `answer.by.type` says who took the decision: `agent` or `person`. A person can replace the answer of an agent. The earlier answer then stays in the `history` of the decision.
 
@@ -127,7 +129,7 @@ A person answers the open decisions of all projects in the page that `semspec se
 - The header has the entry Decisions. It shows the count of the open decisions and the count of the blocking ones. It shows only when at least 1 graph has decisions. The entry opens the dashboard in place of the explorer. The button Back to the explorer returns. A reload of the page keeps the dashboard open.
 - The tab Open lists the open decisions of all graphs. Blocking decisions come first, then the newest. Filters pick the project, the kind of decision and the agent.
 - Each card shows the question, the project, the kind, the agents that asked, the time and the route. A blocking decision shows the text for `meanwhile`.
-- Each card lists the nodes that the decision concerns, with the kind, the title, the statement and the status. The words come from the profile of the graph of the decision. A node that the graph no longer has shows as missing. The title opens the node in the explorer.
+- Each card lists the nodes that the decision concerns, with the kind, the title, the statement and the status. The words come from the profile of the graph of the decision. A node that the graph no longer has shows as missing. The title opens the node in the first view of its graph. When the workspace has no view of that graph, the node shows as not reachable and has no link.
 - To answer, the person picks an option, or writes another answer and a reason. The recommended option shows with its reason. The button Answer stays off until the answer is valid. The answer reaches the agent through the tool `decisions`, and the graph gets the decision node.
 - The tab History lists the answered decisions, the newest answer first, with who took each one, when, the choice and the reason. The action Decide as a person on a decision of an agent replaces the answer. The earlier answers show under the card.
 - On a phone the dashboard has 1 column, and each control has the size of a touch target.
@@ -165,6 +167,7 @@ A page that `semspec build` writes has no server to take an answer. It has no to
 
 - The event log is a JSON Lines file at `log`. Each line is 1 event: `asked`, `joined`, `routed` or `answered`. Semspec only appends to it.
 - Each answered decision is 1 YAML file at `<graph folder>/<folder>/<id>.yaml`. A later answer rewrites the file.
+- The lock file `<log>.lock` is next to the log. It exists only while a writer works.
 
 The node has the id, the kind, the title (the question), the options, the choice, the reason, who took it, when, the agent that asked, and the link field with the ids of the nodes it concerns. The names of these fields come from `fields`. The defaults are `options`, `choice`, `reason`, `takenBy`, `by`, `at`, `askedBy` and `decisionKind`. The `choice` holds the id of the chosen option, or the answer as text.
 
@@ -175,6 +178,24 @@ When the profile has the key `provenance`, the node also has the provenance fiel
 - The date is the day of the answer. The agent is the name of who took the decision. The note is the reason.
 
 The node then passes the gate `no-source` of `semspec check`. With a source kind, a decision that concerns no node of that kind has no source.
+
+### One writer at a time
+
+Several processes can work on the same log: some MCP servers and `serve`. A process that writes holds the lock file `<log>.lock` for the whole read, plan and write. The tool `decide` and an answer of a person both take the lock. A process that finds the lock tries again for 5 seconds. Then it fails with a message and writes nothing. Run the request again.
+
+A lock is stale when its file is older than 30 seconds or when its process no longer runs. The next writer takes a stale lock over. If a lock stays and no process runs a decision tool, delete the file.
+
+An answer must name an option of the decision, or give another answer as text. The store refuses a choice that is not an option. The reader of the log reports a line with such a choice and names its line number. The log also needs the right type in each part of a line, for example the options as objects with an `id` and a `label`. A line that is not valid is an error of its graph only. The other graphs stay in the dashboard.
+
+### The log and the node file
+
+The log is the truth. The store writes a node file in 3 steps. It writes a temporary file, appends the events to the log, and renames the temporary file. If the append fails, the old node file stays and the store removes the temporary file. If a process stops between the append and the rename, the node file lacks the last answer. The next write under the lock writes the node file again from the log. `serve` does the same when it reads the decisions, if no other process holds the lock.
+
+The store replaces an existing node file only when the file holds 1 node with the id of the decision and the decision kind of the profile. If the file holds another node, several nodes or text that is not YAML, the store refuses and writes nothing. Move or rename that file, or change the key `folder`.
+
+### Exclude patterns
+
+A pattern of `exclude` of a graph can match the decision folder or a node file. The graph then skips the node file at its next load. The store refuses an answer in that case, writes nothing, and names the pattern. A workspace file that lists a graph whose pattern matches the decision folder is an error when it loads. Change the pattern or the key `folder`.
 
 Two graphs of a workspace must not share a log. Give each graph its own profile file or its own `log` path.
 

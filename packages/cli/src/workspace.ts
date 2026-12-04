@@ -6,6 +6,7 @@ import { dirname, resolve } from 'node:path';
 import Ajv from 'ajv/dist/2020.js';
 import { buildModel, checkCrossLinks, embeddingConfigProblems, viewProfile, type Graph, type Profile, type ProfileLayout, type ViewFilters, type WorkspaceData, type WorkspaceGraph, type WorkspaceView } from '@semspec/core';
 import { readInput } from './input';
+import { decisionFolderExcluded } from './decisions';
 import { loadInputs, loadProfile } from './inputs';
 import { nodeFiles, relativeFiles, type SourceIndex } from './sources';
 import { validateGraph, validateProfile } from './validate';
@@ -159,6 +160,8 @@ export function loadWorkspace(path: string, options: { evidenceErrors?: 'throw' 
       const graphPath = resolve(base, g.graph);
       const profilePath = resolve(base, g.profile);
       const inputs = loadInputs(graphPath, profilePath, g.exclude ?? [], options);
+      const excluded = decisionFolderExcluded(inputs.profile, g.exclude);
+      if (excluded) throw new Error(excluded);
       warnings.push(...inputs.warnings.map((w) => `Graph "${g.id}": ${w}`));
       const found = nodeFiles(inputs.graph, inputs.profile, inputs.files, base);
       files.graphs.set(g.id, found);

@@ -28,14 +28,14 @@ export function loadWithTargets(flags: Record<string, string>, exclude: string[]
       const s = sources.get(g.id)!;
       const target = embeddingTarget({ graphId: g.id, graphPath: s.graphPath, profile: s.profile, profileDir: dirname(s.profilePath), workspace: { embeddings, dir, graphs: data.graphs.length } });
       if (target) targets.set(g.id, target);
-      return { id: g.id, label: g.label, model: g.model, graph: s.graph, profile: s.profile, location: { graphPath: s.graphPath, profileDir: dirname(s.profilePath) }, readBase: (revision: string) => readGraphAtRevision(s.graphPath, s.profile, s.exclude, revision) };
+      return { id: g.id, label: g.label, model: g.model, graph: s.graph, profile: s.profile, location: { graphPath: s.graphPath, profileDir: dirname(s.profilePath), exclude: s.exclude }, readBase: (revision: string) => readGraphAtRevision(s.graphPath, s.profile, s.exclude, revision) };
     });
     return { title: data.title, warnings, graphs, targets };
   }
   const { graph, profile, warnings } = loadInputs(flags.graph, flags.profile, exclude, { evidenceErrors: 'warn' });
   const target = embeddingTarget({ graphId: SINGLE_GRAPH_ID, graphPath: resolve(flags.graph), profile, profileDir: dirname(resolve(flags.profile)) });
   if (target) targets.set(SINGLE_GRAPH_ID, target);
-  return { title: profile.project, warnings, graphs: [{ id: SINGLE_GRAPH_ID, label: profile.project, graph, profile, model: buildModel(graph, profile), location: { graphPath: resolve(flags.graph), profileDir: dirname(resolve(flags.profile)) }, readBase: (revision: string) => readGraphAtRevision(flags.graph, profile, exclude, revision) }], targets };
+  return { title: profile.project, warnings, graphs: [{ id: SINGLE_GRAPH_ID, label: profile.project, graph, profile, model: buildModel(graph, profile), location: { graphPath: resolve(flags.graph), profileDir: dirname(resolve(flags.profile)), exclude }, readBase: (revision: string) => readGraphAtRevision(flags.graph, profile, exclude, revision) }], targets };
 }
 
 // Returns a function that reads and checks all inputs. It throws on an error.

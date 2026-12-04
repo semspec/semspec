@@ -564,10 +564,19 @@ export function setDashboard(open: boolean): void {
   if (useAppStore.getState().dashboard !== open) useAppStore.setState({ dashboard: open });
 }
 
-// Closes the dashboard and shows a node in the explorer. The graph id of a decision is the id of a view of the workspace, or of its first view.
+// The id of the first view of a graph, or undefined when the workspace shows no view of it. A view id can equal the id of another graph, so the lookup goes by the graph of each view.
+export function viewOfGraph(graph: string): string | undefined {
+  if (!ctx) return undefined;
+  for (const [id, v] of ctx.graphs) if (v.graph === graph) return id;
+  return undefined;
+}
+
+// Closes the dashboard and shows a node in the first view of its graph. It does nothing when the graph has no view.
 export function openNodeInExplorer(graph: string, node: string): void {
+  const view = viewOfGraph(graph);
+  if (view === undefined) return;
   setDashboard(false);
-  applyLink({ graph, scope: node, node });
+  applyLink({ graph: view, scope: node, node });
 }
 
 // ---------- the update of a graph ----------

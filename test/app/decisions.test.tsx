@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { Decision, DecisionsPayload } from '@semspec/core';
+import type { Decision, DecisionsPayload, WorkspaceData } from '@semspec/core';
 import { App } from '@/App';
 import { setDecisionsToken } from '@/lib/decisions-source';
 import { resetDecisions, useDecisionsStore } from '@/lib/decisions-store';
@@ -73,9 +73,9 @@ afterEach(() => {
   setSourceHost({ live: false });
 });
 
-async function open(phone = false) {
+async function open(phone = false, data: WorkspaceData = workspaceData()) {
   setPhone(phone);
-  const view = render(<App data={workspaceData()} />);
+  const view = render(<App data={data} />);
   await settle();
   const user = userEvent.setup();
   await user.click(await screen.findByTestId('decisions-entry'));
@@ -239,6 +239,26 @@ describe('req-decision-dashboard: context', () => {
     expect(useAppStore.getState().graphs.library.selected).toBe('low1');
     expect(useAppStore.getState().graphs.library.scope).toEqual({ type: 'node', id: 'low1' });
     expect(useAppStore.getState().dashboard).toBe(false);
+  });
+});
+
+describe('req-decision-dashboard: reach', () => {
+  it('opens a concerned node in a view of its own graph, and offers no link when the workspace has no view of the graph', async () => {
+    // The only view has the id of the graph "library" and shows the graph "shop". The graph "library" has no view.
+    const data = workspaceData();
+    data.views = [{ id: 'library', label: 'Shop in a view', graph: 'shop' }];
+    const { user } = await open(false, data);
+    // The decisions of the graph "library" have no link, and the node says that it is not reachable.
+    const lib = within(card('dec-lib'));
+    expect(lib.queryByRole('button', { name: /in the explorer/ })).toBeNull();
+    expect(lib.getByTestId('context-unreachable').textContent).toContain('Not reachable');
+    expect(lib.getByTestId('context-node').textContent).toContain('Node low1');
+    // The decisions of the graph "shop" open in the view of that graph, which has the id "library".
+    await user.click(within(card('dec-newest')).getByRole('button', { name: 'Open Node low2 in the explorer' }));
+    await settle();
+    expect(screen.queryByTestId('decision-dashboard')).toBeNull();
+    expect(useAppStore.getState().active).toBe('library');
+    expect(useAppStore.getState().graphs.library.selected).toBe('low2');
   });
 });
 

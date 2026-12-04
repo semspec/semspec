@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   QueryError,
   decisionAnswerEvent,
+  decisionChoiceChecker,
   decisionEventProblem,
   decisionId,
   decisionNode,
@@ -26,7 +27,7 @@ import { T1, T2, T3, VARIANTS, request, type Variant } from './helpers/decisions
 const specOf = (v: Variant): DecisionsSpec => v.profile.decisions!;
 const plan = (v: Variant, events: DecisionEvent[], over: Record<string, unknown> = {}, time = T1) => planDecisionRequest(v.profile, specOf(v), v.index, events, request(over) as never, time);
 const withRoutes = (v: Variant, routing: DecisionsSpec['routing']): DecisionsSpec => ({ ...specOf(v), routing });
-const route = (v: Variant, spec: DecisionsSpec, decision: { kind?: string; concerns: string[] }) => routeDecision(spec, v.index.byId, decision);
+const route = (v: Variant, spec: DecisionsSpec, decision: { kind?: string; concerns: string[] }) => routeDecision(spec, v.index.byId, decision, v.profile.source);
 
 describe.each(VARIANTS.map((v) => [v.label, v] as const))('decisions in the core with the %s profile', (_label, v) => {
   it('records an open decision with the question, the options, the recommendation, the nodes and the agent', () => {
@@ -266,5 +267,52 @@ describe.each(VARIANTS.map((v) => [v.label, v] as const))('decisions in the core
     expect(decisionEventProblem(plan(v, []).events[0])).toBeUndefined();
     // The fold skips an event for a decision that was never asked.
     expect(foldDecisions([{ type: 'joined', id: 'ghost', time: T1, agent: 'a' }])).toEqual([]);
+  });
+  it('reads an event of the log only when its nested parts have the right type', () => {
+    const asked = plan(v, []).events[0] as unknown as Record<string, unknown>;
+    const withPart = (over: Record<string, unknown>) => decisionEventProblem({ ...asked, ...over });
+    expect(withPart({})).toBeUndefined();
+    expect(withPart({ options: [null, { id: 'a', label: 'A' }] })).toMatch(/option 1/);
+    expect(withPart({ options: [{ id: 'a' }, { id: 'b', label: 'B' }] })).toMatch(/option 1.*"id" or "label"/);
+    expect(withPart({ options: [{ id: 'a', label: 'A', description: 4 }, { id: 'b', label: 'B' }] })).toMatch(/description/);
+    expect(withPart({ concerns: ['low1', 7] })).toMatch(/concerns/);
+    expect(withPart({ recommended: { option: 'a' } })).toMatch(/recommended/);
+    expect(withPart({ recommended: { option: 4, reason: 'x' } })).toMatch(/recommended/);
+    expect(withPart({ blocking: 'yes' })).toMatch(/blocking/);
+    expect(withPart({ time: 'not a date' })).toMatch(/not a date/);
+    expect(withPart({ kind: 4 })).toMatch(/kind/);
+    const routed = { type: 'routed', id: 'a', time: T1 };
+    expect(decisionEventProblem({ ...routed, route: { to: 'nobody' } })).toMatch(/route/);
+    expect(decisionEventProblem({ ...routed, route: { to: 'role', name: 4 } })).toMatch(/name/);
+    expect(decisionEventProblem({ ...routed, route: { to: 'role', name: 'x', rule: 0 } })).toMatch(/rule/);
+    expect(decisionEventProblem({ ...routed, route: { to: 'role', name: 'x', rule: 2 } })).toBeUndefined();
+    const answered = { type: 'answered', id: 'a', time: T1, choice: 'a', reason: '' };
+    expect(decisionEventProblem({ ...answered, by: { type: 'robot', name: 'x' } })).toMatch(/"by"/);
+    expect(decisionEventProblem({ ...answered, by: { type: 'agent', name: '' } })).toMatch(/"by"/);
+    expect(decisionEventProblem({ ...answered, by: { type: 'agent', name: 'x' }, reason: 4 })).toMatch(/reason/);
+    expect(decisionEventProblem({ ...answered, by: { type: 'person', name: 'x' } })).toBeUndefined();
+  });
+
+  it('skips an answer whose choice is not an option of the decision', () => {
+    const p = plan(v, []);
+    const bad: DecisionEvent = { type: 'answered', id: p.id, time: T2, by: { type: 'person', name: 'Eve' }, choice: 'huge', reason: '' };
+    const good: DecisionEvent = { type: 'answered', id: p.id, time: T3, by: { type: 'person', name: 'Eve' }, choice: 'long', reason: '' };
+    expect(foldDecisions([...p.events, bad])[0]).toMatchObject({ status: 'open' });
+    expect(foldDecisions([...p.events, bad, good])[0]).toMatchObject({ status: 'answered', answer: { choice: 'long' }, history: [] });
+    const check = decisionChoiceChecker();
+    expect([...p.events, bad, good].map(check)).toEqual([undefined, undefined, expect.stringMatching(/"huge".*not an option/), undefined]);
+  });
+
+  it('matches a rule on the id key and on the kind key of the graph files', () => {
+    const names = v.names;
+    const on = (name: string, value: string) => withRoutes(v, [{ match: { field: { name, value } }, to: { person: 'Zed' } }]);
+    expect(route(v, on(names.id, 'low1'), { concerns: ['low1'] })).toEqual({ to: 'person', name: 'Zed', rule: 1 });
+    expect(route(v, on(names.id, 'low1'), { concerns: ['low2'] })).toEqual({ to: 'person' });
+    const lowKind = String(v.nodes.find((n) => n[names.id] === 'low1')![names.kind]);
+    expect(route(v, on(names.kind, lowKind), { concerns: ['top1', 'low1'] })).toEqual({ to: 'person', name: 'Zed', rule: 1 });
+    expect(route(v, on(names.kind, lowKind), { concerns: ['top1'] })).toEqual({ to: 'person' });
+    // A decision of the graph that has the rule is routed by the plan too.
+    const spec = on(names.id, 'low2');
+    expect(planDecisionRequest(v.profile, spec, v.index, [], request({ concerns: ['low2'] }) as never, T1).decision.route).toEqual({ to: 'person', name: 'Zed', rule: 1 });
   });
 });

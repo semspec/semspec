@@ -10,7 +10,7 @@ import { userInfo } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SAFE_DECISION_ID, type DecisionAnswerBody, type DecisionAnswerResult, type DecisionsGraphPayload, type DecisionsPayload } from '@semspec/core';
-import { answerDecision, decisionLogPath, readDecisions } from './decisions';
+import { answerDecision, decisionLogPath, readDecisions, readDecisionsRepaired } from './decisions';
 import { loadProfile } from './inputs';
 
 // The header of the secret token of a server run.
@@ -176,7 +176,7 @@ export function listDecisions(graphs: DecisionGraphRef[], person: string): Decis
     try {
       const profile = loadProfile(g.profilePath);
       if (!profile.decisions) continue;
-      out.push({ id: g.id, label: g.label, decisions: readDecisions({ graphPath: resolve(g.graphPath), profileDir: dirname(resolve(g.profilePath)), profile }) });
+      out.push({ id: g.id, label: g.label, decisions: readDecisionsRepaired({ graphPath: resolve(g.graphPath), profileDir: dirname(resolve(g.profilePath)), profile, exclude: g.exclude }, g.profilePath) });
     } catch (e) {
       out.push({ id: g.id, label: g.label, error: (e as Error).message });
     }

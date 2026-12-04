@@ -264,11 +264,22 @@ export function memoryStore(times: string[] = [T1, T2, T3]) {
   return {
     log,
     nodes,
+    // The number of calls of `locked`, and whether a call runs now.
+    locks: { calls: 0, inside: false },
     now: () => times[Math.min(tick++, times.length - 1)],
     read: (g: { id: string }) => [...(log.get(g.id) ?? [])],
     append: (g: { id: string }, events: DecisionEvent[], node?: { id: string; data: Record<string, unknown> }) => {
       log.set(g.id, [...(log.get(g.id) ?? []), ...events]);
       if (node) nodes.set(`${g.id}/${node.id}`, node);
+    },
+    locked<T>(_g: { id: string }, fn: () => T): T {
+      this.locks.calls++;
+      this.locks.inside = true;
+      try {
+        return fn();
+      } finally {
+        this.locks.inside = false;
+      }
     },
   };
 }

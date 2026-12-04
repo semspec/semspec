@@ -79,3 +79,17 @@ acceptance:
       - type: unit
         file: test/decisions-mcp.test.ts
         name: "returns an answered decision and records nothing"
+  - id: same-id-2-graphs
+    text: "A read of a decision by id, when 2 graphs of the workspace hold that id and the request names no graph, answers with an error that names the graphs and asks for the input graph."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-mcp.test.ts
+        name: "asks for the graph when 2 graphs hold the id of the decision"
+  - id: list-order
+    text: "The list of the decisions of all graphs is newest first by the time of the request. Decisions with the same time keep the order of the graphs, and the later request comes first. The limit cuts the list after the sort."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-mcp.test.ts
+        name: "sorts the decisions of all graphs by time, newest first, before it cuts the list at the limit"

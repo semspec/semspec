@@ -117,26 +117,73 @@ export const decisionFieldNames = (spec: DecisionsSpec): Required<DecisionFieldN
 
 const EVENT_TYPES = ['asked', 'joined', 'routed', 'answered'];
 
-// The problem of 1 value that should be an event of the log, or undefined. It checks the shape that `foldDecisions` reads.
-export function decisionEventProblem(value: unknown): string | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return 'is not an object';
-  const e = value as Record<string, unknown>;
-  if (typeof e.type !== 'string' || !EVENT_TYPES.includes(e.type)) return `has the type ${JSON.stringify(e.type)}. The types are: ${EVENT_TYPES.join(', ')}`;
-  for (const key of ['id', 'time']) if (typeof e[key] !== 'string' || !e[key]) return `has no text in "${key}"`;
-  if (e.type === 'asked') {
-    for (const key of ['agent', 'question']) if (typeof e[key] !== 'string' || !e[key]) return `has no text in "${key}"`;
-    if (!Array.isArray(e.options) || !Array.isArray(e.concerns)) return 'has no list in "options" or "concerns"';
-    if (typeof e.recommended !== 'object' || e.recommended === null) return 'has no "recommended"';
+const filled = (v: unknown): v is string => typeof v === 'string' && v !== '';
+const optionalText = (v: unknown): boolean => v === undefined || typeof v === 'string';
+
+// The problem of the nested options of an `asked` event, or undefined.
+function optionsProblem(options: unknown[]): string | undefined {
+  for (const [i, o] of options.entries()) {
+    if (!isObject(o)) return `has an option ${i + 1} that is not an object`;
+    if (!filled(o.id) || !filled(o.label)) return `has an option ${i + 1} with no text in "id" or "label"`;
+    if (!optionalText(o.description)) return `has an option ${i + 1} whose "description" is not a text`;
   }
-  if (e.type === 'joined' && (typeof e.agent !== 'string' || !e.agent)) return 'has no text in "agent"';
-  if (e.type === 'routed' && (typeof e.route !== 'object' || e.route === null)) return 'has no "route"';
-  if (e.type === 'answered' && (typeof e.by !== 'object' || e.by === null)) return 'has no "by"';
   return undefined;
+}
+
+// The problem of 1 value that should be an event of the log, or undefined. It checks the shape that `foldDecisions` and the dashboard read.
+export function decisionEventProblem(value: unknown): string | undefined {
+  if (!isObject(value)) return 'is not an object';
+  const e = value;
+  if (typeof e.type !== 'string' || !EVENT_TYPES.includes(e.type)) return `has the type ${JSON.stringify(e.type)}. The types are: ${EVENT_TYPES.join(', ')}`;
+  for (const key of ['id', 'time']) if (!filled(e[key])) return `has no text in "${key}"`;
+  if (Number.isNaN(Date.parse(e.time as string))) return `has a "time" that is not a date: ${JSON.stringify(e.time)}`;
+  if (e.type === 'asked') {
+    for (const key of ['agent', 'question']) if (!filled(e[key])) return `has no text in "${key}"`;
+    if (!Array.isArray(e.options) || !Array.isArray(e.concerns)) return 'has no list in "options" or "concerns"';
+    const bad = optionsProblem(e.options);
+    if (bad) return bad;
+    if (e.concerns.some((c) => !filled(c))) return 'has a node id in "concerns" that is not a text';
+    const r = e.recommended;
+    if (!isObject(r) || !filled(r.option) || typeof r.reason !== 'string') return 'has no "recommended" with an "option" and a "reason" as text';
+    if (typeof e.blocking !== 'boolean') return 'has a "blocking" that is not true or false';
+    if (!optionalText(e.kind) || !optionalText(e.meanwhile)) return 'has a "kind" or a "meanwhile" that is not a text';
+  }
+  if (e.type === 'joined' && !filled(e.agent)) return 'has no text in "agent"';
+  if (e.type === 'routed') {
+    const r = e.route;
+    if (!isObject(r)) return 'has no "route"';
+    if (r.to !== 'agent' && r.to !== 'person' && r.to !== 'role') return `has a route to ${JSON.stringify(r.to)}. A route goes to agent, person or role`;
+    if (!optionalText(r.name)) return 'has a route whose "name" is not a text';
+    if (r.rule !== undefined && (typeof r.rule !== 'number' || !Number.isInteger(r.rule) || r.rule < 1)) return 'has a route whose "rule" is not a whole number from 1';
+  }
+  if (e.type === 'answered') {
+    const by = e.by;
+    if (!isObject(by) || (by.type !== 'agent' && by.type !== 'person') || !filled(by.name)) return 'has no "by" with a "type" (agent or person) and a "name" as text';
+    if (!optionalText(e.choice) || !optionalText(e.other)) return 'has a "choice" or an "other" that is not a text';
+    if (typeof e.reason !== 'string') return 'has a "reason" that is not a text';
+  }
+  return undefined;
+}
+
+// A check of the log, line by line. Each call takes the next event and returns the problem of an answer whose choice is not an option
+// of its decision, or undefined. The options of a decision are the options of its first request.
+export function decisionChoiceChecker(): (e: DecisionEvent) => string | undefined {
+  const options = new Map<string, string[]>();
+  return (e) => {
+    if (e.type === 'asked') {
+      if (!options.has(e.id)) options.set(e.id, e.options.map((o) => o.id));
+      return undefined;
+    }
+    if (e.type !== 'answered' || e.choice === undefined) return undefined;
+    const known = options.get(e.id);
+    if (known && !known.includes(e.choice)) return `answers the decision "${e.id}" with the choice "${e.choice}", which is not an option of it. The options are: ${known.join(', ')}`;
+    return undefined;
+  };
 }
 
 // Turns the events into decisions, in the order of the first request of each. An event for an unknown decision is skipped.
 // A second `asked` event for the same id works like `joined`. A later answer replaces the answer before it, and the old one stays in `history`.
-// An answer of an agent never replaces the answer of a person.
+// An answer of an agent never replaces the answer of a person. An answer whose choice is not an option of the decision is skipped.
 export function foldDecisions(events: DecisionEvent[]): Decision[] {
   const byId = new Map<string, Decision>();
   const join = (d: Decision, agent: string) => {
@@ -166,6 +213,7 @@ export function foldDecisions(events: DecisionEvent[]): Decision[] {
     else if (e.type === 'joined') join(d, e.agent);
     else if (e.type === 'routed') d.route = e.route;
     else {
+      if (e.choice !== undefined && !d.options.some((o) => o.id === e.choice)) continue;
       if (d.answer?.by.type === 'person' && e.by.type === 'agent') continue;
       if (d.answer) d.history.push(d.answer);
       d.answer = { by: e.by, ...(e.choice === undefined ? {} : { choice: e.choice }), ...(e.other === undefined ? {} : { other: e.other }), reason: e.reason, time: e.time };
@@ -260,7 +308,8 @@ function isUnder(byId: Index['byId'], id: string, ancestor: string): boolean {
 const holds = (value: unknown, wanted: string): boolean => (Array.isArray(value) ? value.some((x) => String(x) === wanted) : value !== undefined && value !== null && String(value) === wanted);
 
 // True when every part of the `match` of a rule holds. A rule with no part matches nothing.
-export function ruleMatches(rule: DecisionRule, byId: Index['byId'], decision: { kind?: string; concerns: string[] }): boolean {
+// `source` names the id key and the kind key of the graph files. A `match.field` reads the fields of a node as its file holds them, so it can name these 2 keys too.
+export function ruleMatches(rule: DecisionRule, byId: Index['byId'], decision: { kind?: string; concerns: string[] }, source: Pick<Profile['source'], 'id' | 'kind'>): boolean {
   const m = rule.match;
   const nodes = decision.concerns.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
   let parts = 0;
@@ -270,7 +319,7 @@ export function ruleMatches(rule: DecisionRule, byId: Index['byId'], decision: {
   }
   if (m.field !== undefined) {
     parts++;
-    if (!nodes.some((n) => holds(getPath(n.d, m.field!.name), m.field!.value))) return false;
+    if (!nodes.some((n) => holds(getPath({ ...n.d, [source.id]: n.id, [source.kind]: n.kind }, m.field!.name), m.field!.value))) return false;
   }
   if (m.node !== undefined) {
     parts++;
@@ -284,10 +333,10 @@ export function ruleMatches(rule: DecisionRule, byId: Index['byId'], decision: {
 }
 
 // The route of a decision. The first rule that matches wins. No match gives a person, so a new kind of decision is never taken in silence.
-export function routeDecision(spec: DecisionsSpec, byId: Index['byId'], decision: { kind?: string; concerns: string[] }): DecisionRoute {
+export function routeDecision(spec: DecisionsSpec, byId: Index['byId'], decision: { kind?: string; concerns: string[] }, source: Pick<Profile['source'], 'id' | 'kind'>): DecisionRoute {
   const rules = spec.routing ?? [];
   for (let i = 0; i < rules.length; i++) {
-    if (!ruleMatches(rules[i], byId, decision)) continue;
+    if (!ruleMatches(rules[i], byId, decision, source)) continue;
     const to = rules[i].to;
     if (to === 'agent') return { to: 'agent', rule: i + 1 };
     if ('person' in to) return { to: 'person', name: to.person, rule: i + 1 };
@@ -337,7 +386,7 @@ export function planDecisionRequest(profile: Profile, spec: DecisionsSpec, index
     blocking: request.blocking,
     ...(request.meanwhile ? { meanwhile: request.meanwhile } : {}),
   };
-  const route = routeDecision(spec, index.byId, { kind: request.kind, concerns });
+  const route = routeDecision(spec, index.byId, { kind: request.kind, concerns }, profile.source);
   const added: DecisionEvent[] = [asked, { type: 'routed', id, time, route }];
   if (route.to === 'agent') added.push({ type: 'answered', id, time, by: { type: 'agent', name: request.agent }, choice: request.recommended.option, reason: request.recommended.reason });
   return { id, events: added, decision: foldDecisions([...events, ...added]).find((d) => d.id === id)!, joined: false, created: true };
@@ -424,6 +473,27 @@ export function decisionNodeProblems(graph: Graph, profile: Profile, spec: Decis
   if (clash) return [`The graph has a node "${String(id)}" of another kind. A decision node cannot take its id.`];
   const rest: Graph = { ...graph, [profile.source.nodes]: list.filter((n) => n[profile.source.id] !== id) };
   return validateNode(rest, profile, node, [], today).errors;
+}
+
+// The problem of the content of a node file that exists, or undefined when the store may replace it.
+// The file must hold 1 node with the id of the decision and the decision kind of the profile.
+export function decisionNodeFileProblem(content: unknown, profile: Profile, spec: DecisionsSpec, id: string): string | undefined {
+  const nodes = Array.isArray(content) ? content : [content];
+  if (nodes.length !== 1 || !isObject(nodes[0])) return `holds ${Array.isArray(content) ? `${content.length} entries` : 'no node'}. It must hold 1 node, the decision node "${id}"`;
+  const node = nodes[0];
+  if (node[profile.source.id] !== id) return `holds the node "${String(node[profile.source.id])}". It must hold the decision node "${id}"`;
+  const kind = node[profile.source.kind] ?? profile.source.defaultKind;
+  if (kind !== spec.kind) return `holds a node of the kind "${String(kind)}". It must hold a node of the decision kind "${spec.kind}"`;
+  return undefined;
+}
+
+// True when a node holds the current answer of the decision: the same choice, the same person and the same time.
+export function decisionNodeIsCurrent(content: unknown, spec: DecisionsSpec, decision: Decision): boolean {
+  const answer = decision.answer;
+  const node = Array.isArray(content) ? content[0] : content;
+  if (!answer || !isObject(node)) return false;
+  const f = decisionFieldNames(spec);
+  return node[f.at] === answer.time && node[f.by] === answer.by.name && node[f.choice] === (answer.other ?? answer.choice);
 }
 
 // ---------- the profile ----------

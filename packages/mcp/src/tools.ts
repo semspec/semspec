@@ -17,7 +17,7 @@ export interface LoadedGraph {
   // Reads the raw graph at a git revision of the repository of the graph. Missing when the server cannot read a base version.
   readBase?: (revision: string) => { graph: Graph; warnings: string[] };
   // Where the graph and its profile are. The decision store needs it. Missing when the loader does not know it.
-  location?: { graphPath: string; profileDir: string };
+  location?: { graphPath: string; profileDir: string; exclude?: string[] };
 }
 
 // What the decision tools need from the outside. The cli implements it with files. The tools do no file I/O.
@@ -29,6 +29,9 @@ export interface DecisionStore {
   // Appends events to the log. With `node`, it writes the decision node first.
   // It refuses before any write when the graph cannot take node files.
   append(graph: LoadedGraph, events: DecisionEvent[], node?: { id: string; data: Record<string, unknown> }): void;
+  // Runs `fn` as the only writer of the log of a graph, across processes. The read, the plan and the write of a request all happen inside `fn`.
+  // It throws when it cannot get the lock in a short time.
+  locked<T>(graph: LoadedGraph, fn: () => T): T;
 }
 
 export interface Loaded {
@@ -420,18 +423,20 @@ export const TOOLS: Tool[] = [
       const log = decisionStoreOf(store);
       const { g, source, spec } = decisionGraph(loaded, graphs, text(args, 'graph', false));
       const request = requestOf(args);
-      const time = log.now();
-      const plan = planDecisionRequest(source.profile, spec, g.index, log.read(source), request, time);
-      const taken = plan.created && plan.decision.status === 'answered';
-      let node: { id: string; data: Record<string, unknown> } | undefined;
-      if (taken) {
-        const data = decisionNode(source.profile, spec, plan.decision, g.index);
-        const problems = decisionNodeProblems(source.graph, source.profile, spec, data, time.slice(0, 10));
-        if (problems.length) throw new QueryError(`The decision node of "${plan.id}" is not valid, so the tool records nothing. ${problems.join(' ')}`);
-        node = { id: plan.id, data };
-      }
-      if (plan.events.length) log.append(source, plan.events, node);
-      return { graph: g.id, id: plan.id, status: plan.decision.status, route: plan.decision.route, joined: plan.joined, ...(plan.decision.answer ? { answer: plan.decision.answer } : {}) };
+      return log.locked(source, () => {
+        const time = log.now();
+        const plan = planDecisionRequest(source.profile, spec, g.index, log.read(source), request, time);
+        const taken = plan.created && plan.decision.status === 'answered';
+        let node: { id: string; data: Record<string, unknown> } | undefined;
+        if (taken) {
+          const data = decisionNode(source.profile, spec, plan.decision, g.index);
+          const problems = decisionNodeProblems(source.graph, source.profile, spec, data, time.slice(0, 10));
+          if (problems.length) throw new QueryError(`The decision node of "${plan.id}" is not valid, so the tool records nothing. ${problems.join(' ')}`);
+          node = { id: plan.id, data };
+        }
+        if (plan.events.length) log.append(source, plan.events, node);
+        return { graph: g.id, id: plan.id, status: plan.decision.status, route: plan.decision.route, joined: plan.joined, ...(plan.decision.answer ? { answer: plan.decision.answer } : {}) };
+      });
     },
   },
   {
@@ -456,12 +461,14 @@ export const TOOLS: Tool[] = [
       if (status !== undefined && !DECISION_STATUSES.includes(status)) throw new QueryError(`The input "status" must be one of: ${DECISION_STATUSES.join(', ')}.`);
       const wanted = graphId === undefined ? loaded.graphs.filter((x) => x.profile.decisions) : [decisionGraph(loaded, graphs, graphId).source];
       if (!wanted.length) throw new QueryError(`No graph has the key "decisions" in its profile, so the decision tools are off. Add the key to a profile. See docs/guide/decisions.md.`);
-      const all = wanted.flatMap((x) => foldDecisions(log.read(x)).map((d) => ({ graph: x.id, d })).reverse());
+      // Newest first by the time of the request. A decision with the same time keeps the order of its graph and then the order of the log, the later one first.
+      const all = wanted.flatMap((x) => foldDecisions(log.read(x)).map((d) => ({ graph: x.id, d })).reverse()).sort((a, b) => Date.parse(b.d.askedAt) - Date.parse(a.d.askedAt));
       const id = text(args, 'id', false);
       if (id !== undefined) {
-        const found = all.find((x) => x.d.id === id);
-        if (!found) throw new QueryError(`Unknown decision "${id}"${graphId === undefined ? '' : ` in the graph "${graphId}"`}.`);
-        return decisionView(found.graph, found.d, true);
+        const found = all.filter((x) => x.d.id === id);
+        if (!found.length) throw new QueryError(`Unknown decision "${id}"${graphId === undefined ? '' : ` in the graph "${graphId}"`}.`);
+        if (found.length > 1) throw new QueryError(`The decision "${id}" exists in the graphs ${wanted.filter((w) => found.some((x) => x.graph === w.id)).map((w) => `"${w.id}"`).join(', ')}. Give the input "graph" to pick one.`);
+        return decisionView(found[0].graph, found[0].d, true);
       }
       const agent = text(args, 'agent', false);
       const picked = all.filter((x) => (status === undefined || x.d.status === status) && (agent === undefined || x.d.askedBy.includes(agent)));

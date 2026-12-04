@@ -171,13 +171,67 @@ describe('the decision tools in a workspace', () => {
     const a = callTool(loader, 'decide', request({ kind: shop.kinds.style, graph: 'shop' }), store) as { id: string };
     const b = callTool(loader, 'decide', request({ graph: 'lib', concerns: ['top1'] }), store) as { id: string };
     const list = (args: Record<string, unknown> = {}) => callTool(loader, 'decisions', args, store) as { total: number; decisions: { graph: string; id: string }[] };
-    expect(list().decisions.map((d) => `${d.graph}:${d.id}`)).toEqual([`shop:${a.id}`, `lib:${b.id}`]);
+    expect(list().decisions.map((d) => `${d.graph}:${d.id}`)).toEqual([`lib:${b.id}`, `shop:${a.id}`]);
     expect(list({ graph: 'lib' }).decisions.map((d) => d.id)).toEqual([b.id]);
     expect(list({ graph: 'shop', status: 'open' }).total).toBe(0);
     expect(callTool(loader, 'decisions', { id: b.id }, store)).toMatchObject({ graph: 'lib', id: b.id });
     expect(() => callTool(loader, 'decisions', { graph: 'plain' }, store)).toThrow(/has no key "decisions"/);
     expect(() => callTool(loader, 'decide', request({ graph: 'plain' }), store)).toThrow(/has no key "decisions"/);
     expect(() => callTool(loader, 'decide', request({ graph: 'nowhere' }), store)).toThrow(/Unknown graph/);
+  });
+
+  it('asks for the graph when 2 graphs hold the id of the decision', () => {
+    const [, library] = VARIANTS;
+    const loader = loaderOf(graphOf(library, 'first'), graphOf(library, 'second'));
+    const store = memoryStore();
+    const a = callTool(loader, 'decide', request({ graph: 'first', concerns: ['top1'] }), store) as { id: string };
+    const b = callTool(loader, 'decide', request({ graph: 'second', concerns: ['top1'] }), store) as { id: string };
+    expect(b.id).toBe(a.id);
+    const read = (args: Record<string, unknown>) => callTool(loader, 'decisions', args, store);
+    expect(() => read({ id: a.id })).toThrow(/"first", "second".*"graph"/);
+    expect(read({ id: a.id, graph: 'second' })).toMatchObject({ graph: 'second', id: a.id });
+    expect(read({ id: a.id, graph: 'first' })).toMatchObject({ graph: 'first', id: a.id });
+    expect(() => read({ id: 'dec-nothing' })).toThrow(/Unknown decision/);
+  });
+
+  it('sorts the decisions of all graphs by time, newest first, before it cuts the list at the limit', () => {
+    const [shop, library] = VARIANTS;
+    const loader = loaderOf(graphOf(shop, 'shop'), graphOf(library, 'lib'));
+    const ask = (store: ReturnType<typeof memoryStore>, graph: string, question: string) => (callTool(loader, 'decide', request({ graph, question, concerns: ['top1'] }), store) as { id: string }).id;
+    const list = (store: ReturnType<typeof memoryStore>, args: Record<string, unknown> = {}) => (callTool(loader, 'decisions', args, store) as { decisions: { id: string }[] }).decisions.map((d) => d.id);
+    // The times: shop at T1 and T3, lib at T2.
+    const store = memoryStore([T1, T3, T2]);
+    const old = ask(store, 'shop', 'First?');
+    const newest = ask(store, 'shop', 'Second?');
+    const middle = ask(store, 'lib', 'Third?');
+    expect(list(store)).toEqual([newest, middle, old]);
+    expect(list(store, { limit: 2 })).toEqual([newest, middle]);
+    // The same time: the order of the graphs, and the later request of a graph first.
+    const tied = memoryStore([T1]);
+    const a1 = ask(tied, 'shop', 'First?');
+    const a2 = ask(tied, 'shop', 'Second?');
+    const b1 = ask(tied, 'lib', 'Third?');
+    expect(list(tied)).toEqual([a2, a1, b1]);
+    expect(list(tied, { limit: 1 })).toEqual([a2]);
+  });
+
+  it('runs the read, the plan and the write of the tool decide inside the lock of the store', () => {
+    const [shop] = VARIANTS;
+    const loader = loaderOf(graphOf(shop, 'graph'));
+    const store = memoryStore();
+    const seen: string[] = [];
+    const watched = {
+      ...store,
+      locked: store.locked.bind(store),
+      read: (g: { id: string }) => (seen.push(`read:${store.locks.inside}`), store.read(g)),
+      append: (g: { id: string }, events: never[], node?: never) => (seen.push(`append:${store.locks.inside}`), store.append(g, events, node)),
+    };
+    callTool(loader, 'decide', request({ kind: shop.kinds.style }), watched as never);
+    expect(store.locks.calls).toBe(1);
+    expect(seen).toEqual(['read:true', 'append:true']);
+    // A refused request takes no lock that stays.
+    expect(() => callTool(loader, 'decide', request({ question: '' }), watched as never)).toThrow();
+    expect(store.locks.inside).toBe(false);
   });
 
   it('lists the 2 tools with an input schema', () => {
