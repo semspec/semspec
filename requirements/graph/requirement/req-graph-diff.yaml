@@ -1,8 +1,6 @@
 id: req-graph-diff
 kind: requirement
 title: Report the change of the graph between 2 versions
-state: draft
-priority: now
 statement: "The command semspec diff and the MCP tool diff compare the graph of a base version with the current graph. They write a Mermaid diagram of the affected subgraph and a table of the affected conditions with their verification status, as Markdown or JSON."
 rationale: "A pull request body that names its requirements makes the author face the question of which requirement a change serves. Semspec writes that part of the body from the graph, so it is complete and correct, and a missing requirement shows as an empty section."
 capabilities:
@@ -28,6 +26,9 @@ acceptance:
       - type: unit
         file: test/diff.test.ts
         name: "refuses a wrong base, a missing base and both bases"
+      - type: unit
+        file: test/diff.test.ts
+        name: refuses a base that is missing or not valid in the tool
   - id: changes
     text: "The diff names each node that the change adds, changes or removes, and each condition that it adds, changes or removes. A change of a field, a link or a check of a node counts as a change of the node."
     status: verified
@@ -41,6 +42,9 @@ acceptance:
       - type: unit
         file: test/diff.test.ts
         name: "names each condition that the change adds, changes or removes"
+      - type: unit
+        file: test/diff.test.ts
+        name: reports 1 graph or all graphs of a workspace
   - id: subgraph
     text: "The diagram shows only the added, changed and removed nodes and their direct neighbours, with the edges between them. A condition and a check are never boxes."
     status: verified

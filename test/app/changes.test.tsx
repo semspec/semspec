@@ -10,7 +10,8 @@ import { buildModel, graphDiff, type Graph, type PageDiff, type ProfileInput, ty
 import { App } from '@/App';
 import { CountIndicator } from '@/components/kind';
 import { formatLink, parseLink } from '@/lib/link';
-import { useAppStore } from '@/lib/store';
+import { startLive } from '@/lib/live';
+import { NO_DIFF, useAppStore } from '@/lib/store';
 import { flowNode, installStorage, pickInTree, settle, storedState, wait } from './harness';
 import { setPhone } from './setup';
 
@@ -488,5 +489,64 @@ describe('req-graph-diff-view: compact counts', () => {
     expect(leaf).toBeTruthy();
     expect(leaf!.querySelector('[data-change="new"]')!.textContent).toBe('New');
     expect(indicator('story-pay-by-card-3ds')).toBeNull();
+  });
+});
+
+describe('req-graph-diff-view: live', () => {
+  it('reads the diff again on a reload event of serve and keeps the mode, the base and the selection', async () => {
+    // The first diff of base "older" has the synonyms story as changed. After the save, the base lacks the story, so it is new.
+    const without = (): Graph => ({ nodes: (base().nodes as Record<string, any>[]).filter((n) => n.id !== 'story-search-synonyms') });
+    let saved = false;
+    const fetched: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        fetched.push(url);
+        if (url === '/api/refs') return { ok: true, status: 200, json: async () => ({ branches: ['main', 'older'], tags: [] }) };
+        const asked = decodeURIComponent(url.split('base=')[1]);
+        return { ok: true, status: 200, json: async () => ({ base: asked, choose: true, graphs: { main: graphDiff(saved ? without() : base(), current, profile) } }) };
+      }),
+    );
+    const meta = document.createElement('meta');
+    meta.name = 'semspec-live';
+    meta.content = '1';
+    document.head.append(meta);
+    const listeners = new Map<string, () => void>();
+    const source = { addEventListener: (name: string, fn: () => void) => void listeners.set(name, fn) };
+    const served = (): PageDiff => ({ base: 'main', choose: true, graphs: { main: graphDiff(saved ? without() : base(), current, profile) } });
+    let r = renderChanges(served());
+    await pickInTree('epic-checkout');
+    const user = userSetup();
+    await user.click(toggle());
+    await user.click(screen.getByTestId('base-trigger'));
+    await user.type(screen.getByTestId('base-input'), 'older{Enter}');
+    await settle();
+    useAppStore.setState({ graphs: { main: { ...useAppStore.getState().graphs.main, selected: 'story-pay-by-card' } } });
+    await settle();
+    expect(useAppStore.getState().diff.graphs.main.nodes['story-search-synonyms']).toBe('changed');
+    const reads = fetched.filter((u) => u === '/api/diff?base=older').length;
+    // The page reloads on the event. The memory is empty, the hash and the storage stay, and serve renders the page again with the command base.
+    startLive({
+      reload: () => {
+        r.unmount();
+        useAppStore.setState({ active: '', graphs: {}, base: null, diff: NO_DIFF });
+        r = renderChanges(served());
+      },
+      open: () => source as unknown as EventSource,
+    });
+    saved = true;
+    act(() => listeners.get('reload')!());
+    await settle();
+    await waitFor(() => expect(useAppStore.getState().diff.graphs.main?.nodes['story-search-synonyms']).toBe('new'));
+    await settle();
+    const state = useAppStore.getState();
+    expect(fetched.filter((u) => u === '/api/diff?base=older').length).toBe(reads + 1);
+    expect(state.base).toBe('older');
+    expect(state.diff.base).toBe('older');
+    expect(state.graphs.main.changes).toBe(true);
+    expect(state.graphs.main.selected).toBe('story-pay-by-card');
+    expect(state.graphs.main.scope).toEqual({ type: 'node', id: 'epic-checkout' });
+    expect(toggle().getAttribute('aria-pressed')).toBe('true');
+    meta.remove();
   });
 });

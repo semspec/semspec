@@ -1,8 +1,6 @@
 id: req-graph-diff-view
 kind: requirement
 title: Show the change against a base on the graph
-state: draft
-priority: now
 statement: "The page has a Changes mode that colours each node as new, changed, removed or unchanged against a chosen base revision. It works as the status colour mode does, as an alternative to the kind colours."
 rationale: "A reviewer wants to see where a branch changes the graph, in the graph itself, and not only in a table of the pull request."
 capabilities:
@@ -152,7 +150,11 @@ acceptance:
         name: offers a Change filter with a count for each value in the Changes mode, and applies it with the scope and the other filters
   - id: live
     text: "With the live reload of serve, a save reads the diff again, and the page keeps the mode, the base and the selection."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: reads the diff again on a reload event of serve and keeps the mode, the base and the selection
   - id: state
     text: "The page keeps the mode and the base in its state and in the address, so a link opens the same view of the change."
     status: verified
