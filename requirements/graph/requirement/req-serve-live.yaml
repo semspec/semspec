@@ -25,6 +25,13 @@ acceptance:
       - type: unit
         file: test/live.test.ts
         name: serves the new data on the request after the event
+  - id: keep-watch
+    text: "A change of the list of watched files keeps the watch of each file and folder that stays in the list. A save of such a file right after a reload gives an event."
+    status: verified
+    tests:
+      - type: unit
+        file: test/live.test.ts
+        name: keeps the watcher of each target that stays in the list when the list changes, and a save right after gives an event
   - id: burst
     text: "Several changes within a short time give 1 reload."
     status: verified

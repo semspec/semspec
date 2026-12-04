@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 // Tests of the live mode of serve (req-serve-live) and of the Source section on the server side (req-node-source).
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, watch, writeFileSync } from 'node:fs';
 import { get, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { parse, stringify } from 'yaml';
 import type { Model, WorkspaceData } from '@semspec/core';
 import { pageFor, run, startServer, startWorkspaceServer, workspacePageFor } from '../packages/cli/src/index';
+import { watchFiles } from '../packages/cli/src/live';
+
+// The real `fs.watch` with a call count, to count the watchers that a test opens.
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return { ...actual, watch: vi.fn(actual.watch) };
+});
 
 const made: string[] = [];
 const tmp = () => {
@@ -116,6 +123,38 @@ describe('req-serve-live: watch', () => {
       a.close();
       b.close();
       await server.close();
+    }
+  });
+
+  it('keeps the watcher of each target that stays in the list when the list changes, and a save right after gives an event', async () => {
+    const dir = tmp();
+    mkdirSync(join(dir, 'a'));
+    mkdirSync(join(dir, 'b'));
+    const kept = join(dir, 'a/kept.yaml');
+    writeFileSync(kept, 'x: 1\n');
+    const list = [kept];
+    let changes = 0;
+    const watcher = watchFiles(() => list, () => changes++, 20);
+    try {
+      // Write until the first watcher gives an event, so the test starts with an armed watcher.
+      for (let waited = 0; changes === 0 && waited < 5000; waited += 100) {
+        writeFileSync(kept, `x: ${waited}\n`);
+        await sleep(100);
+      }
+      expect(changes).toBeGreaterThan(0);
+      await sleep(100);
+      const before = vi.mocked(watch).mock.calls.length;
+      const seen = changes;
+      list.push(join(dir, 'b/new.yaml'));
+      watcher.rewatch();
+      // Only the new target opens a watcher.
+      expect(vi.mocked(watch).mock.calls.length - before).toBe(1);
+      // No wait: the watcher of the kept file is armed already.
+      writeFileSync(kept, 'x: last\n');
+      for (let waited = 0; changes === seen && waited < 5000; waited += 20) await sleep(20);
+      expect(changes).toBeGreaterThan(seen);
+    } finally {
+      watcher.close();
     }
   });
 

@@ -49,8 +49,8 @@ const keyOf = (t: Target) => {
 // After a change, the function reads the list again, so a folder that a restage replaced is watched again.
 // `rewatch` reads the list on demand.
 export function watchFiles(paths: () => string[], onChange: () => void, delay = DEBOUNCE_MS): { rewatch: () => void; close: () => void } {
-  let watchers: FSWatcher[] = [];
-  let signature = '';
+  // One watcher for each target, by key.
+  const watchers = new Map<string, FSWatcher>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
 
@@ -70,12 +70,14 @@ export function watchFiles(paths: () => string[], onChange: () => void, delay = 
       const t = targetOf(p);
       targets.set(keyOf(t), t);
     }
-    const next = [...targets.keys()].sort().join('\n');
-    if (next === signature) return;
-    signature = next;
-    watchers.forEach((w) => w.close());
-    watchers = [];
-    for (const t of targets.values()) {
+    // A target that stays keeps its watcher. A new watcher is not armed at once on some platforms, so a save right after would be missed.
+    for (const [key, w] of watchers) {
+      if (targets.has(key)) continue;
+      w.close();
+      watchers.delete(key);
+    }
+    for (const [key, t] of targets) {
+      if (watchers.has(key)) continue;
       const open = (recursive: boolean) => watch(t.dir, { recursive }, trigger(t.only));
       let w: FSWatcher;
       try {
@@ -89,7 +91,7 @@ export function watchFiles(paths: () => string[], onChange: () => void, delay = 
         }
       }
       w.on('error', () => undefined);
-      watchers.push(w);
+      watchers.set(key, w);
     }
   };
 
@@ -103,7 +105,7 @@ export function watchFiles(paths: () => string[], onChange: () => void, delay = 
       closed = true;
       clearTimeout(timer);
       watchers.forEach((w) => w.close());
-      watchers = [];
+      watchers.clear();
     },
   };
 }
