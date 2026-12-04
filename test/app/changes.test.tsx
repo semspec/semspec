@@ -6,12 +6,12 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { buildModel, graphDiff, type Graph, type PageDiff, type ProfileInput, type WorkspaceData } from '@semspec/core';
+import { buildModel, graphDiff, viewProfile, type Graph, type PageDiff, type ProfileInput, type WorkspaceData } from '@semspec/core';
 import { App } from '@/App';
 import { CountIndicator } from '@/components/kind';
 import { formatLink, parseLink } from '@/lib/link';
 import { startLive } from '@/lib/live';
-import { NO_DIFF, useAppStore } from '@/lib/store';
+import { NO_DIFF, chooseBase, hydrate, loadDiff, useAppStore } from '@/lib/store';
 import { flowNode, installStorage, pickInTree, settle, storedState, wait } from './harness';
 import { setPhone } from './setup';
 
@@ -548,5 +548,125 @@ describe('req-graph-diff-view: live', () => {
     expect(state.graphs.main.scope).toEqual({ type: 'node', id: 'epic-checkout' });
     expect(toggle().getAttribute('aria-pressed')).toBe('true');
     meta.remove();
+  });
+});
+
+describe('req-graph-diff-view: link and base', () => {
+  it('ignores a link to a removed node while the view is not in the Changes mode, and opens it in the Changes mode', async () => {
+    window.history.replaceState(null, '', '#graph=main&scope=story-old-wallet&node=story-old-wallet');
+    const r = renderChanges(diffPart());
+    await settle();
+    expect(useAppStore.getState().graphs.main.scope).toBeNull();
+    expect(useAppStore.getState().graphs.main.selected).toBeNull();
+    expect((toggle() as HTMLButtonElement).disabled).toBe(false);
+    r.unmount();
+    useAppStore.setState({ active: '', graphs: {}, base: null, diff: NO_DIFF });
+    window.history.replaceState(null, '', '#graph=main&scope=story-old-wallet&node=story-old-wallet&colour=changes');
+    renderChanges(diffPart());
+    await settle();
+    expect(useAppStore.getState().graphs.main.scope).toEqual({ type: 'node', id: 'story-old-wallet' });
+    expect(useAppStore.getState().graphs.main.selected).toBe('story-old-wallet');
+  });
+
+  it('drops the Change filter when the base is cleared', async () => {
+    renderChanges({ ...diffPart(), choose: true });
+    await settle();
+    await userSetup().click(toggle());
+    await settle();
+    await userSetup().click(screen.getByRole('button', { name: 'Show the changes' }));
+    await settle();
+    expect(useAppStore.getState().graphs.main.filters.changes).toEqual(['new', 'changed', 'removed']);
+    act(() => void chooseBase(null));
+    await settle();
+    expect(useAppStore.getState().diff.base).toBeNull();
+    expect(useAppStore.getState().graphs.main.filters.changes).toEqual([]);
+  });
+
+  it('drops a read of the diff that a newer choice of the base has replaced, also a choice of no base', async () => {
+    const served = (): PageDiff => ({ ...diffPart(), choose: true });
+    let finish!: (page: PageDiff) => void;
+    const slow = () => new Promise<PageDiff>((resolve) => void (finish = resolve));
+    hydrate(workspace, '', served());
+    chooseBase('older');
+    const open = loadDiff(slow);
+    expect(useAppStore.getState().diff.busy).toBe(true);
+    chooseBase(null);
+    await loadDiff(slow);
+    expect(useAppStore.getState().diff.base).toBeNull();
+    finish({ ...diffPart({ base: 'older' }), choose: true });
+    await open;
+    expect(useAppStore.getState().base).toBeNull();
+    expect(useAppStore.getState().diff.base).toBeNull();
+    // The reader goes back to the base that the page shows while a read of another base is open.
+    hydrate(workspace, '', served());
+    chooseBase('older');
+    const second = loadDiff(slow);
+    chooseBase('main');
+    finish({ ...diffPart({ base: 'older' }), choose: true });
+    await second;
+    expect(useAppStore.getState().base).toBe('main');
+    expect(useAppStore.getState().diff.base).toBe('main');
+    expect(useAppStore.getState().diff.busy).toBe(false);
+  });
+
+  it('keeps the choice of the reader to clear the base of the command after a reload', async () => {
+    const served = (base = 'main'): PageDiff => ({ ...diffPart({ base }), choose: true });
+    const reload = () => useAppStore.setState({ active: '', graphs: {}, base: null, diff: NO_DIFF });
+    let r = renderChanges(served());
+    await settle();
+    act(() => void chooseBase(null));
+    await settle();
+    r.unmount();
+    expect(storedState(store).base).toBeNull();
+    expect(storedState(store).cleared).toBe('main');
+    // The command still has the same base, and the reader cleared it: the page stays with no base.
+    reload();
+    r = renderChanges(served());
+    await settle();
+    expect(useAppStore.getState().base).toBeNull();
+    expect(useAppStore.getState().diff.base).toBeNull();
+    r.unmount();
+    // The command has another base now: the base of the command wins.
+    reload();
+    r = renderChanges(served('v2'));
+    await settle();
+    expect(useAppStore.getState().base).toBe('v2');
+    expect(useAppStore.getState().diff.base).toBe('v2');
+    r.unmount();
+    // A reader who never cleared the base keeps the base of the command.
+    store.clear();
+    reload();
+    r = renderChanges(served());
+    await settle();
+    r.unmount();
+    expect(storedState(store).cleared).toBeUndefined();
+    reload();
+    renderChanges(served());
+    await settle();
+    expect(useAppStore.getState().base).toBe('main');
+  });
+});
+
+describe('req-graph-diff-view: views', () => {
+  it('uses the diff of a view that has its own model, so a removed node has the parents of that view', () => {
+    const altProfile = viewProfile(model.profile, { parents: { story: [['follows']] } });
+    const altModel = buildModel(current, altProfile);
+    const altDiff = graphDiff(base(), current, altProfile);
+    const mainDiff = graphDiff(base(), current, profile);
+    expect(mainDiff.removed.find((n) => n.id === 'story-old-wallet')!.parents).toEqual(['epic-checkout']);
+    expect(altDiff.removed.find((n) => n.id === 'story-old-wallet')!.parents).toEqual(['story-pay-by-card']);
+    const data: WorkspaceData = {
+      title: 'changes',
+      graphs: [{ id: 'main', label: model.profile.project, model }],
+      views: [
+        { id: 'main', label: 'Main', graph: 'main' },
+        { id: 'alt', label: 'Alt', graph: 'main', model: altModel },
+      ],
+    };
+    // The graph has no removed node in the page of the test. Only the diff of the view has one, so the link shows which diff the view reads.
+    const none = graphDiff(current, current, profile);
+    hydrate(data, '#graph=alt&scope=story-old-wallet&colour=changes', { base: 'main', choose: false, graphs: { main: none }, views: { alt: altDiff } });
+    expect(useAppStore.getState().graphs.alt.scope).toEqual({ type: 'node', id: 'story-old-wallet' });
+    expect(useAppStore.getState().graphs.main.scope).toBeNull();
   });
 });

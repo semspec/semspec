@@ -93,8 +93,9 @@ export function readMarkdownNode(path: string, profile: Profile): Record<string,
   return parseMarkdownNode(readFileSync(path, 'utf8'), path, profile);
 }
 
-// The same as readMarkdownNode, for the text of the page. `path` names the file in messages and gives the default id.
-export function parseMarkdownNode(source: string, path: string, profile: Profile): Record<string, unknown> | undefined {
+// The same as readMarkdownNode, for the text of the page. `path` names the file in messages.
+// `name` is the file name that gives the default id. It is the base name of `path` unless the caller gives another.
+export function parseMarkdownNode(source: string, path: string, profile: Profile, name: string = basename(path)): Record<string, unknown> | undefined {
   const bodyField = profile.source.markdown!.body;
   const text = source.replace(/^\uFEFF/, '');
   const match = FRONT_MATTER.exec(text);
@@ -108,7 +109,7 @@ export function parseMarkdownNode(source: string, path: string, profile: Profile
   if (!isMapping(data)) throw new Error(`The front matter of the graph file "${path}" must be a mapping.`);
   if (bodyField in data) throw new Error(`The front matter of the graph file "${path}" has the key "${bodyField}", which is the body field. Remove the key.`);
   const node: Record<string, unknown> = { ...data };
-  if (node[profile.source.id] === undefined || node[profile.source.id] === null || node[profile.source.id] === '') node[profile.source.id] = basename(path).replace(/\.md$/i, '');
+  if (node[profile.source.id] === undefined || node[profile.source.id] === null || node[profile.source.id] === '') node[profile.source.id] = basename(name).replace(/\.md$/i, '');
   const body = text.slice(match[0].length).trim();
   if (body) node[bodyField] = body;
   return node;
@@ -131,7 +132,7 @@ export function graphFromFiles(entries: GraphFile[], profile: Profile): { graph:
   const warnings: string[] = [];
   for (const { rel, path, text } of entries) {
     if (isMarkdownPath(rel)) {
-      const node = parseMarkdownNode(text(), path, profile);
+      const node = parseMarkdownNode(text(), path, profile, rel);
       if (node) {
         nodes.push(node);
         labels.push(`File "${path}"`);

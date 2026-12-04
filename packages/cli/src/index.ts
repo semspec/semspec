@@ -36,7 +36,7 @@ import { createServer } from 'node:http';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { EXPORT_FORMATS, sliceMarkdown, buildModel, exportModel, exportWorkspace, isExportFormat, kindSchemas, type ExportOptions, type PageDiff } from '@semspec/core';
+import { EXPORT_FORMATS, sliceMarkdown, buildModel, exportModel, exportWorkspace, isExportFormat, kindSchemas, type ExportOptions, type PageDiff, type Profile, type WorkspaceData } from '@semspec/core';
 import { serveStdio } from '@semspec/mcp';
 import { UsageError, checkInputs, exitCode, formatFindings, formatJson, parseCheckArgs, sortFindings } from './check';
 import { setPermissions } from './embeddings';
@@ -45,7 +45,7 @@ import { indexInputs, parseIndexArgs } from './indexcmd';
 import { coverageInputs, formatCoverage, parseCoverageArgs } from './coverage';
 import { diffInputs, formatDiff, parseDiffArgs } from './diff';
 import { listRefs } from './git-base';
-import { pageDiff, type DiffOptions } from './page-diff';
+import { pageDiff, type DiffOptions, type DiffView } from './page-diff';
 import { deliverablesInputs, formatDeliverables, parseDeliverablesArgs } from './deliverables';
 import { loadInputs, loadProfile } from './inputs';
 import { readInput } from './input';
@@ -179,9 +179,13 @@ export async function pageFor(graphPath: string, profilePath: string, exclude: s
   return { html: await renderPage(model, { live: options.live, sources: options.sources ? sourceTexts(index) : undefined, diff }), warnings: [...warnings, ...(diff.warnings ?? [])], files: index };
 }
 
+// The views with their own model, for the diff part of the page.
+const diffViews = (data: WorkspaceData, profiles: Map<string, Profile>): DiffView[] =>
+  (data.views ?? []).flatMap((v) => (profiles.has(v.id) ? [{ id: v.id, graph: v.graph, profile: profiles.get(v.id)! }] : []));
+
 export async function workspacePageFor(workspacePath: string, options: PageOptions = {}): Promise<Rendered> {
-  const { data, warnings, files, sources } = loadWorkspace(workspacePath);
-  const diff = pageDiff(data.graphs.map((g) => ({ id: g.id, ...sources.get(g.id)! })), options);
+  const { data, warnings, files, sources, viewProfiles } = loadWorkspace(workspacePath);
+  const diff = pageDiff(data.graphs.map((g) => ({ id: g.id, ...sources.get(g.id)! })), options, diffViews(data, viewProfiles));
   return { html: await renderPage(data, { live: options.live, sources: options.sources ? sourceTexts(files) : undefined, diff }), warnings: [...warnings, ...(diff.warnings ?? [])], files };
 }
 
@@ -231,8 +235,8 @@ const graphSource = (graphPath: string, profilePath: string, exclude: string[]):
 const workspaceSource = (workspacePath: string): Source => ({
   render: (options) => workspacePageFor(workspacePath, options),
   diff: (base) => {
-    const { data, sources } = loadWorkspace(workspacePath);
-    return pageDiff(data.graphs.map((g) => ({ id: g.id, ...sources.get(g.id)! })), { base, choose: true });
+    const { data, sources, viewProfiles } = loadWorkspace(workspacePath);
+    return pageDiff(data.graphs.map((g) => ({ id: g.id, ...sources.get(g.id)! })), { base, choose: true }, diffViews(data, viewProfiles));
   },
   // The branches and the tags come from the repository of the first graph.
   repoPath: () => {

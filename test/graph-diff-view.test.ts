@@ -149,6 +149,31 @@ describe('req-graph-diff-view: base', () => {
   });
 });
 
+describe('req-graph-diff-view: views', () => {
+  it('builds the removed nodes of a view with its own parents rule from the profile of that view', async () => {
+    const r = repo('views');
+    r.write('story-1.yaml', story(1, ['epic-1']));
+    r.write('story-2.yaml', story(2, ['epic-1'], { follows: ['story-1'] }));
+    git(r.path, 'add', '-A');
+    git(r.path, 'commit', '-q', '-m', 'stories');
+    r.write('story-2.yaml', null);
+    const file = join(r.path, 'workspace.json');
+    writeFileSync(file, JSON.stringify({
+      title: 'W',
+      graphs: [{ id: 'main', label: 'Main', graph: 'graph', profile: 'profile.json' }],
+      views: [{ id: 'plain', label: 'Plain', graph: 'main' }, { id: 'chain', label: 'Chain', graph: 'main', parents: { story: [['follows']] } }],
+    }));
+    const out = join(dir, 'views.html');
+    expect(await quietly(() => run(['build', '--workspace', file, '--out', out, '--base', 'HEAD']))).toBe(0);
+    const part = diffOf(readFileSync(out, 'utf8'));
+    expect(part.graphs.main.removed.find((n) => n.id === 'story-2')!.parents).toEqual(['epic-1']);
+    // The view with its own parents rule has its own diff. The view with no own model reads the diff of its graph.
+    expect(Object.keys(part.views ?? {})).toEqual(['chain']);
+    expect(part.views!.chain.removed.find((n) => n.id === 'story-2')!.parents).toEqual(['story-1']);
+    expect(part.views!.chain.removed.find((n) => n.id === 'story-2')!.up).toEqual(['story-1']);
+  });
+});
+
 describe('req-graph-diff-view: details', () => {
   const was = { ...productGraph, nodes: (productGraph.nodes as Record<string, any>[]).map((n) => (n.id === 'story-pay-by-card' ? { ...n, priority: 'low', scenarios: [{ key: 'declined', text: 'A card that is declined shows nothing.', result: 'fail' }, { key: 'refunded', text: 'A refund returns the money.' }] } : n)) };
 
@@ -183,6 +208,26 @@ describe('req-graph-diff-view: details', () => {
     const now: Graph = { items: items.map((n) => (n.key === 'sg-stop-heater' ? { ...n, claim: 'The heater stops at once.' } : n)) };
     const diff = graphDiff(safetyGraph, now, safety);
     expect(diff.fields['sg-stop-heater']).toEqual([{ field: 'claim', base: 'The heater stops after a detected overheat.', value: 'The heater stops at once.' }]);
+  });
+});
+
+describe('req-graph-diff-view: embedded and null fields', () => {
+  it('lists the changed fields of an embedded object that the change marks as changed', () => {
+    const std = (short: string) => ({ id: 'std-a', kind: 'standard', body: { id: 'body-a', title: 'Body A', short }, clause: '1', quote: 'A shop shall show a notice.' });
+    const diff = graphDiff({ nodes: [std('BA')] }, { nodes: [std('B')] }, product);
+    expect(diff.nodes['body-a']).toBe('changed');
+    expect(diff.fields['body-a']).toEqual([{ field: 'short', base: 'BA', value: 'B' }]);
+    const hazard = (source: Record<string, unknown>) => ({ key: 'hz-a', type: 'hazard', label: 'Hazard A', source });
+    const other = graphDiff({ items: [hazard({ id: 'src-a', title: 'Source A', short: 'SA' })] }, { items: [hazard({ id: 'src-a', title: 'Source A', short: 'S' })] }, safety);
+    expect(other.fields['src-a']).toEqual([{ field: 'short', base: 'SA', value: 'S' }]);
+  });
+
+  it('lists a field that goes from missing to null as a change of the field', () => {
+    const diff = graphDiff({ nodes: [prd, epic(1)] }, { nodes: [prd, epic(1, { summary: null })] }, product);
+    expect(diff.nodes['epic-1']).toBe('changed');
+    expect(diff.fields['epic-1']).toEqual([{ field: 'summary', value: null }]);
+    const back = graphDiff({ nodes: [prd, epic(1, { summary: null })] }, { nodes: [prd, epic(1)] }, product);
+    expect(back.fields['epic-1']).toEqual([{ field: 'summary', base: null }]);
   });
 });
 

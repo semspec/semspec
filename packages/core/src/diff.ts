@@ -4,7 +4,7 @@
 // current graph, and writes a Mermaid diagram of the affected part and a table of the affected conditions.
 // The diagram convention is in `.github/pull_request_template.md`. This module does no I/O. The command line package reads the base.
 import { buildModel } from './model.js';
-import { kindOf, normalise, withDefaultKind } from './profile.js';
+import { embeddedObjects, kindOf, normalise, withDefaultKind } from './profile.js';
 import { escapeMd } from './spec.js';
 import { DIAGRAM_SHAPES, type ConditionChange, type DiagramShape, type FieldChange, type Graph, type GraphDiff, type Model, type NodeChange, type Profile, type ProfileInput, type Role, type VEdge, type VNode } from './types.js';
 
@@ -104,6 +104,8 @@ interface Side {
   fields: Map<string, Record<string, any>>;
   boxes: Map<string, VNode>;
   conditions: Map<string, VNode>;
+  // The text of each condition as authored in the graph file, by condition id, without the evidence fields.
+  authored: Map<string, string>;
 }
 
 function sideOf(graph: Graph, input: ProfileInput): Side {
@@ -117,6 +119,16 @@ function sideOf(graph: Graph, input: ProfileInput): Side {
     raw.set(String(n[P.source.id]), stable(copy));
     fields.set(String(n[P.source.id]), copy);
   }
+  // An embedded object is a node of its own. A node of the graph file with the same id wins.
+  const graphNodes = withDefaultKind(P.source, ((graph[P.source.nodes] as Record<string, any>[]) ?? []) as Record<string, any>[]);
+  for (const e of P.embedded!) {
+    for (const { id, object } of embeddedObjects(e, graphNodes, P.source.id, P.source.kind)) {
+      if (fields.has(id)) continue;
+      const copy: Record<string, any> = e.id ? (({ [e.id]: _id, ...rest }) => rest)(object) : { ...object };
+      raw.set(id, stable(copy));
+      fields.set(id, copy);
+    }
+  }
   const partKinds = new Set(P.parts!.map((p) => p.kind));
   const boxes = new Map<string, VNode>();
   const conditions = new Map<string, VNode>();
@@ -124,13 +136,22 @@ function sideOf(graph: Graph, input: ProfileInput): Side {
     if (partKinds.has(n.kind)) conditions.set(n.id, n);
     else if (n.kind !== P.checks!.kind) boxes.set(n.id, n);
   }
-  return { model, raw, fields, boxes, conditions };
+  // The conditions of the model come in the order of the parts, the owners and the items of the graph file.
+  const items: unknown[] = [];
+  for (const part of P.parts!) {
+    for (const n of graphNodes) if (n[P.source.kind] === part.owner) for (const a of (n[part.field] as unknown[]) ?? []) items.push(withoutEvidence(a));
+  }
+  const authored = new Map<string, string>();
+  const partNodes = model.nodes.filter((n) => partKinds.has(n.kind));
+  if (partNodes.length === items.length) partNodes.forEach((n, i) => authored.set(n.id, stable(items[i])));
+  return { model, raw, fields, boxes, conditions, authored };
 }
 
 // The text that tells whether a box changed. A node of the graph file counts with all its fields, links and checks.
 const boxSignature = (s: Side, n: VNode): string => s.raw.get(n.id) ?? stable({ kind: n.kind, title: n.title, lifecycle: n.lifecycle, d: n.d });
 
-const conditionSignature = (n: VNode): string => stable({ ...withoutEvidence(n.d) as object, title: n.title });
+// The text that tells whether a condition changed: the condition as authored in the graph file. The generated title is no part of it.
+const conditionSignature = (s: Side, n: VNode): string => s.authored.get(n.id) ?? stable(withoutEvidence(n.d));
 
 // ---------- table ----------
 
@@ -288,7 +309,7 @@ function classify(P: Profile, b: Side, c: Side): { change: Map<string, DiffChang
   for (const [id, n] of c.conditions) {
     const was = b.conditions.get(id);
     if (!was) conditions.push(conditionOf(P, c, n, 'added'));
-    else if (conditionSignature(was) !== conditionSignature(n)) conditions.push(conditionOf(P, c, n, 'changed'));
+    else if (conditionSignature(b, was) !== conditionSignature(c, n)) conditions.push(conditionOf(P, c, n, 'changed'));
   }
   for (const [id, n] of b.conditions) if (!c.conditions.has(id)) conditions.push(conditionOf(P, b, n, 'removed'));
 
@@ -372,7 +393,9 @@ function fieldChanges(was: Record<string, any> | undefined, now: Record<string, 
   if (!was || !now) return [];
   const out: FieldChange[] = [];
   for (const field of [...new Set([...Object.keys(was), ...Object.keys(now)])].sort()) {
-    if (skip.has(field) || stable(was[field]) === stable(now[field])) continue;
+    if (skip.has(field)) continue;
+    // A field with the value null differs from a field that is missing.
+    if ((was[field] === undefined) === (now[field] === undefined) && stable(was[field]) === stable(now[field])) continue;
     out.push({ field, ...(was[field] === undefined ? {} : { base: was[field] }), ...(now[field] === undefined ? {} : { value: now[field] }) });
   }
   return out;

@@ -5,7 +5,7 @@
 import { useCallback, useMemo, type SetStateAction } from 'react';
 import { withChanges } from '@semspec/core';
 import { Core, type Model, type VEdge, type Walk } from './core';
-import { EMPTY_FILTERS, graphOfView, patchGraph, positionsOf, setChangesMode, setStatusMode, useAppStore, type CanvasMode, type GraphState, type Panel, type Scope, type View, type Viewport } from './store';
+import { EMPTY_FILTERS, diffOfView, patchGraph, positionsOf, setChangesMode, setStatusMode, useAppStore, type CanvasMode, type GraphState, type Panel, type Scope, type View, type Viewport } from './store';
 import { revealed } from './tree-open';
 
 export type { Panel, Scope, View };
@@ -27,7 +27,7 @@ function useField<K extends keyof GraphState>(graph: string, key: K) {
 export function useViewer(plain: Model, graph: string) {
   // The Changes mode needs a diff of the graph. It adds the change of each node and the removed nodes to the model.
   const [changesChosen] = useField(graph, 'changes');
-  const graphDiff = useAppStore((s) => s.diff.graphs[graphOfView(graph)]);
+  const graphDiff = useAppStore((s) => diffOfView(s.diff, graph));
   const changes = changesChosen && !!graphDiff;
   const model = useMemo(() => (changes ? withChanges(plain, graphDiff, { removed: true }) : plain), [plain, graphDiff, changes]);
   const index = useMemo(() => Core.buildIndex(model), [model]);

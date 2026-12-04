@@ -109,6 +109,25 @@ describe('the base of the change report', () => {
     expect(none.err).toContain('does not exist at the revision');
   });
 
+  it('gives a Markdown page with no id the same id at the base revision and in the working tree, for 2 profiles', async () => {
+    const productMarkdown = join(dir, 'product-markdown.json');
+    writeFileSync(productMarkdown, JSON.stringify({ ...JSON.parse(readFileSync(productPath, 'utf8')), source: { ...JSON.parse(readFileSync(productPath, 'utf8')).source, markdown: { body: 'body' } } }));
+    const cases = [{ name: 'md-notes', profile: `${root}fixtures/notes/profile.json`, kind: 'guide' }, { name: 'md-product', profile: productMarkdown, kind: 'epic' }];
+    for (const c of cases) {
+      const page = `---\nkind: ${c.kind}\ntitle: An article\n---\nThe text.\n`;
+      const r = repo(c.name, { 'article.md': page });
+      // The graph folder is the root of the repository, so the page has no folder name in front of its file name.
+      const same = await cli(['--graph', r.path, '--profile', c.profile, '--base', 'HEAD']);
+      expect(same.code).toBe(0);
+      expect(same.out.trim()).toBe('None. The change adds, changes and removes no node.');
+      r.write({ 'article.md': page.replace('The text.', 'The new text.') });
+      const changed = await cli(['--graph', r.path, '--profile', c.profile, '--base', 'HEAD']);
+      expect(changed.out).toContain('| changed |');
+      expect(changed.out).toContain('`article`');
+      expect(changed.out).not.toContain('HEAD:');
+    }
+  });
+
   it('reads the base from a second graph path', async () => {
     const r = repo('base-path', {});
     const older = join(dir, 'older.json');
@@ -356,6 +375,25 @@ describe('the table of the report', () => {
     const plain = graphOf(prd, epic(1), story(1, ['epic-1'], { scenarios: [scenario('edit', 'Same.', 'pass')] }));
     const derived = graphOf(prd, epic(1), story(1, ['epic-1'], { scenarios: [{ ...scenario('edit', 'Same.', 'pass'), derivedStatus: 'fail', verification: { outcome: 'failed', stale: false } }] }));
     expect(diffGraphs(plain, derived, evidence).none).toBe(true);
+  });
+});
+
+describe('the comparison of the conditions', () => {
+  it('counts a change of any authored field of a condition as a change of the condition', () => {
+    const was = graphOf(prd, epic(1), story(1, ['epic-1'], { scenarios: [{ ...scenario('s1', 'Same.'), note: 'Old note.' }] }));
+    const now = graphOf(prd, epic(1), story(1, ['epic-1'], { scenarios: [{ ...scenario('s1', 'Same.'), note: 'New note.' }] }));
+    const report = diffGraphs(was, now, product);
+    expect(report.conditions.map((c) => [c.id, c.change])).toEqual([['story-1#s1', 'changed']]);
+    const safetyWas: Graph = { items: [{ key: 'sg-a', type: 'subgoal', label: 'Goal A', arguments: [{ name: 'arg-a', text: 'Same.', owner: 'Ann' }] }] };
+    const safetyNow: Graph = { items: [{ key: 'sg-a', type: 'subgoal', label: 'Goal A', arguments: [{ name: 'arg-a', text: 'Same.', owner: 'Bob' }] }] };
+    expect(diffGraphs(safetyWas, safetyNow, safety).conditions.map((c) => [c.id, c.change])).toEqual([['sg-a#arg-a', 'changed']]);
+  });
+
+  it('does not mark a condition as changed when other text changes the casing of its generated title', () => {
+    const was = graphOf(prd, epic(1), story(1, ['epic-1'], { scenarios: [scenario('uses-api', 'Same.')] }), story(2, ['epic-1']));
+    const now = graphOf(prd, epic(1), story(1, ['epic-1'], { scenarios: [scenario('uses-api', 'Same.')] }), story(2, ['epic-1'], { scenarios: [scenario('other', 'The API and the API answer.')] }));
+    const report = diffGraphs(was, now, product);
+    expect(report.conditions.map((c) => [c.id, c.change])).toEqual([['story-2#other', 'added']]);
   });
 });
 

@@ -168,3 +168,55 @@ acceptance:
       - type: unit
         file: test/app/changes.test.tsx
         name: reads an old stored state with no mode and no base, and a link with no base part
+  - id: link-shown
+    text: "An address that names a node which the view does not show sets no scope and no selection. The view shows a removed node in the Changes mode only."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: "ignores a link to a removed node while the view is not in the Changes mode, and opens it in the Changes mode"
+  - id: clear-base
+    text: "When the reader clears the base, the page drops the diff and the Change filter."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: "drops the Change filter when the base is cleared"
+  - id: open-reads
+    text: "Each change of the wanted base, also to no base, ends the open reads of the diff. A read that ends later changes nothing."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: "drops a read of the diff that a newer choice of the base has replaced, also a choice of no base"
+  - id: cleared-base-kept
+    text: "After the reader clears the base that serve gave, the page stays with no base when it opens again. A new base of serve wins."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: "keeps the choice of the reader to clear the base of the command after a reload"
+  - id: view-diff
+    text: "A view with its own parents rule or its own profile has its own diff, built with the profile of the view. The removed nodes of the view have the parents of the view."
+    status: verified
+    tests:
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: "builds the removed nodes of a view with its own parents rule from the profile of that view"
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: "uses the diff of a view that has its own model, so a removed node has the parents of that view"
+  - id: embedded-fields
+    text: "The details of an embedded object that the change marks as changed list each changed field with its base value and its new value."
+    status: verified
+    tests:
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: "lists the changed fields of an embedded object that the change marks as changed"
+  - id: null-field
+    text: "A field that goes from missing to null, or from null to missing, counts as a changed field with its base value and its new value."
+    status: verified
+    tests:
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: "lists a field that goes from missing to null as a change of the field"

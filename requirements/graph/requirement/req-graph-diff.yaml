@@ -113,3 +113,20 @@ acceptance:
       - type: unit
         file: test/diff.test.ts
         name: "gives the same report through the command and the MCP tool, as Markdown and as JSON"
+  - id: condition-fields
+    text: "A condition counts as changed when any field of the condition changes in the graph file, also a field that no view shows. A change of other text of the graph that changes the casing of a generated title changes no condition."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diff.test.ts
+        name: "counts a change of any authored field of a condition as a change of the condition"
+      - type: unit
+        file: test/diff.test.ts
+        name: "does not mark a condition as changed when other text changes the casing of its generated title"
+  - id: markdown-id
+    text: "The base gives a Markdown page that has no id the id from its file name, as the working tree does. A page that did not change is no change, also when the graph folder is the root of the repository."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diff.test.ts
+        name: "gives a Markdown page with no id the same id at the base revision and in the working tree, for 2 profiles"

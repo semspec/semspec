@@ -69,13 +69,15 @@ export interface DiffState {
   // True when the page can pick another base.
   choose: boolean;
   graphs: Record<string, GraphDiff>;
+  // The diff of each view that has its own model, by view id.
+  views: Record<string, GraphDiff>;
   // True while the page reads the diff of a new base.
   busy: boolean;
   error: string | null;
   warnings: string[];
 }
 
-export const NO_DIFF: DiffState = { base: null, choose: false, graphs: {}, busy: false, error: null, warnings: [] };
+export const NO_DIFF: DiffState = { base: null, choose: false, graphs: {}, views: {}, busy: false, error: null, warnings: [] };
 
 export interface PageState {
   // The id of the active view.
@@ -299,14 +301,16 @@ function serialize(state: PageState) {
       widths: g.widths,
     };
   }
-  return { version: STORE_VERSION, active: state.active, base: state.base, graphs };
+  // `cleared` names the base of the command that the reader cleared, so a reload keeps the choice of the reader.
+  const cleared = state.base === null && ctx?.pageBase ? { cleared: ctx.pageBase } : {};
+  return { version: STORE_VERSION, active: state.active, base: state.base, ...cleared, graphs };
 }
 
 // ---------- the load ----------
 
 // The diff state of a page from its diff part. A page with no diff part has no base and no choice.
 function diffStateOf(page: PageDiff | undefined): DiffState {
-  return page ? { ...NO_DIFF, base: page.base, choose: page.choose, graphs: page.graphs, error: page.error ?? null, warnings: page.warnings ?? [] } : NO_DIFF;
+  return page ? { ...NO_DIFF, base: page.base, choose: page.choose, graphs: page.graphs, views: page.views ?? {}, error: page.error ?? null, warnings: page.warnings ?? [] } : NO_DIFF;
 }
 
 // The index of a graph with the change of each node and the removed nodes. It checks the ids of a link and of a stored state.
@@ -317,8 +321,8 @@ function fullIndex(model: Model, diff: GraphDiff | undefined): Index {
 // The entries of the views of a workspace, with the index of each. Views that share a model share the index.
 function viewEntries(views: { id: string; graph: string; model: Model; filters?: ViewFilters }[], diff: DiffState): Map<string, { model: Model; index: Index; graph: string; filters?: ViewFilters }> {
   const indexes = new Map<Model, Index>();
-  const indexOf = (m: Model, graph: string) => indexes.get(m) ?? indexes.set(m, fullIndex(m, diff.graphs[graph])).get(m)!;
-  return new Map(views.map((v) => [v.id, { model: v.model, index: indexOf(v.model, v.graph), graph: v.graph, filters: v.filters }]));
+  const indexOf = (m: Model, view: string, graph: string) => indexes.get(m) ?? indexes.set(m, fullIndex(m, diff.views[view] ?? diff.graphs[graph])).get(m)!;
+  return new Map(views.map((v) => [v.id, { model: v.model, index: indexOf(v.model, v.id, v.graph), graph: v.graph, filters: v.filters }]));
 }
 
 // Loads the state of a workspace: the stored state, cleaned, then the link of the address.
@@ -360,7 +364,8 @@ export function hydrate(data: WorkspaceData, hash = currentHash(), page?: PageDi
   const link = parseLink(hash);
   // A page that cannot choose a base keeps the base of the build. Else the link wins, then the base of the command, then the stored base.
   const kept = typeof stored?.base === 'string' && !baseProblem(stored.base) ? stored.base : null;
-  const wanted = !diff.choose ? diff.base : link.base ?? diff.base ?? kept;
+  const cleared = diff.base !== null && stored?.cleared === diff.base;
+  const wanted = !diff.choose ? diff.base : link.base ?? (cleared ? null : diff.base ?? kept);
   const pre: PageState = { active, epoch, graphs: state, base: wanted, diff };
   for (const id of Object.keys(state)) state[id] = prune(state[id], visible(id, state[id], pre));
   useAppStore.setState(pre);
@@ -393,6 +398,11 @@ export function linkOf(state: PageState = useAppStore.getState()): LinkValues {
   };
 }
 
+// The diff of a view: its own diff when the view has its own model, else the diff of its graph.
+export function diffOfView(diff: DiffState, view: string): GraphDiff | undefined {
+  return diff.views[view] ?? diff.graphs[graphOfView(view)];
+}
+
 // The id of the graph of a view. The diff is by graph id, and the state is by view id.
 export function graphOfView(view: string): string {
   return ctx?.graphs.get(view)?.graph ?? view;
@@ -416,18 +426,20 @@ export function applyLink(link: LinkValues): void {
   let g = state.graphs[id];
   setProfile(model.profile);
   if (link.colour === 'changes' && !g.changes) g = { ...g, changes: true, statusColour: false };
+  // A link to a node that the view does not show, such as a removed node outside the Changes mode, is ignored.
+  const shown = visible(id, g, state);
   if (link.base !== undefined && state.diff.choose && link.base !== state.base && !baseProblem(link.base)) {
     ctx.pending = { ...link, base: undefined };
     useAppStore.setState({ base: link.base });
   }
-  if (link.scope && index.byId.has(link.scope)) {
+  if (link.scope && index.byId.has(link.scope) && shown(link.scope)) {
     const same = g.scope?.type === 'node' && g.scope.id === link.scope;
     if (!same) {
       g = { ...g, scope: { type: 'node', id: link.scope }, depth: null, walk: null, walkRoot: null, history: [], viewport: {}, layoutTick: g.layoutTick + 1 };
       g = { ...g, selected: link.scope, selectedEdge: null, selectSeq: g.selectSeq + 1, open: revealed(index, g.open, link.scope) };
     }
   }
-  if (link.node && index.byId.has(link.node)) {
+  if (link.node && index.byId.has(link.node) && shown(link.node)) {
     g = { ...g, selected: link.node, selectedEdge: null, selectSeq: g.selectSeq + 1, open: revealed(index, g.open, link.node) };
     // A link to a node alone shows the node as the scope.
     if (!g.scope && !g.walk) g = { ...g, scope: { type: 'node', id: link.node }, viewport: {}, layoutTick: g.layoutTick + 1 };
@@ -440,7 +452,7 @@ export function applyLink(link: LinkValues): void {
 
 // True when the id names a node of the graph as the page shows it now: the nodes of the graph, and the removed nodes in the Changes mode.
 function visible(id: string, g: GraphState, state: PageState): (node: string) => boolean {
-  const removed = new Set(g.changes && state.diff.base !== null ? (state.diff.graphs[ctx!.graphs.get(id)!.graph]?.removed ?? []).map((n) => n.id) : []);
+  const removed = new Set(g.changes && state.diff.base !== null ? (diffOfView(state.diff, id)?.removed ?? []).map((n) => n.id) : []);
   const plain = new Set(ctx!.graphs.get(id)!.model.nodes.map((n) => n.id));
   return (node) => plain.has(node) || removed.has(node);
 }
@@ -494,17 +506,25 @@ export function chooseBase(base: string | null): string | null {
 
 let diffSeq = 0;
 
+// Every change of the wanted base, also to none, ends the open reads of the diff: a read that ends later is dropped.
+// A read that the wanted base left behind no longer makes the page busy.
+useAppStore.subscribe((s, prev) => {
+  if (s.base === prev.base) return;
+  diffSeq++;
+  if (s.diff.busy && s.base === s.diff.base) useAppStore.setState({ diff: { ...s.diff, busy: false } });
+});
+
 // Reads the diff of the wanted base with `read`, and puts it into the store. A newer read replaces an older one.
 // A read that fails keeps the old diff and sets the error.
 export async function loadDiff(read: (base: string) => Promise<PageDiff>): Promise<void> {
   const state = useAppStore.getState();
   const wanted = state.base;
   if (!ctx || !state.diff.choose || wanted === state.diff.base) return;
+  const seq = ++diffSeq;
   if (wanted === null) {
     applyDiff({ base: null, choose: true, graphs: {} });
     return;
   }
-  const seq = ++diffSeq;
   useAppStore.setState({ diff: { ...state.diff, busy: true, error: null } });
   try {
     const page = await read(wanted);
@@ -524,7 +544,11 @@ function applyDiff(page: PageDiff): void {
   const state = useAppStore.getState();
   const graphs: Record<string, GraphState> = {};
   const next: PageState = { ...state, base: page.base, diff };
-  for (const [id, g] of Object.entries(state.graphs)) graphs[id] = prune(g, visible(id, g, next));
+  for (const [id, g] of Object.entries(state.graphs)) {
+    // The Change filter has no control without a diff. A page with no base drops it.
+    const kept = page.base === null && g.filters.changes?.length ? { ...g, filters: { ...g.filters, changes: [] } } : g;
+    graphs[id] = prune(kept, visible(id, kept, next));
+  }
   useAppStore.setState({ base: page.base, diff, graphs });
   const pending = ctx.pending;
   ctx.pending = null;

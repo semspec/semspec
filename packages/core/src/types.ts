@@ -477,6 +477,9 @@ export interface PageDiff {
   base: string | null;
   choose: boolean;
   graphs: Record<string, GraphDiff>;
+  // The diff of a view that has its own model, by view id. A view with its own parents rule or profile has its own removed nodes.
+  // A view with no entry uses the diff of its graph.
+  views?: Record<string, GraphDiff>;
   // The warnings of the base reader.
   warnings?: string[];
   // Set when the base cannot be read.

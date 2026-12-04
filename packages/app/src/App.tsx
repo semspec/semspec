@@ -27,13 +27,13 @@ import type { ThemeChoice } from '@/lib/theme';
 import { useViewer, type View, type Viewer } from '@/lib/use-viewer';
 import { attachAddress } from '@/lib/address';
 import { useLiveError } from '@/lib/live';
-import { attachPersistence, graphOfView, hydrate, loadDiff, patchGraph, resetStored, setActive, useAppStore, type GraphState } from '@/lib/store';
+import { attachPersistence, diffOfView, hydrate, loadDiff, patchGraph, resetStored, setActive, useAppStore, type GraphState } from '@/lib/store';
 import { WorkspaceContext, type WorkspaceApi } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 
 // The toggle of the Changes mode. Without a base it is off, and a tooltip says why.
 function ChangesToggle({ v }: { v: Viewer }) {
-  const hasDiff = useAppStore((s) => s.diff.base !== null && !!s.diff.graphs[graphOfView(v.graph)]);
+  const hasDiff = useAppStore((s) => s.diff.base !== null && !!diffOfView(s.diff, v.graph));
   const choose = useAppStore((s) => s.diff.choose);
   const toggle = (
     <Toggle variant="outline" size="sm" pressed={v.changes} disabled={!hasDiff} onPressedChange={v.setChanges} aria-label="Colour the nodes by change">
@@ -519,7 +519,7 @@ function PhoneHeader({
 }) {
   const { choice, setChoice } = useTheme();
   const status = model.profile.status;
-  const hasDiff = useAppStore((s) => s.diff.base !== null && !!s.diff.graphs[graphOfView(v.graph)]);
+  const hasDiff = useAppStore((s) => s.diff.base !== null && !!diffOfView(s.diff, v.graph));
   return (
     <header className="flex shrink-0 flex-col gap-1.5 border-b bg-card px-2 py-1.5" data-testid="phone-header">
       <div className="flex items-center gap-1.5">

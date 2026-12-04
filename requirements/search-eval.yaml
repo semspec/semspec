@@ -59,3 +59,5 @@ questions:
   - { q: which choices may the assistant make alone, expect: [req-decision-routing] }
   - { q: see the open questions of all my projects on my phone, expect: [req-decision-dashboard] }
   - { q: keep the reason of a choice next to the nodes it concerns, expect: [req-decision-record] }
+  - { q: what does my pull request touch in the graph, expect: [cap-change-report, req-graph-diff] }
+  - { q: colour what is new since the last release, expect: [req-graph-diff-view] }
