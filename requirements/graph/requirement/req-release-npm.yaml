@@ -105,6 +105,13 @@ acceptance:
       - type: unit
         file: test/release-flow.test.ts
         name: "has the permission contents write on this job only, and read as the default"
+  - id: serial
+    text: "The publish jobs of the repository run one after another. The job has its own concurrency group with a fixed name, with no commit and no ref in the name, and it never cancels a running job. The job computes the publish plan after it has the slot, in the same job, and never uses a plan from another job. A version that npm has is skipped."
+    status: verified
+    tests:
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "runs the publish jobs one after another in a group with a fixed name, and plans inside the job"
   - id: tarball
     text: "The tarball of each public package holds LICENSE, NOTICE, README.md, package.json and the build output, and holds no source of the tests. The LICENSE and NOTICE files of each package are equal to the files of the repository."
     status: verified

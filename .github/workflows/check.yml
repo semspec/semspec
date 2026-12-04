@@ -143,6 +143,11 @@ jobs:
       always() && github.event_name == 'push' && github.ref == 'refs/heads/master' &&
       needs.check.result == 'success' &&
       (needs.changeset.result == 'success' || needs.changeset.result == 'skipped')
+    # One publish job runs at a time, so two pushes never publish the same version together. The group has a fixed name.
+    # The job never cancels a running job. The plan comes from the step of this job, so it is computed after the job has the slot.
+    concurrency:
+      group: npm-publish
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: read

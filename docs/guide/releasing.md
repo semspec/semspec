@@ -63,7 +63,7 @@ Only this job has the permission `contents: write`. No workflow starts on a tag 
 
 ## 5. Publish to npm
 
-The job Publish to npm is separate from the job Release. It runs under the same conditions, after the gates pass on each push to master. It does not depend on the tag. `node scripts/publish-plan.mjs --run` asks npm which versions exist. It publishes each public package that npm knows and whose own version npm does not have, in dependency order. A changeset that bumps only 1 plugin package publishes only that package.
+The job Publish to npm is separate from the job Release. It runs under the same conditions, after the gates pass on each push to master. It does not depend on the tag. `node scripts/publish-plan.mjs --run` asks npm which versions exist. It publishes each public package that npm knows and whose own version npm does not have, in dependency order. A changeset that bumps only 1 plugin package publishes only that package. The job has the concurrency group `npm-publish`, which never cancels a running job. The publish jobs of the repository run one after another. The job computes the plan after it has the slot, so a version that an earlier job published is skipped.
 
 The job skips these packages:
 

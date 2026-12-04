@@ -123,6 +123,19 @@ acceptance:
       - type: unit
         file: packages/adapters/go-test-json/test/go-test-json.test.ts
         name: uses the separator of the profile for the title path of a subtest
+  - id: playwright-last-try
+    text: "The Playwright adapter takes the outcome of a test from the status of its last try. The status passed gives passed. The statuses failed, timedOut and interrupted give failed. The status skipped gives not-run. A test marked to fail (test.fail) has the test status expected when its last try failed, and the adapter gives failed for it, so a failed assertion never verifies a condition. A test with no try takes the outcome of its test status: expected and flaky give passed, unexpected gives failed, and skipped gives not-run. A test with no try and no test status gives not-run."
+    status: verified
+    tests:
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: gives failed for a test marked to fail whose last try failed, and takes the outcome from the last try
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: takes the outcome of the last try when a test has no status, and treats a timeout as a failure
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: "joins the tests of all projects into 1 key: a failure in 1 project fails, a retry that passed is passed, a skip is not-run"
   - id: trx
     text: "The adapter for the TRX reports of dotnet test is the plugin package @semspec/adapter-trx. The command line package bundles it, and a profile that names the adapter trx gets the same results for the same reports. The manifest names the key parts class, method and name."
     status: verified

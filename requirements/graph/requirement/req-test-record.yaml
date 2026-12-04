@@ -66,6 +66,11 @@ acceptance:
     status: verified
     tests:
       - {type: unit, file: packages/adapters/junit/test/junit.test.ts, name: reads the reports of node test and cargo nextest and Playwright with each key rule}
+  - id: junit-option
+    text: "The option --junit of test-record at begin adds its paths to the first JUnit adapter of the profile. The profile can name that adapter by the short name junit or by the package name @semspec/adapter-junit, and both names get the paths. A profile with an adapter that does not load gives no error in this step."
+    status: verified
+    tests:
+      - {type: unit, file: test/plugins.test.ts, name: adds the paths of --junit to the JUnit adapter when the profile names it by its package name or its short name}
   - id: vitest
     text: An adapter reads the JSON report of Vitest. The key of a test is its file and its title path. The fixture of the adapter is a cut copy of a real report.
     status: verified

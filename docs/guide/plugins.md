@@ -29,7 +29,7 @@ Semspec contains 7 adapters. A profile names an adapter by its short name. The p
 Notes on the key of each adapter:
 
 - `jest-json` and `vitest-json` give the key `file`, `name` and `titlePath` of a test. The title path joins the group titles and the test title.
-- `playwright-json` gives the same key for each project of a test. The key has no project, so a failure in 1 project fails the test, and a test that passed on a retry is passed. Use `key: { rule: file-titlepath }`.
+- `playwright-json` gives the same key for each project of a test. The key has no project, so a failure in 1 project fails the test, a test that passed on a retry is passed, and the status of the last try decides, so a test marked with `test.fail()` whose last try failed is failed. Use `key: { rule: file-titlepath }`.
 - `node-test` gives the key `file`, `name` and `titlePath`. Node prints a location only for a failed test, so the adapter skips a test with no file and warns. For all tests, use the JUnit reporter of Node with the adapter `junit`.
 - `junit` names all 5 parts, but a JUnit report gives `file` only when the runner writes it. A report without a file name gives results that the rules `file-name` and `file-titlepath` do not find.
 - `trx` gives `class`, `method` and `name`, so only the key rule `class-method` works. See [Test evidence](test-records.md).

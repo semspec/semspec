@@ -331,3 +331,21 @@ describe('the key parts of a plugin', () => {
     });
   });
 });
+
+describe('The paths of --junit at begin', () => {
+  it('adds the paths of --junit to the JUnit adapter when the profile names it by its package name or its short name', () => {
+    const sourcesAfterBegin = (adapters: { adapter: string; reports?: string[] }[]) => {
+      const f = project('junit');
+      const profile = { ...f.profile, evidence: { ...f.profile.evidence!, adapters: adapters.map((a) => ({ ...a, key: { rule: 'file-name' as const } })) } };
+      write(join(f.dir, 'extra', 'TEST-a.xml'), '<testsuite></testsuite>');
+      beginTestRecord(profile, f.profilePath, ['extra']);
+      return JSON.parse(readFileSync(join(f.dir, 'evidence', 'record.json.pending'), 'utf8')).sources;
+    };
+    expect(sourcesAfterBegin([{ adapter: 'junit' }])).toEqual([['extra']]);
+    expect(sourcesAfterBegin([{ adapter: '@semspec/adapter-junit' }])).toEqual([['extra']]);
+    // The first JUnit adapter gets the paths, whatever name the profile uses for each.
+    expect(sourcesAfterBegin([{ adapter: 'vitest-json', reports: ['v'] }, { adapter: '@semspec/adapter-junit' }, { adapter: 'junit' }])).toEqual([['v'], ['extra'], []]);
+    // A plugin that does not load gives its own error, from the read of the reports, and no other error from the lookup of the JUnit adapter.
+    expect(() => sourcesAfterBegin([{ adapter: 'missing-plugin', reports: ['m'] }, { adapter: '@semspec/adapter-junit' }])).toThrow(/The evidence adapter "missing-plugin" is not installed/);
+  });
+});

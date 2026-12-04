@@ -5,6 +5,8 @@
 // A file is the first level of suites. The groups below it (`test.describe`) and the title of the spec make the title path.
 // The adapter gives 1 result for each test of a project, and it takes the outcome from the last try:
 //   a test that passed on a retry (flaky) is passed, a test that failed on its last try is failed, a skipped test is not-run.
+// The status of the test does not decide when the test has a try. A test marked with test.fail() has the status expected when its last try failed,
+// and the adapter gives failed for it. A test with no try takes the outcome of its status, and not-run when it has none.
 // The key has no project. The tests of all projects with the same file and title join into 1 key, and the port gives
 // failed when 1 project failed, passed when all projects passed, and not-run in all other cases.
 import { isAbsolute, relative, resolve } from 'node:path';
@@ -12,7 +14,7 @@ import { API_VERSION, definePlugin, type AdapterResult, type EvidenceAdapter, ty
 
 const isObject = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-// The status of a test in the report: expected, unexpected, flaky or skipped.
+// The status of a test in the report: expected, unexpected, flaky or skipped. Only a test with no try uses it.
 const BY_TEST_STATUS: Record<string, EvidenceOutcome> = { expected: 'passed', flaky: 'passed', unexpected: 'failed', skipped: 'not-run' };
 // The status of 1 try.
 const BY_TRY_STATUS: Record<string, EvidenceOutcome> = { passed: 'passed', failed: 'failed', timedOut: 'failed', interrupted: 'failed', skipped: 'not-run' };
@@ -46,9 +48,10 @@ export const playwrightAdapter: EvidenceAdapter = {
         for (const test of spec.tests) {
           if (!isObject(test) || !Array.isArray(test.results)) return bad(`has a test with no results list in the spec "${spec.title}".`);
           const last = test.results.at(-1);
-          let outcome: EvidenceOutcome | undefined = typeof test.status === 'string' ? BY_TEST_STATUS[test.status] : undefined;
-          // A report with no status of the test: the last try decides. A test with no try did not run.
-          if (outcome === undefined) outcome = isObject(last) && typeof last.status === 'string' ? BY_TRY_STATUS[last.status] ?? 'not-run' : 'not-run';
+          // The last try decides. A test with no try takes the outcome of its test status, and not-run when it has none.
+          const outcome: EvidenceOutcome = isObject(last)
+            ? (typeof last.status === 'string' ? BY_TRY_STATUS[last.status] : undefined) ?? 'not-run'
+            : (typeof test.status === 'string' ? BY_TEST_STATUS[test.status] : undefined) ?? 'not-run';
           results.push({
             key: { file: fileOf(spec.file), name: spec.title, titlePath: [...here, spec.title].join(options.separator) },
             outcome,

@@ -91,6 +91,23 @@ describe('the package @semspec/adapter-playwright-json', () => {
     expect(aggregate(outcomes({ status: 'expected', tries: ['passed'] }, { status: 'skipped', tries: ['skipped'] }))).toBe('not-run');
   });
 
+  it('gives failed for a test marked to fail whose last try failed, and takes the outcome from the last try', () => {
+    // The report objects are invented and built here, not cut from a real run. Playwright gives the test status expected
+    // to a test marked with test.fail() when its last try failed.
+    const outcomes = (...tests: Parameters<typeof report>) => playwrightAdapter.read(report(...tests), options('r.json')).results.map((r) => r.outcome);
+    expect(outcomes({ status: 'expected', tries: ['failed'] })).toEqual(['failed']);
+    expect(outcomes({ status: 'expected', tries: ['timedOut'] })).toEqual(['failed']);
+    expect(outcomes({ status: 'expected', tries: ['interrupted'] })).toEqual(['failed']);
+    expect(outcomes({ status: 'expected', tries: ['passed'] })).toEqual(['passed']);
+    expect(outcomes({ status: 'expected', tries: ['skipped'] })).toEqual(['not-run']);
+    expect(outcomes({ status: 'unexpected', tries: ['failed', 'failed'] })).toEqual(['failed']);
+    // A test with no try takes the outcome of its test status.
+    expect(outcomes({ status: 'expected', tries: [] }, { status: 'unexpected', tries: [] }, { status: 'skipped', tries: [] }, { tries: [] })).toEqual(['passed', 'failed', 'not-run', 'not-run']);
+    // 1 project with the expected failure fails the joined key.
+    const read = playwrightAdapter.read(report({ status: 'expected', tries: ['passed'], project: 'one' }, { status: 'expected', tries: ['failed'], project: 'two' }), options('r.json'));
+    expect(joinCheck({ file: 'a.spec.js', name: 'works' }, read.results, { rule: 'file-name' })).toBe('failed');
+  });
+
   it('makes the file relative to the rootDir of the report, also when the testDir of a project differs', () => {
     const read = playwrightAdapter.read(fixture('playwright-testdir.json'), options('r.json'));
     // 2 projects with 2 testDirs run the same file. Both give 1 key.

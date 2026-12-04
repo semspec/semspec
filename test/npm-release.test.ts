@@ -22,7 +22,7 @@ afterAll(() => {
 
 type Pkg = { name: string; version: string; dir: string; isRoot: boolean };
 type Step = { name?: string; if?: string; uses?: string; run?: string; with?: Record<string, unknown> };
-type Job = { if?: string; needs?: string[]; permissions?: Record<string, string>; steps: Step[] };
+type Job = { if?: string; needs?: string[]; concurrency?: { group?: string; 'cancel-in-progress'?: boolean }; permissions?: Record<string, string>; steps: Step[] };
 const check = parse(text('.github/workflows/check.yml')) as { jobs: Record<string, Job> };
 
 const PUBLIC = ['@semspec/plugin-api', '@semspec/core', '@semspec/adapter-go-test-json', '@semspec/adapter-jest-json', '@semspec/adapter-junit', '@semspec/adapter-node-test', '@semspec/adapter-playwright-json', '@semspec/adapter-trx', '@semspec/adapter-vitest-json', 'semspec'];
@@ -238,6 +238,19 @@ describe('the publish job and npm', () => {
     expect(publish.if).toContain("github.event_name == 'push'");
     expect(publish.if).toContain("needs.check.result == 'success'");
     expect(JSON.stringify(publish)).not.toContain('steps.plan');
+  });
+
+  it('runs the publish jobs one after another in a group with a fixed name, and plans inside the job', () => {
+    // The group has no expression, so it has no commit and no ref. The job never cancels a running job.
+    expect(publish.concurrency?.group).toMatch(/^[a-z][a-z0-9-]*$/);
+    expect(publish.concurrency?.['cancel-in-progress']).toBe(false);
+    expect(Object.entries(check.jobs).filter(([name, job]) => name !== 'publish' && job.concurrency?.group === publish.concurrency?.group)).toEqual([]);
+    // The plan comes from the step of this job, which runs after the job has the slot. No other job and no output of a step carries a plan.
+    const planSteps = publish.steps.filter((s) => (s.run ?? '').includes('publish-plan'));
+    expect(planSteps.map((s) => s.name)).toEqual(['Publish the packages that npm does not have']);
+    expect(publish.needs).not.toContain('release');
+    expect(JSON.stringify(publish)).not.toMatch(/needs\.[a-z-]+\.outputs|steps\.[a-z-]+\.outputs|artifact/);
+    expect(Object.entries(check.jobs).filter(([name, job]) => name !== 'publish' && JSON.stringify(job).includes('publish-plan'))).toEqual([]);
   });
 
   it('installs without scripts and builds before it publishes', () => {

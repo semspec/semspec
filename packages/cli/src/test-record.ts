@@ -7,8 +7,11 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { parseJUnit } from '@semspec/adapter-junit';
 import { DEFAULT_SEPARATOR, applyEvidence, evidenceOf, type AdapterSet, type EvidenceOutcome, type EvidenceResult, type EvidenceRun, type Graph, type Profile, type TestCase } from '@semspec/core';
 import { excludeMatcher } from './yaml';
-import { adapterFor } from './plugins';
+import { adapterFor, loadPlugin } from './plugins';
+
 export { parseJUnit } from '@semspec/adapter-junit';
+
+const JUNIT_PACKAGE = '@semspec/adapter-junit';
 
 const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 const digest = (value: unknown) => hash(JSON.stringify(value));
@@ -75,8 +78,16 @@ function inputPath(root: string, input: string): string {
 }
 
 // The report paths of each adapter. The paths of --junit at begin go to the first JUnit adapter.
-function sourcesOf(spec: NonNullable<ReturnType<typeof evidenceOf>>, extra: string[]): string[][] {
-  const firstJunit = spec.adapters.findIndex((a) => a.adapter === 'junit');
+// A name is the JUnit adapter when it is the short name junit, or when it resolves to the package @semspec/adapter-junit.
+// The short name counts also when the project installed another package for it.
+// A plugin that does not load is no JUnit adapter here. The evidence load reports its error.
+function isJunit(name: string, dir: string): boolean {
+  if (name === 'junit') return true;
+  try { return loadPlugin(name, dir).package === JUNIT_PACKAGE; } catch { return false; }
+}
+
+function sourcesOf(spec: NonNullable<ReturnType<typeof evidenceOf>>, extra: string[], dir: string): string[][] {
+  const firstJunit = spec.adapters.findIndex((a) => isJunit(a.adapter, dir));
   return spec.adapters.map((a, i) => [...new Set([...(a.reports ?? []), ...(i === firstJunit ? extra : [])])]);
 }
 
@@ -161,7 +172,7 @@ function writeEvidence(path: string, value: unknown): void {
 
 export function beginTestRecord(profile: Profile, profilePath: string, extraPaths: string[] = []): void {
   const { root, record, pending, spec } = locations(profile, profilePath);
-  const sources = sourcesOf(spec, extraPaths);
+  const sources = sourcesOf(spec, extraPaths, dirname(profilePath));
   const paths = [...new Set(sources.flat())];
   if (!paths.length) throw new Error('At least one report path is required at begin. Set reports on an evidence adapter, or pass --junit.');
   preflightOutputs(profile, profilePath, paths);
