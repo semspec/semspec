@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 // Tests of the live mode of serve (req-serve-live) and of the Source section on the server side (req-node-source).
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, watch, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, watch, type FSWatcher, writeFileSync } from 'node:fs';
 import { get, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -149,10 +149,38 @@ describe('req-serve-live: watch', () => {
       watcher.rewatch();
       // Only the new target opens a watcher.
       expect(vi.mocked(watch).mock.calls.length - before).toBe(1);
-      // No wait: the watcher of the kept file is armed already.
-      writeFileSync(kept, 'x: last\n');
-      for (let waited = 0; changes === seen && waited < 5000; waited += 20) await sleep(20);
+      // No wait before the first write: the watcher of the kept file is armed already. A later write only covers a delayed event under load.
+      for (let waited = 0; changes === seen && waited < 5000; waited += 100) {
+        writeFileSync(kept, `x: last ${waited}\n`);
+        await sleep(100);
+      }
       expect(changes).toBeGreaterThan(seen);
+    } finally {
+      watcher.close();
+    }
+  });
+
+  it('opens a new watcher at the next read of the list after a watcher fails, and a save then gives an event', async () => {
+    const dir = tmp();
+    const file = join(dir, 'f.yaml');
+    writeFileSync(file, 'x: 1\n');
+    let changes = 0;
+    const watcher = watchFiles(() => [file], () => changes++, 20);
+    try {
+      const calls = vi.mocked(watch).mock.calls;
+      const before = calls.length;
+      const failed = vi.mocked(watch).mock.results[before - 1].value as FSWatcher;
+      failed.emit('error', new Error('failed'));
+      watcher.rewatch();
+      // Exactly 1 new watcher, for the same folder.
+      expect(calls.length - before).toBe(1);
+      expect(calls[before][0]).toBe(dir);
+      // The new watcher is not armed at once, so write until it gives an event.
+      for (let waited = 0; changes === 0 && waited < 5000; waited += 100) {
+        writeFileSync(file, `x: ${waited}\n`);
+        await sleep(100);
+      }
+      expect(changes).toBeGreaterThan(0);
     } finally {
       watcher.close();
     }

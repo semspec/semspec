@@ -90,7 +90,11 @@ export function watchFiles(paths: () => string[], onChange: () => void, delay = 
           continue;
         }
       }
-      w.on('error', () => undefined);
+      w.on('error', () => {
+        // Node closes a failed watcher. The next `rebuild` opens a new one for this target.
+        w.close();
+        if (watchers.get(key) === w) watchers.delete(key);
+      });
       watchers.set(key, w);
     }
   };

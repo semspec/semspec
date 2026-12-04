@@ -32,6 +32,13 @@ acceptance:
       - type: unit
         file: test/live.test.ts
         name: keeps the watcher of each target that stays in the list when the list changes, and a save right after gives an event
+  - id: failed-watch
+    text: "A watcher that fails is opened again at the next read of the list."
+    status: verified
+    tests:
+      - type: unit
+        file: test/live.test.ts
+        name: opens a new watcher at the next read of the list after a watcher fails, and a save then gives an event
   - id: burst
     text: "Several changes within a short time give 1 reload."
     status: verified
