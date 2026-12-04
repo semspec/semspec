@@ -4,7 +4,7 @@
 // the names that the profile gives.
 import { readFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
-import { embeddingConfigProblems, evidenceOf, KEY_PARTS, profileExternalLinkProblems, profileDeliverableProblems, profileIriProblems, parentFields, profileProvenanceProblems, profileSpecProblems, profileVocabularyProblems, refsOf, validateGraph, type Profile } from '@semspec/core';
+import { embeddingConfigProblems, evidenceOf, KEY_PARTS, profileExternalLinkProblems, profileDeliverableProblems, profileDecisionsProblems, profileIriProblems, parentFields, profileProvenanceProblems, profileSpecProblems, profileVocabularyProblems, refsOf, validateGraph, type Profile } from '@semspec/core';
 
 import { loadPlugin } from './plugins';
 
@@ -40,6 +40,7 @@ function crossCheckProfile(p: Profile, baseDir?: string): string[] {
   errors.push(...profileDeliverableProblems(p));
   errors.push(...profileSpecProblems(p));
   errors.push(...profileExternalLinkProblems(p));
+  errors.push(...profileDecisionsProblems(p));
   if (p.search?.embeddings !== undefined) errors.push(...embeddingConfigProblems(p.search.embeddings, 'profile search.embeddings'));
   need('source defaultKind', p.source.defaultKind);
   const body = p.source.markdown?.body;

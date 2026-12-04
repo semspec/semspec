@@ -43,7 +43,7 @@ describe('semspec mcp --workspace', () => {
     expect(client.getServerVersion()?.name).toBe('semspec');
     expect(client.getInstructions()).toContain('schema');
     const tools = await client.listTools();
-    expect(tools.tools.map((t) => t.name)).toEqual(['schema', 'search', 'get', 'trace', 'walk', 'slice', 'impact', 'gaps', 'coverage', 'diff', 'validate']);
+    expect(tools.tools.map((t) => t.name)).toEqual(['schema', 'search', 'get', 'trace', 'walk', 'slice', 'impact', 'gaps', 'coverage', 'diff', 'validate', 'decide', 'decisions']);
     for (const t of tools.tools) expect(t.inputSchema.type).toBe('object');
 
     const resources = await client.listResources();

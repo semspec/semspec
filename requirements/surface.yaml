@@ -55,11 +55,14 @@ mcp-tool:
   slice: req-context-slice
   coverage: req-coverage-query
   diff: req-graph-diff
+  decide: req-decision-request
+  decisions: req-decision-request
 mcp-resource:
   "semspec://<graph>/profile": req-mcp-resources
   "semspec://<graph>/vocabularies": req-mcp-resources
 profile-key:
   crossLinks: req-cross-links
+  decisions: req-decision-record
   deliverables: req-deliverables
   embedded: req-embedded-nodes
   fieldFilters: req-spec-options

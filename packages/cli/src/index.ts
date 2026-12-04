@@ -50,6 +50,7 @@ import { deliverablesInputs, formatDeliverables, parseDeliverablesArgs } from '.
 import { loadInputs, loadProfile } from './inputs';
 import { readInput } from './input';
 import { Channel, watchFiles } from './live';
+import { decisionStore } from './decisions';
 import { mcpLoader } from './mcp';
 import { beginTestRecord, collectTestRecord } from './test-record';
 import { renderPage } from './page';
@@ -556,7 +557,7 @@ export async function run(rawArgv: string[]): Promise<number> {
       // Stdout carries only protocol messages. The command writes everything else to stderr.
       const loader = mcpLoader(flags, exclude);
       loader().warnings.forEach((w) => console.error(`warning: ${w}`));
-      await serveStdio({ version: buildInfo().version, loader });
+      await serveStdio({ version: buildInfo().version, loader, store: decisionStore() });
       return 0;
     }
     if (command === 'build') {

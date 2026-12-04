@@ -427,6 +427,76 @@
         }
       }
     },
+    "decisions": {
+      "type": "object",
+      "description": "Decisions on the go. An agent asks for a decision through the MCP tool decide. The rules route the decision to the agent or to a person. Each answer becomes a decision node of the graph.",
+      "required": ["kind", "log", "folder", "links"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string", "minLength": 1, "description": "The kind of the decision nodes. It must be a kind of the profile." },
+        "log": { "type": "string", "minLength": 1, "description": "The path of the event log, relative to the folder of the profile file. The log is a JSON Lines file. It must stay inside that folder." },
+        "folder": { "type": "string", "minLength": 1, "description": "The folder of the decision node files, relative to the graph folder. It must stay inside the graph folder." },
+        "links": { "type": "string", "minLength": 1, "description": "The link field of a decision node that names the nodes the decision concerns. It must be one of the links of the profile." },
+        "fields": {
+          "type": "object",
+          "description": "The names of the node fields that an answer writes. A name that is left out has its default.",
+          "additionalProperties": false,
+          "properties": {
+            "options": { "type": "string", "minLength": 1, "description": "The options. The default is options." },
+            "choice": { "type": "string", "minLength": 1, "description": "The id of the chosen option, or the answer as text. The default is choice." },
+            "reason": { "type": "string", "minLength": 1, "description": "The reason of the answer. The default is reason." },
+            "takenBy": { "type": "string", "minLength": 1, "description": "Who took the decision: agent or person. The default is takenBy." },
+            "by": { "type": "string", "minLength": 1, "description": "The name of the agent or of the person that took the decision. The default is by." },
+            "at": { "type": "string", "minLength": 1, "description": "The time of the answer. The default is at." },
+            "askedBy": { "type": "string", "minLength": 1, "description": "The agents that asked. The default is askedBy." },
+            "decisionKind": { "type": "string", "minLength": 1, "description": "The kind of the decision that the request states. The default is decisionKind." }
+          }
+        },
+        "routing": {
+          "type": "array",
+          "description": "The routing rules. The first rule that matches a decision routes it. A decision that no rule matches goes to a person.",
+          "items": {
+            "type": "object",
+            "required": ["match", "to"],
+            "additionalProperties": false,
+            "properties": {
+              "match": {
+                "type": "object",
+                "description": "The parts of a match. Every part that is present must hold.",
+                "minProperties": 1,
+                "additionalProperties": false,
+                "properties": {
+                  "kind": { "type": "string", "minLength": 1, "description": "The kind of decision that the request states." },
+                  "field": {
+                    "type": "object",
+                    "required": ["name", "value"],
+                    "additionalProperties": false,
+                    "description": "A node that the decision concerns has this value in this field, as text or in a list.",
+                    "properties": { "name": { "type": "string", "minLength": 1 }, "value": { "type": "string" } }
+                  },
+                  "node": { "type": "string", "minLength": 1, "description": "The decision concerns this node or a node below it in the hierarchy." },
+                  "lifecycle": { "type": "string", "minLength": 1, "description": "Every node that the decision concerns is in this lifecycle state." }
+                }
+              },
+              "to": {
+                "description": "agent: the agent takes the decision with its recommendation. person: a named person takes it. role: a named role takes it.",
+                "oneOf": [
+                  { "const": "agent" },
+                  { "type": "object", "required": ["person"], "additionalProperties": false, "properties": { "person": { "type": "string", "minLength": 1 } } },
+                  { "type": "object", "required": ["role"], "additionalProperties": false, "properties": { "role": { "type": "string", "minLength": 1 } } }
+                ]
+              }
+            }
+          }
+        },
+        "marker": {
+          "type": "object",
+          "description": "The codes of the provenance marker for a decision that an agent took and for one that a person took. The profile needs a provenance marker.",
+          "additionalProperties": false,
+          "properties": { "agent": { "type": "string", "minLength": 1 }, "person": { "type": "string", "minLength": 1 } }
+        }
+      }
+    },
     "deliverables": {
       "type": "object",
       "description": "What a task on a node of a kind must deliver, by kind id. The check command, the gaps tool and the slice report what a node misses.",

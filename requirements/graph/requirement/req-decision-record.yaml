@@ -1,8 +1,6 @@
 id: req-decision-record
 kind: requirement
 title: Keep each answer as a decision node
-state: draft
-priority: next
 statement: "Each answered decision becomes a decision node of the graph of its project, with the question, the options, the choice, the reason, who took it and when, and links to the nodes it concerns."
 capabilities:
   - cap-decisions
@@ -11,10 +9,61 @@ area:
 acceptance:
   - id: node
     text: "An answer writes a decision node in the kind and the fields that the profile names for decisions, with the provenance of the answer."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions.test.ts
+        name: "builds the decision node in the kind and the fields that the profile names, with the provenance of the answer"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "writes the node file of a decision that the agent took into the folder of the graph"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "answers an open decision of a person and writes the node file"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "refuses a path outside its root and an id that is not safe as a file name"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "refuses a graph that is 1 file and writes nothing"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "serves the tools through a store with a clock that the caller sets"
+      - type: unit
+        file: test/decisions-mcp.test.ts
+        name: "refuses a decision node that is not valid and records nothing"
   - id: links
     text: "The decision node links to the nodes it concerns, so the explorer, the slice and the change report show it with them."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions.test.ts
+        name: "links the decision node to the nodes it concerns and passes the check of the graph"
+      - type: unit
+        file: test/decisions-mcp.test.ts
+        name: "lets an agent ask, a rule route, a person answer, and the graph show both decision nodes"
   - id: history
     text: "The decisions that an agent took itself are kept too, so a person can review them later and turn one into a decision of a person."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "keeps the decisions that the agent took in the log and in the graph, and a person replaces the answer"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "appends the events to a JSON Lines log, 1 line for each event, and reads them in order"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "names the line of a log that is not valid"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "writes nothing when the answer of a person is not valid"
+      - type: unit
+        file: test/decisions.test.ts
+        name: "replaces the answer of the agent by the answer of a person and keeps the old one in the history"
+      - type: unit
+        file: test/decisions.test.ts
+        name: "checks the answer of a person: the decision, the name and 1 of the choice and the other text"
+      - type: unit
+        file: test/decisions.test.ts
+        name: "reads an event of the log only when it has the parts that the fold needs"

@@ -1,8 +1,6 @@
 id: req-decision-routing
 kind: requirement
 title: Route a decision by its kind
-state: draft
-priority: next
 statement: "The project states rules that route a decision by its kind, its area or the nodes it concerns: the agent takes it with its recommendation, or a named person or role must take it."
 rationale: "Most decisions on the go are small. A person must see only the ones that need a person, and the project decides which ones those are."
 capabilities:
@@ -12,10 +10,43 @@ area:
 acceptance:
   - id: rules
     text: "The profile or the workspace holds routing rules. A rule matches a decision by kind, area, a node or a lifecycle state, and routes it to the agent or to a person or role."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions.test.ts
+        name: "matches a rule by the kind of the decision"
+      - type: unit
+        file: test/decisions.test.ts
+        name: "matches a rule by a field of a concerned node, as text or in a list"
+      - type: unit
+        file: test/decisions.test.ts
+        name: "matches a rule by a node or a node below it in the hierarchy"
+      - type: unit
+        file: test/decisions.test.ts
+        name: "matches a rule by the lifecycle state of every concerned node"
+      - type: unit
+        file: test/decisions.test.ts
+        name: "needs every part of 1 match and takes the first rule that matches"
+      - type: unit
+        file: test/decisions.test.ts
+        name: "checks the key decisions of the profile"
+      - type: unit
+        file: test/decisions.test.ts
+        name: "keeps a path inside its root when it is not empty, not absolute and has no parent part"
   - id: self
     text: "A decision that a rule routes to the agent is taken with the recommended option at once, recorded as taken by the agent, and shown to people only in the history."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions.test.ts
+        name: "answers a decision that a rule routes to the agent at once with the recommended option and its reason"
+      - type: unit
+        file: test/decisions-mcp.test.ts
+        name: "answers at once and writes the node when a rule routes the decision to the agent"
   - id: default
     text: "A decision that no rule matches goes to a person, so a new kind of decision is never taken in silence."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions.test.ts
+        name: "routes a decision that no rule matches to a person"

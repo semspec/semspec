@@ -144,6 +144,54 @@ export interface DeliverableSpec {
 
 export type StatusTone = 'good' | 'warn' | 'bad';
 
+// The settings of the decisions that an agent asks for. See decisions.ts.
+// `match` holds the parts of 1 routing rule. Every part that is present must hold.
+export interface DecisionMatch {
+  // The kind of decision that the request states.
+  kind?: string;
+  // A node that the decision concerns has this value in this field, as text or in a list.
+  field?: { name: string; value: string };
+  // The decision concerns this node or a node below it in the hierarchy.
+  node?: string;
+  // Every node that the decision concerns is in this lifecycle state.
+  lifecycle?: string;
+}
+
+export type DecisionTo = 'agent' | { person: string } | { role: string };
+
+export interface DecisionRule {
+  match: DecisionMatch;
+  to: DecisionTo;
+}
+
+// The names of the node fields that the answer of a decision writes. A name that is left out has the default of DEFAULT_DECISION_FIELDS.
+export interface DecisionFieldNames {
+  options?: string;
+  choice?: string;
+  reason?: string;
+  takenBy?: string;
+  by?: string;
+  at?: string;
+  askedBy?: string;
+  decisionKind?: string;
+}
+
+export interface DecisionsSpec {
+  // The kind of the decision nodes. It is a kind of the profile.
+  kind: string;
+  // The event log, relative to the folder of the profile file.
+  log: string;
+  // The folder of the node files, relative to the graph folder.
+  folder: string;
+  // The link field of the decision node that names the nodes the decision concerns. It is one of `links`.
+  links: string;
+  fields?: DecisionFieldNames;
+  // The first rule that matches a decision routes it. A decision that no rule matches goes to a person.
+  routing?: DecisionRule[];
+  // The marker codes of the provenance of a decision node, when the profile has a provenance marker.
+  marker?: { agent?: string; person?: string };
+}
+
 // A filter on a list field or a text field of a node.
 export interface FieldFilterSpec {
   field: string;
@@ -367,6 +415,8 @@ export interface Profile {
   // The layout of the Graph and Cards views. `groupEdge` names the edge whose target is the container of its source.
   // `groupBy: 'parents'` nests each node in the parent that the parents rule of its kind picks. It wins over `groupEdge`.
   layout?: ProfileLayout;
+  // The decisions that an agent asks for through the MCP server. See `DecisionsSpec`.
+  decisions?: DecisionsSpec;
 }
 
 // A graph is a list of nodes. Each node has an id, a kind and any other fields.

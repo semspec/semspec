@@ -3,7 +3,7 @@
 // The tools of the MCP server. Each tool maps its input to 1 function of the core.
 import Ajv from 'ajv/dist/2020.js';
 import { parse } from 'yaml';
-import { DEFAULT_LIMIT, QueryError, TONES, coverage, coverageMarkdown, describeSchema, diffGraphs, diffMarkdown, gaps, graphById, impact, indexGraphs, kindSchemas, nodeDetail, searchSemantic, SEARCH_MODES, slice, sliceMarkdown, DEFAULT_SLICE_BUDGET, MAX_SLICE_DEPTH, trace, validateNode, walk, MAX_WALK_DEPTH, type GraphIndex, type Graph, type StatusTone, type StatusSource, type SearchMode, type SearchResult, type SemanticSource, type Model, type Profile } from '@semspec/core';
+import { DECISION_STATUSES, DEFAULT_LIMIT, QueryError, TONES, decisionNode, decisionNodeProblems, foldDecisions, planDecisionRequest, coverage, coverageMarkdown, describeSchema, diffGraphs, diffMarkdown, gaps, graphById, impact, indexGraphs, kindSchemas, nodeDetail, searchSemantic, SEARCH_MODES, slice, sliceMarkdown, DEFAULT_SLICE_BUDGET, MAX_SLICE_DEPTH, trace, validateNode, walk, MAX_WALK_DEPTH, type Decision, type DecisionEvent, type DecisionOption, type DecisionRequest, type DecisionStatus, type GraphIndex, type Graph, type StatusTone, type StatusSource, type SearchMode, type SearchResult, type SemanticSource, type Model, type Profile } from '@semspec/core';
 
 // A graph as the loader returns it. `graph` is the raw graph, and `profile` is the profile with its vocabulary files read.
 export interface LoadedGraph {
@@ -16,6 +16,19 @@ export interface LoadedGraph {
   embedding?: SemanticSource;
   // Reads the raw graph at a git revision of the repository of the graph. Missing when the server cannot read a base version.
   readBase?: (revision: string) => { graph: Graph; warnings: string[] };
+  // Where the graph and its profile are. The decision store needs it. Missing when the loader does not know it.
+  location?: { graphPath: string; profileDir: string };
+}
+
+// What the decision tools need from the outside. The cli implements it with files. The tools do no file I/O.
+export interface DecisionStore {
+  // The time of now, as an ISO 8601 text.
+  now(): string;
+  // The events of the decision log of a graph, in the order of the log.
+  read(graph: LoadedGraph): DecisionEvent[];
+  // Appends events to the log. With `node`, it writes the decision node first.
+  // It refuses before any write when the graph cannot take node files.
+  append(graph: LoadedGraph, events: DecisionEvent[], node?: { id: string; data: Record<string, unknown> }): void;
 }
 
 export interface Loaded {
@@ -34,7 +47,7 @@ interface Tool {
   description: string;
   inputSchema: Record<string, unknown>;
   // A tool that calls a model returns a promise. All others return the answer.
-  run(loaded: Loaded, graphs: GraphIndex[], args: Record<string, unknown>): unknown;
+  run(loaded: Loaded, graphs: GraphIndex[], args: Record<string, unknown>, store?: DecisionStore): unknown;
 }
 
 const graphProp = { type: 'string', description: 'The id of the graph in the workspace. The default is the first graph.' };
@@ -84,6 +97,66 @@ function schemaProblems(profile: Profile, node: Record<string, unknown>): string
   const check = new Ajv({ allErrors: true, strict: false }).compile(schema);
   if (check(node)) return [];
   return (check.errors ?? []).map((e) => `The node${e.instancePath} ${e.message}`);
+}
+
+
+const NO_DECISIONS = (id: string) => `The profile of the graph "${id}" has no key "decisions", so the decision tools are off. Add the key "decisions" to the profile to turn them on. See docs/guide/decisions.md.`;
+
+function decisionStoreOf(store: DecisionStore | undefined): DecisionStore {
+  if (!store) throw new QueryError('This server has no decision store, so the decision tools are off.');
+  return store;
+}
+
+// The graph of a decision tool: it needs the key "decisions" in its profile.
+function decisionGraph(loaded: Loaded, graphs: GraphIndex[], id: string | undefined) {
+  const g = graphById(graphs, id);
+  const source = loaded.graphs.find((x) => x.id === g.id)!;
+  if (!source.profile.decisions) throw new QueryError(NO_DECISIONS(g.id));
+  return { g, source, spec: source.profile.decisions };
+}
+
+function objectList(args: Record<string, unknown>, name: string): Record<string, unknown>[] {
+  const v = args[name];
+  if (!Array.isArray(v) || v.some((x) => typeof x !== 'object' || x === null || Array.isArray(x))) throw new QueryError(`The input "${name}" must be a list of objects.`);
+  return v as Record<string, unknown>[];
+}
+
+function requestOf(args: Record<string, unknown>): DecisionRequest {
+  const options: DecisionOption[] = objectList(args, 'options').map((o) => {
+    if (typeof o.id !== 'string' || typeof o.label !== 'string' || (o.description !== undefined && typeof o.description !== 'string')) throw new QueryError('Each option needs an "id" and a "label" as text. A "description" is optional.');
+    return { id: o.id, label: o.label, ...(o.description ? { description: o.description } : {}) };
+  });
+  const rec = args.recommended;
+  if (typeof rec !== 'object' || rec === null || Array.isArray(rec) || typeof (rec as Record<string, unknown>).option !== 'string' || typeof (rec as Record<string, unknown>).reason !== 'string') {
+    throw new QueryError('The input "recommended" must be an object with "option" (the id of an option) and "reason" as text.');
+  }
+  if (typeof args.blocking !== 'boolean') throw new QueryError('The input "blocking" is required. It must be true or false.');
+  return {
+    agent: text(args, 'agent', true)!,
+    question: text(args, 'question', true)!,
+    options,
+    recommended: { option: (rec as Record<string, string>).option, reason: (rec as Record<string, string>).reason },
+    concerns: list(args, 'concerns') ?? [],
+    kind: text(args, 'kind', false),
+    blocking: args.blocking,
+    meanwhile: text(args, 'meanwhile', false),
+  };
+}
+
+// 1 decision as the tools show it. A list leaves out the fields that only 1 decision needs.
+function decisionView(graph: string, d: Decision, full: boolean) {
+  return {
+    graph,
+    id: d.id,
+    status: d.status,
+    question: d.question,
+    ...(d.kind ? { kind: d.kind } : {}),
+    concerns: d.concerns,
+    askedBy: d.askedBy,
+    ...(d.route ? { route: d.route } : {}),
+    ...(d.answer ? { answer: d.answer } : {}),
+    ...(full ? { options: d.options, recommended: d.recommended, blocking: d.blocking, ...(d.meanwhile ? { meanwhile: d.meanwhile } : {}), askedAt: d.askedAt, history: d.history } : {}),
+  };
 }
 
 export const TOOLS: Tool[] = [
@@ -318,12 +391,91 @@ export const TOOLS: Tool[] = [
       return { graph: g.id, valid: errors.length === 0, errors, warnings: found.warnings };
     },
   },
+  {
+    name: 'decide',
+    description:
+      'Ask for a decision and go on with other work. The tool records an open decision with the question, the options, your recommendation and the nodes it concerns. The rules of the profile route it: a decision that a rule routes to the agent is answered at once with your recommendation, and every other decision waits for a person. The answer has the id, the status (open or answered), the route and "joined". A request with the same question about the same nodes joins the open decision. A request for an answered decision returns the answer and records nothing. Read the answer later with the tool decisions. The profile needs the key "decisions".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        agent: { type: 'string', description: 'The name of the agent that asks.' },
+        question: { type: 'string', description: 'The question.' },
+        options: {
+          type: 'array',
+          minItems: 2,
+          items: { type: 'object', properties: { id: { type: 'string', description: 'The id of the option. Each option has its own id.' }, label: { type: 'string' }, description: { type: 'string' } }, required: ['id', 'label'], additionalProperties: false },
+          description: 'The options. A decision needs 2 or more.',
+        },
+        recommended: { type: 'object', properties: { option: { type: 'string', description: 'The id of the recommended option.' }, reason: { type: 'string' } }, required: ['option', 'reason'], additionalProperties: false, description: 'The option that you recommend, with the reason.' },
+        concerns: { type: 'array', items: { type: 'string' }, description: 'The ids of the nodes that the decision concerns. The default is none.' },
+        kind: { type: 'string', description: 'The kind of the decision. The routing rules can match it.' },
+        blocking: { type: 'boolean', description: 'True when the decision blocks your work.' },
+        meanwhile: { type: 'string', description: 'What you do while the decision is open. It is required when "blocking" is true.' },
+        graph: graphProp,
+      },
+      required: ['agent', 'question', 'options', 'recommended', 'blocking'],
+      additionalProperties: false,
+    },
+    run: (loaded, graphs, args, store) => {
+      const log = decisionStoreOf(store);
+      const { g, source, spec } = decisionGraph(loaded, graphs, text(args, 'graph', false));
+      const request = requestOf(args);
+      const time = log.now();
+      const plan = planDecisionRequest(source.profile, spec, g.index, log.read(source), request, time);
+      const taken = plan.created && plan.decision.status === 'answered';
+      let node: { id: string; data: Record<string, unknown> } | undefined;
+      if (taken) {
+        const data = decisionNode(source.profile, spec, plan.decision, g.index);
+        const problems = decisionNodeProblems(source.graph, source.profile, spec, data, time.slice(0, 10));
+        if (problems.length) throw new QueryError(`The decision node of "${plan.id}" is not valid, so the tool records nothing. ${problems.join(' ')}`);
+        node = { id: plan.id, data };
+      }
+      if (plan.events.length) log.append(source, plan.events, node);
+      return { graph: g.id, id: plan.id, status: plan.decision.status, route: plan.decision.route, joined: plan.joined, ...(plan.decision.answer ? { answer: plan.decision.answer } : {}) };
+    },
+  },
+  {
+    name: 'decisions',
+    description:
+      'Read decisions. With "id", return 1 decision with its options, its route, its answer and the answers that it replaced. Without "id", list the decisions, newest first. The list shows who took each answered decision: the agent or a person. Filter the list by "agent" (an agent that asked), "status" (open or answered) and "graph". The list covers all graphs that have the key "decisions" unless "graph" is set.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'The id of 1 decision. The answer is then that decision.' },
+        agent: { type: 'string', description: 'Return only the decisions that this agent asked.' },
+        status: { type: 'string', enum: DECISION_STATUSES, description: 'Return only the decisions with this status.' },
+        graph: { type: 'string', description: 'The id of 1 graph. The default is all graphs that have the key "decisions".' },
+        limit: limitProp,
+      },
+      additionalProperties: false,
+    },
+    run: (loaded, graphs, args, store) => {
+      const log = decisionStoreOf(store);
+      const graphId = text(args, 'graph', false);
+      const status = text(args, 'status', false) as DecisionStatus | undefined;
+      if (status !== undefined && !DECISION_STATUSES.includes(status)) throw new QueryError(`The input "status" must be one of: ${DECISION_STATUSES.join(', ')}.`);
+      const wanted = graphId === undefined ? loaded.graphs.filter((x) => x.profile.decisions) : [decisionGraph(loaded, graphs, graphId).source];
+      if (!wanted.length) throw new QueryError(`No graph has the key "decisions" in its profile, so the decision tools are off. Add the key to a profile. See docs/guide/decisions.md.`);
+      const all = wanted.flatMap((x) => foldDecisions(log.read(x)).map((d) => ({ graph: x.id, d })).reverse());
+      const id = text(args, 'id', false);
+      if (id !== undefined) {
+        const found = all.find((x) => x.d.id === id);
+        if (!found) throw new QueryError(`Unknown decision "${id}"${graphId === undefined ? '' : ` in the graph "${graphId}"`}.`);
+        return decisionView(found.graph, found.d, true);
+      }
+      const agent = text(args, 'agent', false);
+      const picked = all.filter((x) => (status === undefined || x.d.status === status) && (agent === undefined || x.d.askedBy.includes(agent)));
+      const limit = whole(args, 'limit', DEFAULT_LIMIT, MAX_LIMIT);
+      return { total: picked.length, decisions: picked.slice(0, limit).map((x) => decisionView(x.graph, x.d, false)), ...(picked.length > limit ? { truncated: { decisions: picked.length - limit } } : {}) };
+    },
+  },
 ];
 
 // Runs a tool on freshly loaded inputs. It throws a QueryError, or the error of the loader, with a message for the caller.
-export function callTool(loader: Loader, name: string, args: Record<string, unknown> = {}): unknown {
+// `store` serves the decision tools. A server with no store answers them with an error.
+export function callTool(loader: Loader, name: string, args: Record<string, unknown> = {}, store?: DecisionStore): unknown {
   const tool = TOOLS.find((t) => t.name === name);
   if (!tool) throw new QueryError(`Unknown tool "${name}". The tools are: ${TOOLS.map((t) => t.name).join(', ')}.`);
   const loaded = loader();
-  return tool.run(loaded, indexGraphs(loaded.graphs), args);
+  return tool.run(loaded, indexGraphs(loaded.graphs), args, store);
 }
