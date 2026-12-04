@@ -13,13 +13,17 @@ area:
 acceptance:
   - id: declare
     text: "An idiom node lists relations, each with a name, a target idiom and a fact. The profile names the label of the reverse direction, and the view draws both directions from the 1 declaration."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: typed-facts
     text: "A fact is a typed pattern of the syntax tree, not a text of code. The types are a call of a named member with an argument that is a new instance, a member or a type of a target kind; a new instance of a target kind; a call of a method on an element of a target kind, also through a value that a call returns; a method parameter typed with a target kind; a constructor parameter typed with a target kind; extends or implements; a field of a target kind; and an import. A name matches through imports and aliases."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: fact-source
     text: "A relation can read its fact from files outside the selector of its kind, such as a generated registry, by its own path globs. Those files give relations and no nodes, and the default exclude of generated files does not apply to them."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: as-constraint
     text: "A relation can be a constraint of its idiom, with a rule such as only or never. The view and the check then use the same rule, and a broken relation is a violation in both."
-    status: open
+    status: partial
+    note: "Not built yet."

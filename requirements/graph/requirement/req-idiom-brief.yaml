@@ -12,7 +12,9 @@ area:
 acceptance:
   - id: slice
     text: "The slice of a node names each idiom that applies to the components or the code of the node, with the path and symbol of the exemplar and the list of constraints."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: mcp
     text: "The MCP tool idiom returns the idiom of a code kind or of a file path, with its exemplar, its constraints and its open variants."
-    status: open
+    status: partial
+    note: "Not built yet."

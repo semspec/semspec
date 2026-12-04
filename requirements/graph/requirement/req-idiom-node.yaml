@@ -12,16 +12,21 @@ area:
 acceptance:
   - id: role
     text: "The profile gives a node kind the role idiom and names the fields of the selector, the exemplar, the constraints and the variants. Semspec knows no idiom by name."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: exemplar
     text: "The exemplar names a file and a symbol of the repository. The check fails when the file or the symbol does not exist, or when the exemplar breaks a constraint of its own idiom."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: constraints
     text: "The constraints are the parts of the idiom, as the conditions are the parts of a requirement, so each constraint has an id, a status, checks and evidence. A constraint has a type and its values. The types are a required annotation or base type, a name pattern, the package or folder of the element, the allowed dependencies by layer or by code kind, a member that must exist or must not exist, a companion file that must exist next to the element, such as a stories file next to a page or a test file next to a module, and a largest size."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: variants
     text: "A variant allows a deviation from a constraint for named elements, with a reason and an expiry date. An expired variant no longer allows the deviation."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: links
     text: "An idiom links to the decisions it realizes and to the components it constrains, with edges of the profile."
-    status: open
+    status: partial
+    note: "Not built yet."
