@@ -11,19 +11,25 @@ area:
 acceptance:
   - id: policy
     text: "The profile states for each kind that needs a sign-off the number of sign-offs and, optionally, the roles that must be among them."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: roles
     text: "The reviewers file gives each reviewer 1 or more roles, and a change of a role is a change of the reviewers file under the same review rule."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: distinct
     text: "The sign-offs of a node count only once for each person, so 1 person cannot meet a policy of 2 sign-offs alone, even with 2 keys."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: states
     text: "A node is signed off when its policy is met, partly signed off with a count such as 1 of 2 while it is not, and out of date when its fingerprint changed after any of its sign-offs."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: all-outdated
     text: "A change of the fingerprint makes all earlier sign-offs of the node out of date, so each person signs off again."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: review-slots
     text: "The Review view shows who signed off a node and which roles are still missing, and offers a node to a person only when the sign-off of that person counts for the policy."
-    status: open
+    status: partial
+    note: "Not built yet."
