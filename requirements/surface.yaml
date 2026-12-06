@@ -75,6 +75,7 @@ profile-key:
   layout: req-layouts
   provenance: req-provenance
   refs: req-refs-list
+  rules: req-profile-rules
   search: req-search-synonyms
   signoff: req-signoff-attribute
   spec: req-spec-presets

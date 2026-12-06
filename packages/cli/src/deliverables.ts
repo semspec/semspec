@@ -43,9 +43,18 @@ export function deliverablesInputs(args: DeliverablesArgs): { result: Deliverabl
 
 // The findings as lines of text for a person.
 export function formatDeliverables(result: DeliverableReport, withGraph: boolean): string {
-  if (!result.findings.length) return `No missing deliverable in ${result.nodes} node(s).`;
-  const lines = result.findings.map((f) => `${withGraph ? `${f.graph}:` : ''}${f.node}: ${f.message}`);
-  const nodes = new Set(result.findings.map((f) => `${f.graph}:${f.node}`)).size;
-  lines.push(`${result.findings.length} missing deliverable(s) in ${nodes} of ${result.nodes} node(s).`);
+  const name = (graph: string, node: string) => `${withGraph ? `${graph}:` : ''}${node}`;
+  const lines: string[] = [];
+  if (!result.findings.length) lines.push(`No missing deliverable in ${result.nodes} node(s).`);
+  else {
+    lines.push(...result.findings.map((f) => `${name(f.graph, f.node)}: ${f.message}`));
+    const nodes = new Set(result.findings.map((f) => `${f.graph}:${f.node}`)).size;
+    lines.push(`${result.findings.length} missing deliverable(s) in ${nodes} of ${result.nodes} node(s).`);
+  }
+  const rules = result.rules ?? [];
+  if (rules.length) {
+    lines.push(...rules.map((f) => `${name(f.graph, f.node)}: ${f.message}`));
+    lines.push(`${rules.length} finding(s) of rules.`);
+  }
   return lines.join('\n');
 }

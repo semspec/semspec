@@ -96,7 +96,7 @@ The details panel of a node that comes from a file has a Source section. It show
 
 ## Check
 
-`semspec check` reads the graph, or all graphs of a workspace, with the rules of `build`. It also fails on the gaps that the profile key `gates.fail` lists. See [Gates](../guide/gates.md) for the gap kinds, the hooks and a CI example.
+`semspec check` reads the graph, or all graphs of a workspace, with the rules of `build`. It also fails on the gaps that the profile key `gates.fail` lists. A gap kind is a built-in gate kind or the id of a rule of the profile key `rules`. A finding of a rule that `gates.fail` does not list is a warning. See [Gates](../guide/gates.md) for the gap kinds, the hooks and a CI example, and [Rules](../guide/rules.md) for the rules.
 
 | Option | Meaning |
 | --- | --- |
@@ -148,10 +148,10 @@ semspec deliverables --workspace <file> [--in <graph>] [--scope <id>] [--kind <k
 | `--scope <id>` | Keep only the node and the nodes in its scope. |
 | `--kind <kind>` | Keep only nodes of this kind. The option can repeat. A comma separates several kinds. |
 | `--in <graph>` | With `--workspace`: report 1 graph. The default is all graphs. With `--scope`, the default is the first graph. |
-| `--json` | Print `{ "nodes", "findings" }` as 1 line of JSON. A finding has `graph`, `node`, `kind`, `title`, `deliverable`, `item` and `message`. |
+| `--json` | Print `{ "nodes", "findings" }` as 1 line of JSON. A finding has `graph`, `node`, `kind`, `title`, `deliverable`, `item` and `message`. When a rule of the profile has a finding for the nodes of the report, the line also has `rules`: a list of findings with `graph`, `rule`, `node`, `message` and the optional `edge` and `field`. |
 | `--exclude <pattern>` | As for `build`. |
 
-Each finding takes 1 line, `<node id>: <message>`. A workspace finding has the graph id before the node id. A summary line ends the output. The command exits with 0, or with 1 and a message on stderr when an input or an option is not valid. A missing deliverable does not change the exit code. To fail on it, list `missing-deliverable` in `gates.fail` and run `semspec check`.
+Each finding takes 1 line, `<node id>: <message>`. A workspace finding has the graph id before the node id. The findings of the rules of the profile follow, in the same form, and the line `<n> finding(s) of rules.` follows them. A summary line ends the output. The command exits with 0, or with 1 and a message on stderr when an input or an option is not valid. A missing deliverable does not change the exit code. To fail on it, list `missing-deliverable` in `gates.fail` and run `semspec check`.
 
 ## Slice
 

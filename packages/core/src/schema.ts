@@ -51,11 +51,11 @@ function statusProperties(profile: Profile): Record<string, JsonSchema> {
   return props;
 }
 
-// A check is an object. Its type field is an enum when the profile names the types.
+// A check is an object. Its type field is an enum when the profile names at least 1 type.
 function checkProperties(profile: Profile): Record<string, JsonSchema> {
   const checks = profile.checks;
   if (!checks) return {};
-  const type: JsonSchema = checks.types ? { type: 'string', enum: Object.keys(checks.types) } : text;
+  const type: JsonSchema = checks.types && Object.keys(checks.types).length ? { type: 'string', enum: Object.keys(checks.types) } : text;
   return { [checks.field]: { type: 'array', items: { type: 'object', properties: { [checks.typeField]: type }, additionalProperties: true } } };
 }
 

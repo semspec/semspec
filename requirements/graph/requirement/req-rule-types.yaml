@@ -1,8 +1,6 @@
 id: req-rule-types
 kind: requirement
 title: Compose rules from generic rule types
-state: draft
-priority: next
 statement: "Semspec has a small set of rule types that know no term of a project. A rule of the profile gives each type its kinds, edges and fields."
 capabilities:
   - cap-rules
@@ -11,25 +9,120 @@ area:
 acceptance:
   - id: count
     text: "The rule type count checks that the number of picked nodes below each owner node is in a range, for example exactly 1 start state in each state machine."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports an owner with no node as 0 and an owner with 2 nodes as 2"
+      - type: unit
+        file: test/rules.test.ts
+        name: "counts all selected nodes when the rule has no where"
+      - type: unit
+        file: test/rules.test.ts
+        name: "takes min, max and exactly as a range"
   - id: reachable
     text: "The rule type reachable checks that each picked node below an owner node is reachable from a start node along the edges of named kinds."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports a node that no start node reaches along the edges"
+      - type: unit
+        file: test/rules.test.ts
+        name: "follows an edge from its source to its target only"
+      - type: unit
+        file: test/rules.test.ts
+        name: "reaches a node through nodes that the selector does not pick, and only along the named edges"
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports each node of an owner with no start node"
   - id: no-out
     text: "The rule type no-out checks that a picked node has no outgoing edge of a named kind, for example that no transition leaves an end state."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports the edge that leaves a node that holds the value"
+      - type: unit
+        file: test/rules.test.ts
+        name: "allows an outgoing edge of a kind that the rule does not name and of a node that does not hold the value"
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports each edge of each named kind"
   - id: same-owner
     text: "The rule type same-owner checks that the 2 nodes of an edge of a named kind, and the node that a named edge property names, have the same owner node."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports an edge between nodes with 2 owners"
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports a node that an edge property names when its owner is another one"
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports a property that names no node and skips an edge with no such property"
+      - type: unit
+        file: test/rules.test.ts
+        name: "checks only the edges of the rule when it names no property"
   - id: equal
     text: "The rule type equal checks that the 2 nodes of an edge of a named kind hold the same entries in a named field, for example the same payload."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports the entries that only 1 node has"
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports the entries with the same key and different content"
+      - type: unit
+        file: test/rules.test.ts
+        name: "ignores the order of the entries"
+      - type: unit
+        file: test/rules.test.ts
+        name: "compares the whole entry when the rule has no key, and entries that are plain values"
+      - type: unit
+        file: test/rules.test.ts
+        name: "treats a missing field as no entry"
   - id: one-of
     text: "The rule type one-of checks that a picked node holds exactly 1 field of a named set of fields."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports a node that holds none or both of the fields"
+      - type: unit
+        file: test/rules.test.ts
+        name: "counts an empty text and an empty list as no value"
   - id: target-kind
     text: "The rule type target-kind checks that each entry of a named field, or the value of a named edge property, names a node of a named kind."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports an entry of a field that names no node or a node of another kind"
+      - type: unit
+        file: test/rules.test.ts
+        name: "reads an entry that is a plain id"
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports an edge property that names a node of another kind"
+      - type: unit
+        file: test/rules.test.ts
+        name: "skips an edge that has no such property"
   - id: owner
     text: "The owner of a node is the nearest node above it of the owner kind that the rule names, along the parent fields of the profile."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/rules.test.ts
+        name: "is the nearest node above the node of the owner kind"
+      - type: unit
+        file: test/rules.test.ts
+        name: "goes up through nodes of other kinds and prefers the nearer node"
+      - type: unit
+        file: test/rules.test.ts
+        name: "follows every parent field of the kind and takes the first node at the same distance"
+      - type: unit
+        file: test/rules.test.ts
+        name: "gives none for a node with no node of the kind above it, and ends on a cycle"

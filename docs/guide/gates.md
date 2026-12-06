@@ -4,8 +4,8 @@ kind: guide
 title: Gates
 description: Block a change that breaks the graph with semspec check, an agent hook, a pre-commit hook and a CI step.
 order: 8
-related: [cli, profile, specs]
-documents: [feat-harness, cap-gate, req-gate-check, req-gate-hooks, req-deliverables, req-spec-check, req-coverage-query, req-graph-diff, req-graph-diff-view]
+related: [cli, profile, specs, rules]
+documents: [feat-harness, cap-gate, req-gate-check, req-gate-hooks, req-deliverables, req-spec-check, req-coverage-query, req-graph-diff, req-graph-diff-view, req-profile-rules]
 ---
 The command `semspec check` reads the graph and the profile with the rules of `build`. It exits with a code that a hook or a CI step can use. The examples on this page are copies for your project. Semspec installs none of them.
 
@@ -55,8 +55,9 @@ gates:
 | `missing-deliverable` | A node that misses a deliverable that the profile key `deliverables` states for its kind. One finding for each missing item. See [The profile](../reference/profile.md#deliverables). |
 | `outdated-signoff` | A sign-off entry whose fingerprint differs from the fingerprint of its node. One finding for each entry. See [Sign off a node](signoff.md). |
 | `no-signoff` | A node of a kind that the profile key `signoff` names, with no sign-off entry. See [Sign off a node](signoff.md). |
+| a rule id | A finding of a rule of the profile key `rules`. The rule id is the gate kind. Without this gate, the finding is a warning. See [Rules](rules.md). |
 
-These are the same gaps as the MCP tool `gaps`. `semspec deliverables` lists the missing deliverables with no gate. In a workspace, each graph uses the `gates` of its own profile.
+These are the same gaps as the MCP tool `gaps`, except the rule findings, which the MCP tool `validate` and `semspec deliverables` show. `semspec deliverables` lists the missing deliverables and the rule findings with no gate. In a workspace, each graph uses the `gates` of its own profile.
 
 ## The coverage gate
 
