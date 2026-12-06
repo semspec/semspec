@@ -164,7 +164,11 @@ const sameOwner: Check<SameOwnerRule> = (c, r, add) => {
       const theirs = other && ownerIn(c, other.id, kind);
       if (!other || theirs?.id !== mine?.id) add({ node: n.id, edge: edgeOf(e), detail: `The edge "${e.k}" from "${e.s}" to "${e.t}" joins nodes with different owners of the kind "${kind}": ${ownerName(mine)} and ${ownerName(theirs || undefined)}.` });
       const named = e.p?.[r.property ?? ''];
-      if (typeof named !== 'string') continue;
+      if (named === undefined) continue;
+      if (typeof named !== 'string') {
+        add({ node: n.id, edge: edgeOf(e), field: r.property, detail: `The property "${r.property}" of ${edgeText(e)} has a value that is not a node id.` });
+        continue;
+      }
       const node = c.byId.get(named);
       const third = node && ownerIn(c, node.id, kind);
       if (!node) add({ node: n.id, edge: edgeOf(e), field: r.property, detail: `The property "${r.property}" of ${edgeText(e)} names "${named}", which is not a node.` });
@@ -184,16 +188,26 @@ const equal: Check<EqualRule> = (c, r, add) => {
     const m = new Map<string, unknown>();
     for (const entry of entriesOf(n, r.field)) {
       const id = r.key !== undefined && isObject(entry) && entry[r.key] !== undefined ? String(entry[r.key]) : isObject(entry) || Array.isArray(entry) ? propsKey(entry as Record<string, unknown>) : String(entry);
-      m.set(id, entry);
+      if (m.has(id)) twice.get(n.id)!.add(id);
+      else m.set(id, entry);
     }
     return m;
   };
+  // The identities that a node holds in 2 entries. The result would depend on the order of the entries, so each is a finding.
+  const twice = new Map(c.model.nodes.map((n) => [n.id, new Set<string>()]));
+  const reported = new Set<string>();
   for (const n of selected(c, r.select)) {
     for (const e of (c.out.get(n.id) ?? []).filter((x) => x.k === r.edge)) {
       const other = c.byId.get(e.t);
       if (!other) continue;
       const a = table(n);
       const b = table(other);
+      const repeated = [n, other].filter((x) => twice.get(x.id)!.size && !reported.has(x.id));
+      for (const x of repeated) {
+        reported.add(x.id);
+        add({ node: x.id, edge: edgeOf(e), field: r.field, detail: `The field "${r.field}" of the node "${x.id}" holds more than 1 entry with the identity ${quote([...twice.get(x.id)!])}.` });
+      }
+      if (twice.get(n.id)!.size || twice.get(other.id)!.size) continue;
       const onlyA = [...a.keys()].filter((k) => !b.has(k));
       const onlyB = [...b.keys()].filter((k) => !a.has(k));
       const differ = [...a.keys()].filter((k) => b.has(k) && propsKey(a.get(k) as Record<string, unknown>) !== propsKey(b.get(k) as Record<string, unknown>));

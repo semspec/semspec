@@ -50,7 +50,7 @@ acceptance:
         file: test/rules.test.ts
         name: "reports each edge of each named kind"
   - id: same-owner
-    text: "The rule type same-owner checks that the 2 nodes of an edge of a named kind, and the node that a named edge property names, have the same owner node."
+    text: "The rule type same-owner checks that the 2 nodes of an edge of a named kind, and the node that a named edge property names, have the same owner node. A value of that property that is not a node id is a finding."
     status: verified
     tests:
       - type: unit
@@ -64,9 +64,12 @@ acceptance:
         name: "reports a property that names no node and skips an edge with no such property"
       - type: unit
         file: test/rules.test.ts
+        name: "reports a property whose value is not a text"
+      - type: unit
+        file: test/rules.test.ts
         name: "checks only the edges of the rule when it names no property"
   - id: equal
-    text: "The rule type equal checks that the 2 nodes of an edge of a named kind hold the same entries in a named field, for example the same payload."
+    text: "The rule type equal checks that the 2 nodes of an edge of a named kind hold the same entries in a named field, for example the same payload. A field that holds 2 entries with the same identity is a finding."
     status: verified
     tests:
       - type: unit
@@ -78,6 +81,9 @@ acceptance:
       - type: unit
         file: test/rules.test.ts
         name: "ignores the order of the entries"
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports a field that holds 2 entries with the same identity, whatever the order"
       - type: unit
         file: test/rules.test.ts
         name: "compares the whole entry when the rule has no key, and entries that are plain values"

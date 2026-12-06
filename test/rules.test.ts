@@ -282,6 +282,15 @@ describe.each(VARIANTS)('the rule engine with the %s names', (_label, n) => {
       expect(found(n, { set: { a1: { [n.edge]: [{ id: 'a2' }] } } }, 'same')).toEqual([]);
     });
 
+    it('reports a property whose value is not a text', () => {
+      for (const value of [7, true, { id: 'e1' }]) {
+        const findings = found(n, { set: { a1: { [n.edge]: [{ id: 'a2', [n.prop]: value }] } } }, 'same');
+        expect(findings).toHaveLength(1);
+        expect(findings[0]).toMatchObject({ node: 'a1', field: n.prop });
+        expect(findings[0].message).toContain('has a value that is not a node id');
+      }
+    });
+
     it('checks only the edges of the rule when it names no property', () => {
       const rules: Rule[] = [{ id: 'same', type: 'same-owner', select: { kind: n.state, owner: n.owner }, edge: n.edge }];
       expect(found(n, { rules, set: { a1: { [n.edge]: [{ id: 'a2', [n.prop]: 'e1' }] } } })).toEqual([]);
@@ -324,6 +333,18 @@ describe.each(VARIANTS)('the rule engine with the %s names', (_label, n) => {
       const plain: Change = { rules, set: { d1: { [n.entries]: ['a', 'b'] }, c1: { [n.entries]: ['b', 'a'] }, d2: { [n.entries]: ['a', 'b'] } } };
       expect(found(n, plain)).toEqual([]);
       expect(found(n, { rules, set: { d1: { [n.entries]: 'a' }, d2: { [n.entries]: ['a'] }, c1: { [n.entries]: ['a'] } } })).toEqual([]);
+    });
+
+    it('reports a field that holds 2 entries with the same identity, whatever the order', () => {
+      const a = entry(n, 'x', 'ty1');
+      const b = entry(n, 'x', 'ty2');
+      for (const list of [[a, b], [b, a]]) {
+        const findings = found(n, { set: { d1: { [n.entries]: list }, c1: { [n.entries]: [b] }, d2: { [n.entries]: [b] } } }, 'same-entries');
+        expect(findings.map((f) => [f.node, f.field])).toEqual([['d1', n.entries]]);
+        expect(findings[0].message).toContain(`The field "${n.entries}" of the node "d1" holds more than 1 entry with the identity "x".`);
+      }
+      const other = found(n, { set: { c1: { [n.entries]: [a, b] } } }, 'same-entries');
+      expect(other.map((f) => f.node)).toEqual(['c1']);
     });
 
     it('treats a missing field as no entry', () => {
