@@ -118,7 +118,9 @@ export interface StatusSpec {
 //   unresolved-link: a link that names a node that is not in the graph.
 //   broken-cross-link: a cross link that names a node that is not in the other graph of the workspace.
 //   missing-deliverable: a node that misses a deliverable that the profile states for its kind.
-export const GATE_KINDS = ['bad-status', 'no-check', 'no-source', 'unplaced', 'unresolved-link', 'broken-cross-link', 'missing-deliverable'] as const;
+//   outdated-signoff: a sign-off whose fingerprint differs from the fingerprint of its node.
+//   no-signoff: a node of a kind that takes a sign-off and has none.
+export const GATE_KINDS = ['bad-status', 'no-check', 'no-source', 'unplaced', 'unresolved-link', 'broken-cross-link', 'missing-deliverable', 'outdated-signoff', 'no-signoff'] as const;
 export type GateKind = (typeof GATE_KINDS)[number];
 export interface GateSpec {
   fail?: GateKind[];
@@ -190,6 +192,47 @@ export interface DecisionsSpec {
   routing?: DecisionRule[];
   // The marker codes of the provenance of a decision node, when the profile has a provenance marker.
   marker?: { agent?: string; person?: string };
+}
+
+// The names of the fields of 1 sign-off entry. A name that is left out has the default of DEFAULT_SIGNOFF_ENTRY_FIELDS.
+export interface SignoffEntryFields {
+  name?: string;
+  email?: string;
+  date?: string;
+  fingerprint?: string;
+}
+
+// The settings of the sign-off of a node. See signoff.ts.
+export interface SignoffSpec {
+  // The kinds that take a sign-off.
+  kinds: string[];
+  // The list field of the node that holds the sign-off entries.
+  field: string;
+  entry?: SignoffEntryFields;
+  fingerprint?: {
+    // The node fields that go into the fingerprint. The default is the statement fields of the profile.
+    fields?: string[];
+    // The text, the id and the checks of each part go into the fingerprint. The default is true.
+    parts?: boolean;
+    // A hash of each test file goes into the evidence part of the fingerprint. The default is false.
+    testFiles?: boolean;
+  };
+}
+
+// A sign-off entry with its state. `current` means the fingerprint of the entry equals the fingerprint of the node.
+export interface SignoffEntryState {
+  name: string;
+  email: string;
+  date: string;
+  fingerprint: string;
+  state: 'current' | 'outdated';
+}
+
+// The sign-offs of a node. `fingerprint` is the fingerprint of the node now. `signed` is true when 1 entry is current.
+export interface NodeSignoff {
+  fingerprint: string;
+  entries: SignoffEntryState[];
+  signed: boolean;
 }
 
 // A filter on a list field or a text field of a node.
@@ -417,6 +460,8 @@ export interface Profile {
   layout?: ProfileLayout;
   // The decisions that an agent asks for through the MCP server. See `DecisionsSpec`.
   decisions?: DecisionsSpec;
+  // The sign-off of a node by a person. See `SignoffSpec`.
+  signoff?: SignoffSpec;
 }
 
 // A graph is a list of nodes. Each node has an id, a kind and any other fields.
@@ -484,6 +529,8 @@ export interface VNode {
   change?: NodeChange;
   // True for a node that the base has and the current graph lacks. The page adds it in the Changes mode.
   removed?: boolean;
+  // The sign-offs of the node with their state. Set only when the profile has the key `signoff` and the kind takes a sign-off.
+  signoff?: NodeSignoff;
 }
 
 // The change of a node against a base: new, changed or removed. A node that is not in the diff is unchanged.

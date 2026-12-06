@@ -5,7 +5,7 @@ title: MCP server
 description: The command semspec mcp, its tools and its resources.
 order: 9
 related: [cli, workspace, provenance, vocabularies]
-documents: [req-mcp-serve, req-mcp-read-tools, req-mcp-check-tools, req-mcp-resources, req-navigate-walk, req-navigate-search, req-search-keyword, req-search-synonyms, req-search-context, req-context-slice, req-embed-hybrid, req-coverage-query, req-graph-diff, req-decision-request]
+documents: [req-mcp-serve, req-mcp-read-tools, req-mcp-check-tools, req-mcp-resources, req-navigate-walk, req-navigate-search, req-search-keyword, req-search-synonyms, req-search-context, req-context-slice, req-embed-hybrid, req-coverage-query, req-graph-diff, req-decision-request, req-signoff-attribute]
 ---
 ## Command
 
@@ -109,7 +109,7 @@ Returns 1 node.
 | `id` | Required. The node id. |
 | `graph`, `limit` | As above. |
 
-The answer has `kind`, `title`, `statement`, `lifecycle`, `status` (the own value or the roll-up of the nodes below), `fields`, `parents`, `childCount`, `edges` (`out` and `in`, grouped by edge name, each item with its `note` and `props`), `provenance`, `links` (the links of the node to outside tools, as `{ label, url }`), `crossLinks` and `usedBy` (nodes of other graphs that link to this node). An item of the check edge in `edges.out` has `links` too.
+The answer has `kind`, `title`, `statement`, `lifecycle`, `status` (the own value or the roll-up of the nodes below), `fields`, `parents`, `childCount`, `edges` (`out` and `in`, grouped by edge name, each item with its `note` and `props`), `provenance`, `links` (the links of the node to outside tools, as `{ label, url }`), `crossLinks` and `usedBy` (nodes of other graphs that link to this node). With the profile key `signoff`, a node of a kind that takes a sign-off also has `signoff`: its `fingerprint`, `signed` and the `entries` with `name`, `email`, `date`, `fingerprint` and `state` (`current` or `outdated`). The field of the entries is not in `fields`. See [Sign off a node](../guide/signoff.md). An item of the check edge in `edges.out` has `links` too.
 
 ```json
 {"graph":"req","id":"story-pay-by-card","kind":"story","title":"Pay by card","lifecycle":"planned","status":{"value":"partial","label":"Partial","tone":"warn","own":false},"fields":{"priority":"high"},"parents":[{"id":"epic-checkout","kind":"epic","title":"Checkout"}],"edges":{"out":{"complies":[{"id":"std-card-data","kind":"standard","title":"Card Data Standard Clause 3(a)"}]},"in":{}},"crossLinks":[{"field":"concerns","label":"Concerns","graph":"domain","id":"pay-card","title":"Card payment"}],"usedBy":[]}
@@ -182,6 +182,7 @@ Returns the brief for a task on 1 node. Call it at the start of a task. See [Age
 The slice has these sections. A section with no content is left out, except Gaps.
 
 - The node: kind, graph, lifecycle, status, statement, fields and provenance.
+- The sign-offs of the node with their state, when the profile has the key `signoff`.
 - The path to the root: ids and titles, root first.
 - The parts, each with its status, its checks, or the line `No check.`
 - The links of the node to outside tools, as Markdown links. In the JSON, `links` holds `{ label, url }`. Each check in the JSON can have `links` too.

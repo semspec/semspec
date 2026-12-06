@@ -5,7 +5,7 @@ title: Command line
 description: The commands and options of the semspec command.
 order: 1
 related: [getting-started, yaml-folder, workspace, export, schemas, mcp, gates, meaning-search, specs]
-documents: [req-build-info, req-serve, req-build-html, req-serve-live, req-node-source, cap-validate, req-validate-graph, req-validate-profile, req-mcp-serve, req-search-keyword, req-gate-check, req-context-slice, req-deliverables, req-embed-provider, req-embed-index, req-embed-hybrid, req-spec-markers, req-spec-check, req-spec-default, req-coverage-query, req-plugin-packages, req-graph-diff]
+documents: [req-build-info, req-serve, req-build-html, req-serve-live, req-node-source, cap-validate, req-validate-graph, req-validate-profile, req-mcp-serve, req-search-keyword, req-gate-check, req-context-slice, req-deliverables, req-embed-provider, req-embed-index, req-embed-hybrid, req-spec-markers, req-spec-check, req-spec-default, req-coverage-query, req-plugin-packages, req-graph-diff, req-signoff-check, req-signoff-commit]
 ---
 ## Commands
 
@@ -103,6 +103,8 @@ The details panel of a node that comes from a file has a Source section. It show
 | `--strict` | A warning also fails the check. |
 
 Each finding takes 1 line, `<level> <file or node id>: <message>`, sorted, and a summary line ends the output. The exit code is 0 when the check finds no error, 1 when it finds an error, and 2 for a wrong use of the command.
+
+The gate kinds of `gates.fail` are `bad-status`, `no-check`, `no-source`, `unplaced`, `unresolved-link`, `broken-cross-link`, `missing-deliverable`, `outdated-signoff` and `no-signoff`. A profile with the key `signoff` also gets a check of the commit of each sign-off entry. An entry whose commit has no valid signature of its person is an error. An entry that is not committed yet, and a repository that cannot verify signatures, are warnings. See [Sign off a node](../guide/signoff.md).
 
 ## Plugins
 

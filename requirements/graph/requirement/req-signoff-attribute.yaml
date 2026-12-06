@@ -1,8 +1,6 @@
 id: req-signoff-attribute
 kind: requirement
 title: Record a sign-off as an attribute of the node
-state: draft
-priority: next
 statement: "A sign-off is an entry in a list field of the node: the person, the date and the fingerprint of the node at the sign-off. A node can hold the sign-offs of several people."
 rationale: "The graph is the source of truth and lives in git. An attribute in the node file needs no second store, shows in each diff and review, and git keeps its history."
 capabilities:
@@ -13,13 +11,41 @@ area:
 acceptance:
   - id: field
     text: "The profile names the sign-off field and the kinds that take a sign-off. Each entry holds the person, the date and the fingerprint. The person is the name and the email that git uses for the author."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff.test.ts
+        name: "field: the profile names the field and the kinds, and the entry holds the person, the date and the fingerprint"
+      - type: unit
+        file: test/signoff.test.ts
+        name: "accepts a full key and gives no problem for a profile with no key"
+      - type: unit
+        file: test/signoff.test.ts
+        name: "names an unknown kind, a check kind and a field that another part of the profile uses"
+      - type: unit
+        file: test/signoff.test.ts
+        name: "names an entry field that is used twice and a fingerprint field that is not a text or a list"
   - id: many
     text: "A node holds a list of sign-offs. An entry of the same person replaces the earlier entry of that person."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff.test.ts
+        name: "many: a node holds the sign-offs of several people, and a new entry of a person replaces the earlier one"
   - id: state
     text: "A sign-off is current when its fingerprint equals the fingerprint of the node, and out of date when not. The model gives each node its sign-offs with their state."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff.test.ts
+        name: "state: an entry is current when its fingerprint equals the one of the node, and outdated when not, in the model of each node"
+      - type: unit
+        file: test/signoff.test.ts
+        name: "shows the sign-offs with their state in get and in the slice, and not as a plain field"
   - id: no-policy
     text: "Semspec does not decide how many sign-offs or which people a node needs. A project states that rule in its own process, out of the scope of Semspec."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff.test.ts
+        name: "no-policy: 1 current sign-off of any person makes a node signed off, and the model states no number of sign-offs"

@@ -1,8 +1,6 @@
 id: req-signoff-fingerprint
 kind: requirement
 title: Fingerprint what a person checks
-state: draft
-priority: next
 statement: "A fingerprint of a node covers the fields that the profile names and the evidence, so a change of either changes the fingerprint."
 capabilities:
   - cap-signoff
@@ -11,13 +9,38 @@ area:
 acceptance:
   - id: fields
     text: "The profile names the kinds that need a sign-off and the fields that go into the fingerprint, by default the statement and the text of each acceptance condition."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff.test.ts
+        name: "fields: covers the statement and the text of each part by default, and the fields that the profile names"
+      - type: unit
+        file: test/signoff.test.ts
+        name: "names an entry field that is used twice and a fingerprint field that is not a text or a list"
+      - type: unit
+        file: test/signoff.test.ts
+        name: "reports a value that is not a text or a list, and an entry with no email, in the graph"
   - id: evidence
     text: "The fingerprint covers the evidence of each condition: the file and the title of each linked test, and, when the profile asks for it, a hash of the test file."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff.test.ts
+        name: "evidence: covers the file and the title of each linked check, and a hash of the test file when the profile asks"
+      - type: unit
+        file: test/signoff-check.test.ts
+        name: "evidence: a change of a test file makes the sign-off out of date when the profile asks, and the check and get agree"
   - id: normalised
     text: "The fingerprint ignores a change of white space and of line breaks only."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff.test.ts
+        name: "normalised: ignores a change of white space and of line breaks only"
   - id: stable
     text: "The fingerprint does not depend on the order of the keys in a file or on the order of the files in a folder."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff.test.ts
+        name: "stable: does not depend on the order of the keys of a node or on the order of the nodes in the graph"

@@ -4,8 +4,8 @@ kind: reference
 title: Export
 description: Write a graph or a workspace as RDF, SHACL shapes or a Cypher script.
 order: 7
-related: [profile, provenance, vocabularies, cli]
-documents: [feat-connect, cap-export-graph, req-export-rdf-cypher]
+related: [profile, provenance, vocabularies, cli, signoff]
+documents: [feat-connect, cap-export-graph, req-export-rdf-cypher, req-signoff-check]
 ---
 `semspec export` writes a graph for other tools. The model is a labelled property graph, so each format maps it in the closest way.
 
@@ -77,6 +77,18 @@ Provenance follows PROV-O, as in [Provenance](provenance.md). A node with a `pro
 | retrieved | `prov:generatedAtTime` with an `xsd` date type (not `xsd:dateTime`, because the value can be a year) |
 | agent | `prov:wasAttributedTo` an IRI of the type `prov:Agent` with an `rdfs:label` |
 | note | `rdfs:comment` |
+
+A node of a kind that the profile key `signoff` names also gets a `prov:qualifiedAttribution` for each sign-off entry, and the node is a `prov:Entity`. See [Sign off a node](../guide/signoff.md).
+
+| Semspec | RDF |
+|---|---|
+| a sign-off entry | `prov:qualifiedAttribution` a blank `prov:Attribution` with `prov:agent`, `prov:hadRole` and `prov:atTime` |
+| the person | a `prov:Agent` IRI `<base>agent/<email>` with the name as `rdfs:label` |
+| the role | the IRI `<base>role/signer`, a `prov:Role` with the label `signer` |
+| the time | the date of the entry: `xsd:dateTime` for a timestamp, or an `xsd` date type for a date |
+| a current entry | also `prov:wasAttributedTo` the agent. An out-of-date entry gives no such triple. |
+
+The field of the sign-off entries is not a data property of the node.
 
 ## SHACL
 

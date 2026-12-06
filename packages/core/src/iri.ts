@@ -90,6 +90,7 @@ export interface IriMap {
   scheme(id: string): string;
   concept(scheme: string, code: string): string;
   agent(name: string): string;
+  role(name: string): string;
 }
 
 export function iriMap(p: Profile, graphId = 'graph'): IriMap {
@@ -116,5 +117,6 @@ export function iriMap(p: Profile, graphId = 'graph'): IriMap {
     scheme: (id) => mapped(p.vocabularies?.[id]?.iri, () => `${base}scheme/${encodeSegment(id)}`),
     concept: (scheme, code) => mapped(p.vocabularies?.[scheme]?.concepts?.find((c) => c.code === code)?.iri, () => `${base}scheme/${encodeSegment(scheme)}/${encodeSegment(code)}`),
     agent: (name) => `${base}agent/${encodeSegment(name)}`,
+    role: (name) => `${base}role/${encodeSegment(name)}`,
   };
 }

@@ -117,6 +117,7 @@ export function plainFields(p: Profile, n: VNode): Record<string, unknown> {
     ...p.fields.title,
     ...p.fields.statement,
     p.lifecycle.field,
+    ...(p.signoff ? [p.signoff.field] : []),
   ]);
   for (const f of [p.provenance?.marker?.field, p.provenance?.source?.field, p.provenance?.retrieved, p.provenance?.agent, p.provenance?.note]) if (f) hidden.add(f);
   return Object.fromEntries(Object.entries(n.d).filter(([k, v]) => !hidden.has(k) && v !== undefined));
@@ -175,6 +176,7 @@ export function nodeDetail(graphs: GraphIndex[], graphId: string | undefined, id
     childCount: (index.scopeChildren.get(id) ?? []).length,
     edges: { out: edgeItems(g, index.out.get(id) ?? [], 'out', limit, truncated), in: edgeItems(g, index.inc.get(id) ?? [], 'in', limit, truncated) },
     ...(Object.keys(prov).length ? { provenance: { ...prov, ...(sourceNode ? { sourceTitle: sourceNode.title } : {}) } } : {}),
+    ...(n.signoff ? { signoff: n.signoff } : {}),
     crossLinks: crossOut,
     usedBy,
   };

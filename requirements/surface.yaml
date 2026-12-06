@@ -73,6 +73,7 @@ profile-key:
   provenance: req-provenance
   refs: req-refs-list
   search: req-search-synonyms
+  signoff: req-signoff-attribute
   spec: req-spec-presets
   supersededBy: req-schema-fields
   verification: req-test-record

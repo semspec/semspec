@@ -11,6 +11,8 @@ import { resolveVocabularyFiles } from './vocabulary';
 import { readGraphFolder } from './yaml';
 import { validateWorkspace, viewGraphProblem, type ViewFile } from './workspace';
 import { verifiedGraph } from './test-record';
+import { withSignoffHashes } from './signoff';
+import { verifySignoffs } from './signoff-verify';
 
 export interface Finding {
   level: 'error' | 'warning';
@@ -131,6 +133,7 @@ function checkGraph(graphPath: string, profilePath: string, exclude: string[]): 
     error(graphPath, message(e));
     return { findings };
   }
+  graph = withSignoffHashes(graph, profile, profilePath);
   const model = buildModel(graph, profile);
   const files = new Map<string, string>();
   const list = graph[profile.source.nodes] as Record<string, unknown>[];
@@ -150,7 +153,7 @@ function checkGraph(graphPath: string, profilePath: string, exclude: string[]): 
 // Runs the check. `changed` limits the gate findings to the nodes of those files. A rule error always counts.
 export function checkInputs(args: CheckArgs): Finding[] {
   const findings: Finding[] = [];
-  const graphs: { id: string; label: string; loaded: Loaded; profilePath: string }[] = [];
+  const graphs: { id: string; label: string; loaded: Loaded; profilePath: string; graphPath: string }[] = [];
   let failed = false;
   let sources: string[];
   if (args.workspace !== undefined) {
@@ -168,7 +171,7 @@ export function checkInputs(args: CheckArgs): Finding[] {
       const profilePath = resolve(base, g.profile);
       const result = checkGraph(resolve(base, g.graph), profilePath, g.exclude ?? []);
       findings.push(...result.findings);
-      if (result.loaded) graphs.push({ id: g.id, label: g.label, loaded: result.loaded, profilePath });
+      if (result.loaded) graphs.push({ id: g.id, label: g.label, loaded: result.loaded, profilePath, graphPath: resolve(base, g.graph) });
       else failed = true;
     }
     // A graph must fit the profile of each view, as in the build.
@@ -191,7 +194,7 @@ export function checkInputs(args: CheckArgs): Finding[] {
     const result = checkGraph(args.graph!, args.profile!, args.exclude);
     findings.push(...result.findings);
     sources = [canonical(args.profile!)];
-    if (result.loaded) graphs.push({ id: 'graph', label: result.loaded.profile.project, loaded: result.loaded, profilePath: args.profile! });
+    if (result.loaded) graphs.push({ id: 'graph', label: result.loaded.profile.project, loaded: result.loaded, profilePath: args.profile!, graphPath: args.graph! });
   }
   // A graph with an error has no gate findings, because its model is not reliable.
   if (findings.some((f) => f.level === 'error') || !graphs.length) return findings;
@@ -203,6 +206,14 @@ export function checkInputs(args: CheckArgs): Finding[] {
     const file = graphs.find((g) => g.id === f.graph)?.loaded.files.get(f.node);
     if (!everything && (file === undefined || !changed!.has(file))) continue;
     findings.push({ level: 'error', subject: single ? f.node : `${f.graph}:${f.node}`, message: f.message, gate: f.gate });
+  }
+  // The commit of each sign-off entry. A finding about 1 node counts for the changed files like a gate finding.
+  for (const g of graphs) {
+    if (!g.loaded.profile.signoff) continue;
+    for (const f of verifySignoffs({ profile: g.loaded.profile, model: g.loaded.model, files: g.loaded.files })) {
+      if (f.node !== undefined && !everything && !changed!.has(g.loaded.files.get(f.node) ?? '')) continue;
+      findings.push({ level: f.level, subject: f.node === undefined ? g.graphPath : single ? f.node : `${g.id}:${f.node}`, message: f.message });
+    }
   }
   return findings;
 }
