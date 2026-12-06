@@ -22,3 +22,41 @@
     @apply font-sans;
     }
 }
+/* The diagrams that pele draws take their colours from the theme tokens, so a switch of the theme restyles them with no new render. */
+.semspec-diagram {
+  --pele-bg: var(--card);
+  --pele-fg: var(--foreground);
+  --pele-muted: var(--muted-foreground);
+  --pele-line: var(--muted-foreground);
+  --pele-surface: var(--secondary);
+  --pele-surface-alt: var(--muted);
+  --pele-border: var(--ring);
+  --pele-accent: var(--primary);
+  --pele-font: var(--font-sans);
+  --pele-font-mono: var(--font-mono);
+  --pele-radius: var(--radius-md);
+  --pele-series-1: var(--primary);
+  --pele-series-2: var(--warn);
+  --pele-series-3: var(--good);
+  --pele-series-4: var(--change-changed);
+  --pele-series-5: var(--change-new);
+  --pele-series-6: var(--change-removed);
+  --pele-series-7: var(--destructive);
+  --pele-series-8: var(--muted-foreground);
+}
+/* A box or a label that opens a node. */
+.semspec-diagram [data-node] {
+  cursor: pointer;
+}
+.semspec-diagram [data-node]:hover > rect:last-of-type,
+.semspec-diagram [data-node]:focus-visible > rect:last-of-type {
+  stroke: var(--primary);
+  stroke-width: 2;
+}
+.semspec-diagram [data-node]:focus-visible {
+  outline: none;
+}
+.semspec-diagram .semspec-diagram-selected > rect:last-of-type {
+  stroke: var(--primary);
+  stroke-width: 2.5;
+}

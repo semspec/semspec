@@ -71,6 +71,7 @@ profile-key:
   crossLinks: req-cross-links
   decisions: req-decision-record
   deliverables: req-deliverables
+  diagrams: req-mermaid-views
   embedded: req-embedded-nodes
   fieldFilters: req-spec-options
   gates: req-gate-check
@@ -110,6 +111,7 @@ app-control:
   Expand: req-walk-reversible
   Collapse: req-walk-reversible
   CSV: req-csv-safe
+  Show the graph or a diagram: req-mermaid-views
   Colour the nodes by change: req-graph-diff-view
   Changes: req-graph-diff-view
   Show the changes: req-graph-diff-view

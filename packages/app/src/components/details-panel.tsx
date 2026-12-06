@@ -2,11 +2,12 @@
 // Copyright 2026 The Semspec Authors
 // The details of the selected node, and the neighbours panel for the walk.
 // The profile says which sections a node has and which fields they read.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowRight, ChevronsLeft, EyeOff, ExternalLink as ExternalLinkIcon, Network, Target, Undo2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
+import { DiagramView } from '@/components/diagram-view';
 import { signoffDay, type ConditionChange, type GraphDiff } from '@semspec/core';
 import { ChangeTag, ChipView, KindBadge, KindDot, NodeSummaryView, SignoffBadgeView, StatusCounts, StatusDot, changeOf } from '@/components/kind';
 import { Core, type ExternalLink, type OptionSectionSpec, type TaggedNode, type VEdge, type VNode } from '@/lib/core';
@@ -402,6 +403,23 @@ function SignoffSection({ node }: { node: VNode }) {
   );
 }
 
+// 1 section for each diagram that the kind of the node owns.
+function DiagramSections({ v, id }: { v: Viewer; id: string }) {
+  const diagrams = useMemo(() => Core.nodeDiagrams(v.index, id), [v.index, id]);
+  return (
+    <>
+      {diagrams.map((d) => (
+        <div key={d.id} data-testid="diagram-section">
+          <Separator />
+          <Section title={d.label}>
+            <DiagramView v={v} diagram={d} />
+          </Section>
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function DetailsPanel({ v }: { v: Viewer }) {
   const { index } = v;
   const base = useAppStore((s) => s.diff.base);
@@ -542,6 +560,8 @@ export function DetailsPanel({ v }: { v: Viewer }) {
           </Section>
         </>
       )}
+
+      <DiagramSections v={v} id={n.id} />
 
       <ProvenanceSection v={v} record={d} />
 

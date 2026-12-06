@@ -4,8 +4,8 @@ kind: guide
 title: Markdown specs
 description: Write specification documents in Markdown with sections that Semspec fills from the graph, and check them in CI.
 order: 12
-related: [cli, profile, gates]
-documents: [feat-harness, cap-spec-sections, req-spec-markers, req-spec-options, req-spec-presets, req-spec-check, req-spec-default]
+related: [cli, profile, gates, diagrams]
+documents: [feat-harness, cap-spec-sections, req-spec-markers, req-spec-options, req-spec-presets, req-spec-check, req-spec-default, req-mermaid-views]
 ---
 The command `semspec spec` writes specification documents in Markdown from the graph. The author owns the document. Semspec owns the marked sections of it.
 
@@ -57,6 +57,13 @@ The marker `semspec:node` inserts 1 node into the text of the author. It takes `
 
 ```md
 <!-- semspec:node id=story-pay-by-card show=statement,conditions level=3 -->
+<!-- semspec:end -->
+```
+
+A section marker can also hold the Mermaid text of a diagram of the profile key `diagrams`. Name the diagram with `diagram` and its owner node with `node`. The section holds the text in a fenced `mermaid` block, so a code host draws it. The section takes no option other than `graph`. See [Diagrams](diagrams.md).
+
+```md
+<!-- semspec:section diagram=order-states node=proc-order -->
 <!-- semspec:end -->
 ```
 

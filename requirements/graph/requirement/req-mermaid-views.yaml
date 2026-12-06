@@ -1,8 +1,6 @@
 id: req-mermaid-views
 kind: requirement
 title: Declare a Mermaid diagram of a part of the graph
-state: draft
-priority: next
 statement: "A profile declares a diagram: a Mermaid diagram type, the nodes it draws, and a map from the kinds, the edges and the fields of the profile to the parts of that diagram type. Semspec writes the Mermaid text from the graph."
 rationale: "A team reads some parts of a model best as a standard diagram, such as a state diagram or an event model. 1 generic block with a map for each diagram type covers them, so Semspec needs no code for a term of a project."
 capabilities:
@@ -13,25 +11,144 @@ area:
 acceptance:
   - id: declare
     text: "The profile key of the diagrams lists diagrams. A diagram has an id, a label, a Mermaid diagram type, the kind of the nodes that own a diagram, and the map of its diagram type."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "reads the diagrams of 2 profiles with different names for the kinds, the fields and the edges"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes the diagrams of a node for its kind only"
   - id: generated
     text: "Semspec writes the Mermaid text of each diagram from the graph. A person never draws it by hand, so the diagram never differs from the graph."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes the Mermaid text from the graph, so a change of the graph changes the text"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes the same text on each call"
   - id: one-text
     text: "The page, a Markdown spec section and the MCP server use the same Mermaid text of a diagram."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams-surface.test.ts
+        name: "gives the text of each diagram of a node in the answer of the get tool, and nothing for a node with no diagram"
+      - type: unit
+        file: test/diagrams-surface.test.ts
+        name: "gives the same text to the MCP server, the spec section and the core function"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "draws the diagram of the selected node in a section of the details panel"
   - id: page
     text: "The details panel of a node that owns a diagram draws the diagram, in the light and the dark theme. A box of the diagram opens its node."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "draws the diagram of the selected node in a section of the details panel"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "shows no diagram section for a node whose kind owns no diagram"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "opens the node of a box with a click on the box"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "opens the node that a label names with a click on the label"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "opens the node of a box with the keyboard"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "draws the event model of a flow and opens the node of a step"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "takes its colours from the theme tokens with the class of the diagram, so a switch of the theme needs no new drawing"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "shows 1 section for each diagram that the kind owns"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "shows no section and no switch for a profile without the key diagrams"
+      - type: unit
+        file: test/app/diagrams-error.test.tsx
+        name: "shows the error of pele in the panel when it cannot draw a diagram, and keeps the page"
   - id: view
     text: "The Graph view can show the diagram of the node of the scope, so a view of a model shows its diagrams next to its other nodes."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "shows the switch of the Graph view for a scope that owns a diagram, and draws the diagram in place of the graph"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "opens a node with a click on a box of the diagram in the Graph view"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "keeps the switch in the state of the view and in the stored state"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "drops a stored diagram that the profile does not have"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "shows the graph for a scope with no diagram, and no switch in the Cards view and in the Table"
+      - type: unit
+        file: test/app/diagrams-error.test.tsx
+        name: "shows the error of pele in the Graph view when it cannot draw the diagram, and the switch still returns to the graph"
   - id: spec
     text: "A section marker of a Markdown spec can name a diagram and a node, and the section holds the Mermaid text in a fenced block, so a code host draws it."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams-surface.test.ts
+        name: "fills a section that names a diagram and a node with the Mermaid text in a fenced block, for 2 profiles and 2 diagram types"
+      - type: unit
+        file: test/diagrams-surface.test.ts
+        name: "closes the fence once, so the end marker stays a marker"
+      - type: unit
+        file: test/diagrams-surface.test.ts
+        name: "refuses an unknown diagram, an unknown node, a node of another kind and a missing option"
+      - type: unit
+        file: test/diagrams-surface.test.ts
+        name: "checks the section like any other generated section with the check option"
   - id: safe
     text: "Semspec escapes the text of each node and field in the Mermaid text, so a title cannot change the diagram or inject markup."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes the text of a title with only letters, digits, spaces, a few marks and entity codes"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes a state diagram with only known statements for hostile titles, labels and ids"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes an event model with only known statements for hostile ids and data"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "keeps a backtick, a percent sign and an angle bracket of data out of the text as raw characters"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "draws the text with an id that holds a quote or a line break"
   - id: profile-check
     text: "The profile check refuses an unknown diagram type, and a map that names a kind, an edge or a field that the profile does not have."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "refuses an unknown diagram type"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "refuses a map that names a kind that the profile does not have"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "refuses a map that names an edge or an edge property that the profile does not have"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "refuses a lane that the parser does not know, a missing map and a key of the wrong type"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "refuses a node key that differs from the target key of the link field of the steps"

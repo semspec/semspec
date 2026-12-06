@@ -4,8 +4,8 @@ kind: reference
 title: MCP server
 description: The command semspec mcp, its tools and its resources.
 order: 9
-related: [cli, workspace, provenance, vocabularies]
-documents: [req-mcp-serve, req-mcp-read-tools, req-mcp-check-tools, req-mcp-resources, req-navigate-walk, req-navigate-search, req-search-keyword, req-search-synonyms, req-search-context, req-context-slice, req-embed-hybrid, req-coverage-query, req-graph-diff, req-decision-request, req-signoff-attribute]
+related: [cli, workspace, provenance, vocabularies, diagrams]
+documents: [req-mcp-serve, req-mcp-read-tools, req-mcp-check-tools, req-mcp-resources, req-navigate-walk, req-navigate-search, req-search-keyword, req-search-synonyms, req-search-context, req-context-slice, req-embed-hybrid, req-coverage-query, req-graph-diff, req-decision-request, req-signoff-attribute, req-mermaid-views]
 ---
 ## Command
 
@@ -109,7 +109,7 @@ Returns 1 node.
 | `id` | Required. The node id. |
 | `graph`, `limit` | As above. |
 
-The answer has `kind`, `title`, `statement`, `lifecycle`, `status` (the own value or the roll-up of the nodes below), `fields`, `parents`, `childCount`, `edges` (`out` and `in`, grouped by edge name, each item with its `note` and `props`), `provenance`, `links` (the links of the node to outside tools, as `{ label, url }`), `crossLinks` and `usedBy` (nodes of other graphs that link to this node). With the profile key `signoff`, a node of a kind that takes a sign-off also has `signoff`: its `fingerprint`, `signed` and the `entries` with `name`, `email`, `date`, `fingerprint` and `state` (`current` or `outdated`). The field of the entries is not in `fields`. See [Sign off a node](../guide/signoff.md). An item of the check edge in `edges.out` has `links` too.
+The answer has `kind`, `title`, `statement`, `lifecycle`, `status` (the own value or the roll-up of the nodes below), `fields`, `parents`, `childCount`, `edges` (`out` and `in`, grouped by edge name, each item with its `note` and `props`), `provenance`, `links` (the links of the node to outside tools, as `{ label, url }`), `crossLinks` and `usedBy` (nodes of other graphs that link to this node). A node whose kind owns a diagram of the profile key `diagrams` also has `diagrams`: 1 entry for each diagram, with `id`, `label`, `type` and `mermaid`, the Mermaid text. An entry also has `problems` when a step of an event model cannot be drawn. See [Diagrams](../guide/diagrams.md). With the profile key `signoff`, a node of a kind that takes a sign-off also has `signoff`: its `fingerprint`, `signed` and the `entries` with `name`, `email`, `date`, `fingerprint` and `state` (`current` or `outdated`). The field of the entries is not in `fields`. See [Sign off a node](../guide/signoff.md). An item of the check edge in `edges.out` has `links` too.
 
 ```json
 {"graph":"req","id":"story-pay-by-card","kind":"story","title":"Pay by card","lifecycle":"planned","status":{"value":"partial","label":"Partial","tone":"warn","own":false},"fields":{"priority":"high"},"parents":[{"id":"epic-checkout","kind":"epic","title":"Checkout"}],"edges":{"out":{"complies":[{"id":"std-card-data","kind":"standard","title":"Card Data Standard Clause 3(a)"}]},"in":{}},"crossLinks":[{"field":"concerns","label":"Concerns","graph":"domain","id":"pay-card","title":"Card payment"}],"usedBy":[]}

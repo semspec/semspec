@@ -53,6 +53,8 @@ export interface GraphState {
   layoutChoice: LayoutName | null;
   // The position and the zoom of the canvas, for each mode.
   viewport: Partial<Record<CanvasMode, Viewport>>;
+  // The id of the diagram that the Graph view shows in place of the graph. null shows the graph.
+  diagram: string | null;
   dock: boolean;
   // The colour modes. Only 1 is on at a time: the kind colours, the status colours or the Changes mode.
   statusColour: boolean;
@@ -143,6 +145,7 @@ export function freshGraph(model: Model, filters: Filters = EMPTY_FILTERS): Grap
     layoutTick: 0,
     layoutChoice: null,
     viewport: {},
+    diagram: null,
     dock: false,
     statusColour: false,
     changes: false,
@@ -272,6 +275,7 @@ export function cleanGraph(raw: unknown, model: Model, index: Index, defaults?: 
       if (vp) out.viewport[mode] = vp;
     }
   }
+  if (typeof raw.diagram === 'string' && (index.profile.diagrams ?? []).some((d) => d.id === raw.diagram)) out.diagram = raw.diagram;
   if (typeof raw.dock === 'boolean') out.dock = raw.dock;
   if (typeof raw.statusColour === 'boolean') out.statusColour = raw.statusColour;
   // A state with both modes on keeps the Changes mode.
@@ -302,6 +306,7 @@ function serialize(state: PageState) {
       history: g.history.slice(-HISTORY_LIMIT).map(walkOut),
       layoutChoice: g.layoutChoice,
       viewport: g.viewport,
+      diagram: g.diagram,
       dock: g.dock,
       statusColour: g.statusColour,
       changes: g.changes,

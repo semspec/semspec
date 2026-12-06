@@ -1,0 +1,48 @@
+{
+  "project": "Document review",
+  "source": { "nodes": "nodes", "id": "id", "kind": "kind" },
+  "fields": { "title": ["name"], "statement": ["summary"] },
+  "lifecycle": { "field": "status", "fallback": "open" },
+  "kinds": [
+    { "id": "workflow", "label": "Workflow", "plural": "workflows", "role": "hierarchy", "color": { "light": "#2b8a3e", "dark": "#69db7c" }, "chips": ["lifecycle", "members"] },
+    { "id": "stage", "label": "Stage", "plural": "stages", "role": "hierarchy", "parents": [["workflow"]], "color": { "light": "#1c7ed6", "dark": "#74c0fc" }, "chips": ["lifecycle"] },
+    { "id": "scenario", "label": "Scenario", "plural": "scenarios", "role": "hierarchy", "color": { "light": "#d9480f", "dark": "#ffa94d" }, "chips": ["lifecycle"] },
+    { "id": "occurrence", "label": "Occurrence", "plural": "occurrences", "role": "linked", "color": { "light": "#862e9c", "dark": "#e599f7" }, "chips": [] },
+    { "id": "mockup", "label": "Mockup", "plural": "mockups", "role": "linked", "color": { "light": "#0b7285", "dark": "#66d9e8" }, "chips": [] },
+    { "id": "request", "label": "Request", "plural": "requests", "role": "linked", "color": { "light": "#1864ab", "dark": "#74c0fc" }, "chips": [] },
+    { "id": "report", "label": "Report", "plural": "reports", "role": "linked", "color": { "light": "#2f9e44", "dark": "#8ce99a" }, "chips": [] },
+    { "id": "job", "label": "Job", "plural": "jobs", "role": "linked", "color": { "light": "#6741d9", "dark": "#b197fc" }, "chips": [] }
+  ],
+  "edges": {
+    "workflow": { "labels": ["Stage of", "Has stage"], "down": true },
+    "next": { "labels": ["Next", "Previous"], "target": "stage", "properties": { "trigger": { "type": "string" }, "days": { "type": "number" } } },
+    "timeline": { "labels": ["Shows", "Shown in"], "target": "item" }
+  },
+  "refs": { "field": "next", "target": "stage", "note": "remark" },
+  "links": ["timeline"],
+  "diagrams": [
+    {
+      "id": "review-states",
+      "label": "Review stages",
+      "type": "state",
+      "owner": "workflow",
+      "state": { "kind": "stage", "edge": "next", "label": "trigger", "start": "entry", "end": "exit" }
+    },
+    {
+      "id": "review-story",
+      "label": "Review story",
+      "type": "eventmodeling",
+      "owner": "scenario",
+      "eventmodeling": {
+        "steps": "timeline",
+        "node": "item",
+        "data": "payload",
+        "lanes": { "mockup": "ui", "request": "command", "occurrence": "event", "report": "readmodel", "job": "processor" },
+        "fields": { "list": "inputs", "name": "label", "type": "kind" }
+      }
+    }
+  ],
+  "entry": { "kind": "workflow", "childKind": "stage", "title": "Pick a workflow", "countLabel": "stages" },
+  "groups": { "hierarchy": "Workflow tree" },
+  "details": { "properties": [{ "label": "Status", "field": "status" }] }
+}

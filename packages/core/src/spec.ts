@@ -5,6 +5,7 @@
 //   <!-- semspec:section shape=tree scope=some-id -->  ...  <!-- semspec:end -->
 //   <!-- semspec:node id=some-id -->  ...  <!-- semspec:end -->
 // The output has a stable order, holds no time and uses only relative links, so a second run changes nothing.
+import { diagramFence, diagramText, type DiagramText } from './diagrams.js';
 import { markdownLink, nodeLinks } from './external-links.js';
 import { gapLists, plainFields, type GraphIndex } from './agent.js';
 import { applyFilters, computeScope, statusOf } from './explore.js';
@@ -13,6 +14,7 @@ import { provenanceOf } from './provenance.js';
 import { taggedLines, type TaggedLine, type TaggedNode } from './tagged.js';
 import { conceptOf, fieldLabel, schemeOfField, sortConcepts } from './vocabulary.js';
 import {
+  SPEC_DIAGRAM_OPTIONS,
   SPEC_OPTIONS,
   SPEC_NODE_OPTIONS,
   SPEC_TRACE_COLUMNS,
@@ -131,6 +133,8 @@ interface Section {
   level: number;
   self: boolean;
   vocabulary?: string;
+  // The text of the diagram of a diagram section. The section holds it in place of a shape.
+  diagram?: DiagramText;
 }
 
 const DEFAULT_SHOW: Record<SpecShape, SpecShow[]> = {
@@ -183,6 +187,12 @@ function resolveSection(graphs: GraphIndex[], doc: SpecDocument, marker: SpecMar
   const byId = g.index.byId;
   if (raw.scope !== undefined && !byId.has(raw.scope)) problems.push(`Unknown node id "${raw.scope}" in the option scope, in the graph "${g.id}".`);
   const ids = list('ids');
+  let diagram: DiagramText | undefined;
+  if (marker.type === 'section' && (marker.options.diagram !== undefined || marker.options.node !== undefined)) {
+    const found = diagramSection(g, marker.options);
+    problems.push(...found.problems);
+    diagram = found.text;
+  }
   for (const id of ids ?? []) if (!byId.has(id)) problems.push(`Unknown node id "${id}" in the graph "${g.id}".`);
   if (raw.vocabulary !== undefined && !p.vocabularies?.[raw.vocabulary]) problems.push(`Unknown vocabulary "${raw.vocabulary}" in the graph "${g.id}".`);
   const columns = list('columns');
@@ -219,8 +229,27 @@ function resolveSection(graphs: GraphIndex[], doc: SpecDocument, marker: SpecMar
       level: raw.level === undefined ? 2 : Number(raw.level),
       self: raw.self === undefined ? true : isTrue(raw.self),
       vocabulary: raw.vocabulary,
+      diagram,
     },
   };
+}
+
+// The diagram of a diagram section, with the problems of its options. The options are the ones of the marker, so a preset cannot add to them.
+function diagramSection(g: GraphIndex, options: RawOptions): { text?: DiagramText; problems: string[] } {
+  const problems: string[] = [];
+  const diagrams = g.index.profile.diagrams ?? [];
+  for (const k of Object.keys(options)) if (!(SPEC_DIAGRAM_OPTIONS as readonly string[]).includes(k) && k !== 'use') problems.push(`The option "${k}" has no effect in a section with the option diagram. The options are: ${SPEC_DIAGRAM_OPTIONS.join(', ')}.`);
+  if (options.use !== undefined) problems.push('The option "use" has no effect in a section with the option diagram.');
+  if (options.diagram === undefined) problems.push('A section with the option node needs the option diagram.');
+  if (options.node === undefined) problems.push('A section with the option diagram needs the option node.');
+  if (problems.length) return { problems };
+  const spec = diagrams.find((d) => d.id === options.diagram);
+  if (!spec) return { problems: [`Unknown diagram "${options.diagram}" in the graph "${g.id}". ${diagrams.length ? `The diagrams are: ${diagrams.map((d) => d.id).join(', ')}.` : 'The profile has no diagram.'}`] };
+  const owner = g.index.byId.get(options.node);
+  if (!owner) return { problems: [`Unknown node id "${options.node}" in the option node, in the graph "${g.id}".`] };
+  if (owner.kind !== spec.owner) return { problems: [`The node "${owner.id}" has the kind "${owner.kind}". The diagram "${spec.id}" is for the kind "${spec.owner}".`] };
+  const text = diagramText(g.index, spec, owner.id);
+  return text ? { text, problems: [] } : { problems: [`The diagram "${spec.id}" has no map for its type.`] };
 }
 
 // The code of a value that the author wrote as a code or as a label of the vocabulary of the field.
@@ -657,6 +686,7 @@ function renderGaps(c: Ctx, ids: string[]): string[] {
 
 // The Markdown blocks of 1 section, and the ids that got an anchor.
 function renderSection(graphs: GraphIndex[], s: Section, href: Ctx['href'], name: AnchorName = (_graph, id) => id): { body: string; anchored: Set<string> } {
+  if (s.diagram) return { body: diagramFence(s.diagram), anchored: new Set() };
   const c: Ctx = { graphs, s, href, name, anchored: new Set() };
   const ids = selectIds(s);
   const blocks =

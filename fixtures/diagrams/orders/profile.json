@@ -1,0 +1,49 @@
+{
+  "project": "Order process",
+  "source": { "nodes": "items", "id": "key", "kind": "type" },
+  "fields": { "title": ["label"], "statement": ["note"] },
+  "lifecycle": { "field": "stage", "fallback": "live" },
+  "kinds": [
+    { "id": "process", "label": "Process", "plural": "processes", "role": "hierarchy", "color": { "light": "#2b8a3e", "dark": "#69db7c" }, "chips": ["lifecycle", "members"] },
+    { "id": "phase", "label": "Phase", "plural": "phases", "role": "hierarchy", "parents": [["process"]], "color": { "light": "#1c7ed6", "dark": "#74c0fc" }, "chips": ["lifecycle"] },
+    { "id": "flow", "label": "Flow", "plural": "flows", "role": "hierarchy", "color": { "light": "#d9480f", "dark": "#ffa94d" }, "chips": ["lifecycle"] },
+    { "id": "signal", "label": "Signal", "plural": "signals", "role": "linked", "color": { "light": "#862e9c", "dark": "#e599f7" }, "chips": [] },
+    { "id": "screen", "label": "Screen", "plural": "screens", "role": "linked", "color": { "light": "#0b7285", "dark": "#66d9e8" }, "chips": [] },
+    { "id": "action", "label": "Action", "plural": "actions", "role": "linked", "color": { "light": "#1864ab", "dark": "#74c0fc" }, "chips": [] },
+    { "id": "fact", "label": "Fact", "plural": "facts", "role": "linked", "color": { "light": "#e8590c", "dark": "#ffa94d" }, "chips": [] },
+    { "id": "lookup", "label": "Lookup", "plural": "lookups", "role": "linked", "color": { "light": "#2f9e44", "dark": "#8ce99a" }, "chips": [] },
+    { "id": "robot", "label": "Robot", "plural": "robots", "role": "linked", "color": { "light": "#6741d9", "dark": "#b197fc" }, "chips": [] }
+  ],
+  "edges": {
+    "process": { "labels": ["Phase of", "Has phase"], "down": true },
+    "moves-to": { "labels": ["Moves to", "Reached from"], "target": "to", "properties": { "on": { "type": "string" } } }
+  },
+  "links": ["moves-to"],
+  "diagrams": [
+    {
+      "id": "order-states",
+      "label": "Order states",
+      "type": "state",
+      "owner": "process",
+      "state": { "kind": "phase", "edge": "moves-to", "label": "on", "start": "initial", "end": "final", "parent": "within" }
+    },
+    {
+      "id": "checkout-events",
+      "label": "Checkout event model",
+      "type": "eventmodeling",
+      "owner": "flow",
+      "eventmodeling": {
+        "steps": "steps",
+        "node": "ref",
+        "data": "example",
+        "lanes": { "screen": "ui", "action": "command", "fact": "event", "lookup": "readmodel", "robot": "processor" },
+        "fields": { "list": "fields", "name": "name", "type": "type" }
+      }
+    }
+  ],
+  "gates": { "fail": ["bad-step"] },
+  "facets": { "groupKind": "process", "groupLabel": "Process" },
+  "entry": { "kind": "process", "childKind": "phase", "title": "Pick a process", "countLabel": "phases" },
+  "groups": { "hierarchy": "Process tree" },
+  "details": { "properties": [{ "label": "Stage", "field": "stage" }] }
+}

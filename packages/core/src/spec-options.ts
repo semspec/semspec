@@ -44,7 +44,9 @@ export const SPEC_PRESET_OPTIONS = [
   'self',
   'vocabulary',
 ] as const;
-export const SPEC_OPTIONS = ['use', ...SPEC_PRESET_OPTIONS] as const;
+// A section with `diagram` and `node` holds the Mermaid text of that diagram for that node, in a fenced block. It takes no other option than `graph`.
+export const SPEC_DIAGRAM_OPTIONS = ['graph', 'diagram', 'node'] as const;
+export const SPEC_OPTIONS = ['use', 'diagram', 'node', ...SPEC_PRESET_OPTIONS] as const;
 
 // The options of a node marker.
 export const SPEC_NODE_OPTIONS = ['id', 'graph', 'show', 'level', 'conditions'] as const;

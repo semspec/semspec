@@ -5,6 +5,7 @@
 // Each answer is plain data. A list that exceeds the limit is cut, and `truncated` says by how much.
 import { nodeLinks } from './external-links.js';
 import { deliverableFindings, isSkipped, type DeliverableFinding } from './deliverables.js';
+import { nodeDiagrams } from './diagrams.js';
 import { ruleFindings, type RuleFinding } from './rules.js';
 import { computeScope, statusOf } from './explore.js';
 import { buildModel, buildIndex } from './model.js';
@@ -161,6 +162,8 @@ export function nodeDetail(graphs: GraphIndex[], graphId: string | undefined, id
     label: c.label,
     ...(graphs.find((x) => x.id === c.graph)?.index.byId.get(c.s) ? { title: graphs.find((x) => x.id === c.graph)!.index.byId.get(c.s)!.title } : {}),
   }));
+  // The Mermaid diagrams that the kind of the node owns. The page, the spec command and this tool use the same text.
+  const diagrams = nodeDiagrams(index, id).map((d) => ({ id: d.id, label: d.label, type: d.type, mermaid: d.mermaid, ...(d.problems.length ? { problems: d.problems } : {}) }));
   const parents = cap(n.up.map((u) => index.byId.get(u)).filter((x): x is VNode => !!x), limit, 'parents', truncated).map(brief);
   const result = {
     graph: g.id,
@@ -181,6 +184,7 @@ export function nodeDetail(graphs: GraphIndex[], graphId: string | undefined, id
     ...(n.signoff ? { signoff: n.signoff } : {}),
     crossLinks: crossOut,
     usedBy,
+    ...(diagrams.length ? { diagrams } : {}),
   };
   return withTruncated(result, truncated);
 }

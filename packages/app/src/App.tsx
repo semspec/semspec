@@ -12,6 +12,7 @@ import { Toggle } from '@/components/ui/toggle';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Canvas, type CenterTarget } from '@/components/canvas';
 import { DetailsPanel, ExpandPanel } from '@/components/details-panel';
+import { DiagramCanvas, DiagramSwitch } from '@/components/diagram-view';
 import { FilterBar } from '@/components/filter-bar';
 import { ChangeCounts, KindDot, StatusTreeCounts } from '@/components/kind';
 import { TableView } from '@/components/table-view';
@@ -170,17 +171,28 @@ function CenterView({ v, onStart, center, onCentered }: { v: Viewer; onStart?: (
   if (!v.scope && !v.walk) return <Welcome v={v} onStart={onStart} />;
   if (v.view === 'table') return <TableView v={v} />;
   const mode = v.view === 'cards' ? 'cards' : 'graph';
-  if (!v.dock) return <Canvas key={mode} v={v} mode={mode} center={center} onCentered={onCentered} />;
-  return (
+  // The Graph view of a node that owns a diagram can show the diagram in place of the graph.
+  const switchable = mode === 'graph' && v.scopeDiagrams.length > 0;
+  const canvas = switchable && v.activeDiagram ? <DiagramCanvas v={v} diagram={v.activeDiagram} /> : <Canvas key={mode} v={v} mode={mode} center={center} onCentered={onCentered} />;
+  const body = !v.dock ? (
+    canvas
+  ) : (
     <ResizablePanelGroup orientation="vertical">
       <ResizablePanel defaultSize="62%" minSize="25%">
-        <Canvas key={mode} v={v} mode={mode} center={center} onCentered={onCentered} />
+        {canvas}
       </ResizablePanel>
       <ResizableHandle withHandle />
       <ResizablePanel defaultSize="38%" minSize="15%">
         <TableView v={v} compact />
       </ResizablePanel>
     </ResizablePanelGroup>
+  );
+  if (!switchable) return body;
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <DiagramSwitch v={v} />
+      <div className="min-h-0 flex-1">{body}</div>
+    </div>
   );
 }
 
