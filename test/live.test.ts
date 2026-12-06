@@ -186,6 +186,101 @@ describe('req-serve-live: watch', () => {
     }
   });
 
+  it('opens no watcher for a file inside a folder with a recursive watch, and a new file in the folder changes no watcher', () => {
+    const dir = tmp();
+    const folder = join(dir, 'graph');
+    mkdirSync(join(folder, 'sub'), { recursive: true });
+    const one = join(folder, 'one.yaml');
+    const two = join(folder, 'sub/two.yaml');
+    writeFileSync(one, 'x: 1\n');
+    writeFileSync(two, 'x: 2\n');
+    const list = [folder, one, two];
+    const calls = vi.mocked(watch).mock.calls;
+    const before = calls.length;
+    const watcher = watchFiles(() => list, () => undefined, 20);
+    try {
+      expect(calls.length - before).toBe(1);
+      expect(calls[before][0]).toBe(folder);
+      expect(calls[before][1]).toEqual({ recursive: true });
+      const third = join(folder, 'three.yaml');
+      writeFileSync(third, 'x: 3\n');
+      list.push(third);
+      const after = calls.length;
+      watcher.rewatch();
+      expect(calls.length - after).toBe(0);
+    } finally {
+      watcher.close();
+    }
+  });
+
+  it('opens a watcher for a file outside the folder, and a folder whose name starts with the name of the watched folder is not inside it', () => {
+    const dir = tmp();
+    const folder = join(dir, 'graph');
+    const old = join(dir, 'graph-old');
+    const other = join(dir, 'other');
+    for (const d of [folder, old, other]) mkdirSync(d);
+    const inside = join(folder, 'a.yaml');
+    const sibling = join(old, 'b.yaml');
+    const outside = join(other, 'c.yaml');
+    for (const f of [inside, sibling, outside]) writeFileSync(f, 'x: 1\n');
+    const calls = vi.mocked(watch).mock.calls;
+    const before = calls.length;
+    const watcher = watchFiles(() => [folder, inside, sibling, outside], () => undefined, 20);
+    try {
+      expect(calls.slice(before).map((c) => c[0]).sort()).toEqual([folder, old, other].sort());
+    } finally {
+      watcher.close();
+    }
+  });
+
+  it('opens a watcher for a file below a link to a folder outside the watched folder', () => {
+    const dir = tmp();
+    const folder = join(dir, 'graph');
+    const outside = join(dir, 'elsewhere/sub');
+    mkdirSync(folder);
+    mkdirSync(outside, { recursive: true });
+    symlinkSync(join(dir, 'elsewhere'), join(folder, 'linked'));
+    const draft = join(folder, 'linked/sub/draft.yaml');
+    writeFileSync(draft, 'x: 1\n');
+    const calls = vi.mocked(watch).mock.calls;
+    const before = calls.length;
+    const watcher = watchFiles(() => [folder, draft], () => undefined, 20);
+    try {
+      expect(calls.slice(before).map((c) => c[0]).sort()).toEqual([folder, join(folder, 'linked/sub')].sort());
+    } finally {
+      watcher.close();
+    }
+  });
+
+  it('opens a watcher for each file inside a folder when the recursive watch of the folder fails', () => {
+    const dir = tmp();
+    const folder = join(dir, 'graph');
+    mkdirSync(join(folder, 'sub'), { recursive: true });
+    const one = join(folder, 'one.yaml');
+    const two = join(folder, 'sub/two.yaml');
+    writeFileSync(one, 'x: 1\n');
+    writeFileSync(two, 'x: 2\n');
+    const calls = vi.mocked(watch).mock.calls;
+    const before = calls.length;
+    // The first call is the recursive watch of the folder. The next calls use the real function.
+    vi.mocked(watch).mockImplementationOnce(() => {
+      throw new Error('no recursive watch');
+    });
+    const watcher = watchFiles(() => [folder, one, two], () => undefined, 20);
+    try {
+      const opened = calls.slice(before);
+      // The failed recursive call, the plain watch of the folder, and 1 watcher for each of the 2 folders of the files.
+      expect(opened.map((c) => [c[0], (c[1] as unknown as { recursive: boolean }).recursive])).toEqual([
+        [folder, true],
+        [folder, false],
+        [folder, false],
+        [join(folder, 'sub'), false],
+      ]);
+    } finally {
+      watcher.close();
+    }
+  });
+
   it('sends an event when the workspace file, a graph, a profile or a vocabulary of a workspace changes', async () => {
     const w = stageWorkspace();
     const server = await startWorkspaceServer(w.path, 0, '127.0.0.1');

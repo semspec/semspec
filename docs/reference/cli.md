@@ -64,6 +64,8 @@ semspec version --json
 
 `serve` watches the graph folders and files, the profiles, the vocabulary files and the workspace file. When 1 of them changes, `serve` sends 1 event to each open page, and the page reloads. Several changes within 100 ms give 1 reload.
 
+On some platforms, a change of the set of watches can lose an event. So `serve` keeps that set stable. A new node file in a watched folder changes no watch. A node whose origin file lies outside the graph folder adds a watch when the node appears, and a folder that a restage replaces gets a new watch. A save in the short moment after a new watch can give no event.
+
 - After the reload, the page shows the same view, scope, selection, layout and filters. A selected node that no longer exists is dropped. See [What the page remembers](../guide/state.md).
 - When the new files are not valid, `serve` keeps the last valid data. The page shows the error with the name of the file. The next valid save removes the error. A page that you open while the files are not valid shows the last valid data and the error.
 - The page uses Server-Sent Events on the path `/events` of `serve`. A page that `build` writes, or that you open from a file, has no event channel and makes no network request.
