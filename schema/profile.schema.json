@@ -505,6 +505,7 @@
       "properties": {
         "kinds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "The kinds that take a sign-off. Each must be a kind of the profile." },
         "field": { "type": "string", "minLength": 1, "description": "The list field of the node that holds the sign-off entries. It must not be another field of the profile." },
+        "returnField": { "type": "string", "minLength": 1, "description": "The list field of the node that holds the entries of the returns for revision. It must not be another field of the profile. The default is returns." },
         "entry": {
           "type": "object",
           "description": "The names of the fields of 1 entry. A name that is left out has its default.",
@@ -513,7 +514,8 @@
             "name": { "type": "string", "minLength": 1, "description": "The name of the person, as git has it for the author. The default is name." },
             "email": { "type": "string", "minLength": 1, "description": "The email of the person, as git has it for the author. The default is email." },
             "date": { "type": "string", "minLength": 1, "description": "The date or the time of the sign-off. The default is date." },
-            "fingerprint": { "type": "string", "minLength": 1, "description": "The fingerprint of the node at the sign-off. The default is fingerprint." }
+            "fingerprint": { "type": "string", "minLength": 1, "description": "The fingerprint of the node at the sign-off. The default is fingerprint." },
+            "comment": { "type": "string", "minLength": 1, "description": "The comment of a return for revision. The default is comment." }
           }
         },
         "fingerprint": {

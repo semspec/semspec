@@ -195,11 +195,13 @@ export interface DecisionsSpec {
 }
 
 // The names of the fields of 1 sign-off entry. A name that is left out has the default of DEFAULT_SIGNOFF_ENTRY_FIELDS.
+// `comment` is used by the entries of a return for revision only.
 export interface SignoffEntryFields {
   name?: string;
   email?: string;
   date?: string;
   fingerprint?: string;
+  comment?: string;
 }
 
 // The settings of the sign-off of a node. See signoff.ts.
@@ -208,6 +210,8 @@ export interface SignoffSpec {
   kinds: string[];
   // The list field of the node that holds the sign-off entries.
   field: string;
+  // The list field of the node that holds the entries of the returns for revision. The default is `returns`.
+  returnField?: string;
   entry?: SignoffEntryFields;
   fingerprint?: {
     // The node fields that go into the fingerprint. The default is the statement fields of the profile.
@@ -228,11 +232,105 @@ export interface SignoffEntryState {
   state: 'current' | 'outdated';
 }
 
+// An entry of a return for revision with its state. `open` means the fingerprint of the entry equals the fingerprint of the node.
+// `answered` means the node changed after the return.
+export interface ReturnEntryState {
+  name: string;
+  email: string;
+  date: string;
+  fingerprint: string;
+  comment: string;
+  state: 'open' | 'answered';
+}
+
 // The sign-offs of a node. `fingerprint` is the fingerprint of the node now. `signed` is true when 1 entry is current.
+// `returns` holds the returns for revision of the node.
 export interface NodeSignoff {
   fingerprint: string;
   entries: SignoffEntryState[];
+  returns: ReturnEntryState[];
   signed: boolean;
+}
+
+// What a person decides for a node in a review.
+export type SignoffAction = 'signoff' | 'return';
+
+// A pending decision. It stays in the pending file of the repository until the commit.
+// `graph` is the path of the graph in the repository. `fingerprint` is the fingerprint of the node as the person saw it.
+export interface SignoffDecision {
+  graph: string;
+  node: string;
+  action: SignoffAction;
+  // The reason of a return. A return needs it. A sign-off has none.
+  comment?: string;
+  name: string;
+  email: string;
+  // A UTC time with seconds, for example 2026-01-31T09:30:00Z.
+  time: string;
+  fingerprint: string;
+}
+
+// A pending decision as the endpoint of serve lists it. `file` is the node file in the repository.
+// `clean` is false when the file has changes that git does not hold in HEAD. Such a file takes no commit.
+export interface SignoffPendingItem {
+  node: string;
+  action: SignoffAction;
+  comment?: string;
+  name: string;
+  email: string;
+  time: string;
+  fingerprint: string;
+  file: string;
+  clean: boolean;
+  // Why the decision cannot be committed now, when it cannot.
+  problem?: string;
+}
+
+// The sign-off part of 1 graph of the server.
+export interface SignoffGraphPayload {
+  id: string;
+  label: string;
+  pending: SignoffPendingItem[];
+  // The ids of the nodes whose file has changes that git does not hold in HEAD.
+  changed: string[];
+  error?: string;
+}
+
+// The answer of `GET /api/signoff`. `person` is the git identity of the repository.
+export interface SignoffPayload {
+  person?: { name: string; email: string };
+  // Why there is no person: what the user must set in git.
+  personError?: string;
+  graphs: SignoffGraphPayload[];
+}
+
+// The body of `POST /api/signoff/decide`.
+export interface SignoffDecideBody {
+  graph: string;
+  node: string;
+  action: SignoffAction;
+  comment?: string;
+}
+
+// The body of `POST /api/signoff/withdraw`.
+export interface SignoffWithdrawBody {
+  graph: string;
+  node: string;
+}
+
+// The answer of `POST /api/signoff/decide`.
+export interface SignoffDecideResult {
+  graph: string;
+  decision: SignoffPendingItem;
+}
+
+// The commit that the commit endpoint or the command makes.
+export interface SignoffCommitResult {
+  commit: string;
+  signedOff: string[];
+  returned: string[];
+  // Problems after the commit, for example a node file that changed while the commit ran.
+  warnings: string[];
 }
 
 // A filter on a list field or a text field of a node.

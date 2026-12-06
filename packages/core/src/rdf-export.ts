@@ -7,6 +7,7 @@ import { structuralFields } from './export-fields.js';
 import { isIsoDate } from './edges.js';
 import { iriMap, type IriMap } from './iri.js';
 import { derivedEdgeName, provenanceFields, provenanceOf } from './provenance.js';
+import { signoffReturnField } from './signoff.js';
 import { DCT, OWL, PROV, RDFS, RDF_TYPE, SKOS, XSD, blank, iri, list, lit, mergePrefixes, typed, type PO, type RdfDataset, type RdfGraph, type Term, type Triple } from './rdf.js';
 import { fieldConcept, schemeOfField } from './vocabulary.js';
 import type { Model, PropertyType } from './types.js';
@@ -162,7 +163,7 @@ export function graphTriples(input: GraphInput, prefixes: Record<string, string>
   const skip = structuralFields(P);
   provenanceFields(P.provenance).forEach((f) => skip.add(f));
   if (P.iri?.field) skip.add(P.iri.field);
-  if (P.signoff) skip.add(P.signoff.field);
+  if (P.signoff) skip.add(P.signoff.field).add(signoffReturnField(P.signoff));
   const crossFields = new Set((P.crossLinks ?? []).map((c) => c.field));
   const coded = new Set(Object.keys(P.fieldVocabularies ?? {}).filter((f) => schemeOfField(P, f)));
   const fieldKinds = new Map<string, 'object' | 'datatype'>();

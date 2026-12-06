@@ -13,36 +13,114 @@ area:
 acceptance:
   - id: pending
     text: "serve keeps each pending decision in a pending file of the repository that git ignores, and changes no node file until the commit."
-    status: partial
-    note: "Not built yet."
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "pending: a second decision of the same person for the same node replaces the first, and a decision of another person or node stays"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "pending: the pending file text round-trips and a text that is not valid gives a message"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "pending: a decision stays in a private file of the git folder, changes no node file, and a second decision replaces the first"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "pending: a pending file that holds a stale lock file of a dead process is used, so every write runs under the lock file"
   - id: bar
-    text: "A bar at the bottom of the page shows the number of pending sign-offs, the number of nodes returned for revision and the number of other changed nodes, and lists them on a click."
+    text: "A bar at the bottom of the page shows the number of pending sign-offs, the number of nodes returned for revision and the number of other changed nodes, and lists them on a click. The bar has a Commit button and a Patch button. The page names the file of a node that takes no decision, and shows the error of a failed commit."
     status: partial
     note: "Not built yet."
   - id: undo
     text: "A person can withdraw a pending decision before the commit."
-    status: partial
-    note: "Not built yet."
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "undo: a withdraw removes the decisions of 1 node of 1 graph and counts them"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "undo: a person withdraws a pending decision, and a withdraw with no decision is refused"
+      - type: unit
+        file: test/signoff-serve.test.ts
+        name: "decide: lists the person and the pending decisions, takes a sign-off and a return, withdraws one, gives the patch and commits the rest"
   - id: clean-node
-    text: "A node whose file has uncommitted changes takes no decision, because its committed version is not the version that the person reviews. The page says so and names the file."
-    status: partial
-    note: "Not built yet."
+    text: "A node whose file has uncommitted changes takes no decision, because its committed version is not the version that the person reviews. The answer of serve says so and names the file."
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "clean-node: a node whose file has a staged change, an unstaged change or no place in HEAD takes no decision, and the error names the file"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "clean-node: a node file that changes between the decision and the commit stops the commit, keeps the pending decision and changes no commit"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "clean-node: a node that changes after the decision stops the commit, because its fingerprint differs from the one that the person saw"
   - id: commit
-    text: "The bar has a Commit button. serve builds the commit from HEAD with a temporary index: it adds the decisions to the committed version of each node file, keeps the other content, the order of the keys and the comments, and commits with the signature and the Signed-off-by line of the git identity of the person, with a message that names the signed-off and the returned nodes. No other staged or unstaged change goes into the commit. A failed commit keeps the pending decisions and shows the error of git."
-    status: partial
-    note: "Not built yet."
+    text: "serve builds the commit from HEAD with a temporary index: it adds the decisions to the committed version of each node file, keeps the other content, the order of the keys and the comments, and commits with the signature and the Signed-off-by line of the git identity of the person, with a message that names the signed-off and the returned nodes. No other staged or unstaged change goes into the commit. A failed commit keeps the pending decisions and returns the error of git."
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "commit: the message names the signed-off and the returned nodes and ends with the Signed-off-by line"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "commit: signs off 1 node and returns 1 node of 2 files in 1 signed commit that keeps the comments and the key order, and the check verifies it"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "commit: an entry of the same person replaces the earlier entry of that person, and an entry of another person stays"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "commit: a failed signature keeps the pending decisions, changes no file and no commit, and returns the error text of git"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "commit: a commit that someone else makes while the signed commit is made makes the update of the branch fail, and nothing is lost"
+      - type: unit
+        file: test/signoff-serve.test.ts
+        name: "commit: a workspace of 2 graphs in 2 repositories makes 1 signed commit in each repository"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "commit: a node file that a person formatted by hand keeps each old line, so the commit and the patch delete no line"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "commit: a file with a list of 2 nodes takes the entries of both nodes with the indent of the list, and a flow list is written by the library with the comments kept"
   - id: working-tree
     text: "After the commit, serve writes the same entries into the node files of the working tree, and the pending file is empty."
-    status: partial
-    note: "Not built yet."
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "working-tree: other staged and unstaged changes and an untracked file stay as they were and are not in the commit, and the node files show no change"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "commit: signs off 1 node and returns 1 node of 2 files in 1 signed commit that keeps the comments and the key order, and the check verifies it"
   - id: outside
     text: "The command semspec signoff --commit makes the same isolated commit of the pending decisions outside the page."
-    status: partial
-    note: "Not built yet."
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "outside: --list, --patch and --commit work on a graph, with the --out option and the workspace form, and make no decision"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "outside: a wrong use exits with 2, and the command has no option that takes a decision"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "outside: the usage text and the reference list the command with the same lines"
   - id: patch
-    text: "The bar and the command semspec signoff --patch write the pending decisions as a patch against HEAD, with only the decision entries. git apply --cached applies it with no conflict on a clean node file, so a person can commit it with git in their own way."
-    status: partial
-    note: "Not built yet."
+    text: "serve and the command semspec signoff --patch write the pending decisions as a patch against HEAD, with only the decision entries. git apply --cached applies it with no conflict on a clean node file, so a person can commit it with git in their own way."
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "patch: holds the decision entries only against HEAD, applies with git apply --cached on a clean node file, and changes nothing"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "patch: a node whose file is not clean has no patch, and no decision gives no patch"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "commit: a node file that a person formatted by hand keeps each old line, so the commit and the patch delete no line"
   - id: verify
     text: "The check finds, for each sign-off entry, the commit that added it, and verifies it with git verify-commit and the allowed signers that the repository sets. An entry whose commit is not signed, or is signed by another person than the entry names, is an error."
     status: verified
@@ -60,6 +138,15 @@ acceptance:
         file: test/signoff-check.test.ts
         name: "verify: starts no git process for a graph with no entry, and runs each git call with an argument list without the repository variables"
   - id: local-only
-    text: "serve takes a decision only from a page on the same machine in the live mode. A built page, the MCP server and the command line read the sign-offs and write none."
-    status: partial
-    note: "Not built yet."
+    text: "serve takes a decision only from a page on the same machine in the live mode. A built page and the MCP server read the sign-offs and write none. The command line takes no decision: semspec signoff only commits or exports the decisions that serve took."
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff-serve.test.ts
+        name: "local-only: each write endpoint refuses a wrong Host, a wrong Origin, a missing or wrong token, a wrong method, a wrong content type, a large body and a wrong body, and nothing is written"
+      - type: unit
+        file: test/signoff-serve.test.ts
+        name: "local-only: the endpoints do not exist for a graph with no key signoff, a graph in no repository or a server on a wildcard address, and a built page holds no token"
+      - type: unit
+        file: test/signoff-serve.test.ts
+        name: "decide: unknown graph and node, a wrong action, a return with no comment, a withdraw with no decision and a repository with no identity are refused with nothing written"

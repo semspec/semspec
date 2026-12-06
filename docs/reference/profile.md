@@ -166,11 +166,13 @@ The key `signoff` lets a person sign off a node. The sign-off is an entry in a l
 signoff:
   kinds: [requirement]
   field: signoffs
+  returnField: returns
   entry:
     name: name
     email: email
     date: date
     fingerprint: fingerprint
+    comment: comment
   fingerprint:
     fields: [statement, rationale]
     parts: true
@@ -181,12 +183,13 @@ signoff:
 |---|---|
 | `kinds` | The kinds that take a sign-off. Needed. Each is a kind of the profile, and none has the role `check`. |
 | `field` | The list field of the node that holds the entries. Needed. It must not be a field that another part of the profile uses. |
-| `entry` | The names of the fields of an entry: `name`, `email`, `date` and `fingerprint`. The defaults are the same words. The 4 names differ. |
+| `returnField` | The list field of the node that holds the entries of the returns for revision. It must not be a field that another part of the profile uses, and not a fingerprint field. The default is `returns`. |
+| `entry` | The names of the fields of an entry: `name`, `email`, `date`, `fingerprint` and `comment`. The defaults are the same words. The 5 names differ. A return for revision uses all 5. A sign-off uses the first 4. |
 | `fingerprint.fields` | The node fields in the fingerprint. Each holds a text or a list of texts. The default is the statement fields of the profile. |
 | `fingerprint.parts` | The id, the text and the checks of each part go into the fingerprint. The default is `true`. |
 | `fingerprint.testFiles` | A hash of each test file goes into the evidence part of the fingerprint. It needs `evidence` with a `file-name` or `file-titlepath` key rule, or `checks.detail.file`. The default is `false`. |
 
-`semspec check` reports an unknown kind, a field that another part of the profile uses, an entry field name used twice and a fingerprint field that is a part, a check, a link or the sign-off field.
+`semspec check` reports an unknown kind, a field that another part of the profile uses, an entry field name used twice, a return field that another part uses and a fingerprint field that is a part, a check, a link or the sign-off field.
 
 ## Deliverables
 

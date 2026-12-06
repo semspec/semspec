@@ -9,16 +9,22 @@ import { textHash } from './embed.js';
 import { evidenceOf, keyFields } from './evidence.js';
 import { allLinkFields, getPath, kindOf, refsOf } from './profile.js';
 import { provenanceFields } from './provenance.js';
-import type { Graph, NodeSignoff, Profile, SignoffEntryFields, SignoffEntryState, SignoffSpec } from './types.js';
+import type { Graph, NodeSignoff, Profile, ReturnEntryState, SignoffAction, SignoffDecision, SignoffEntryFields, SignoffEntryState, SignoffSpec } from './types.js';
 
 // The names of the fields of 1 entry that a profile leaves out.
-export const DEFAULT_SIGNOFF_ENTRY_FIELDS: Required<SignoffEntryFields> = { name: 'name', email: 'email', date: 'date', fingerprint: 'fingerprint' };
+export const DEFAULT_SIGNOFF_ENTRY_FIELDS: Required<SignoffEntryFields> = { name: 'name', email: 'email', date: 'date', fingerprint: 'fingerprint', comment: 'comment' };
+
+// The name of the list field of the returns for revision, when a profile leaves it out.
+export const DEFAULT_SIGNOFF_RETURN_FIELD = 'returns';
 
 // The key of the graph that holds the hash of each test file, by file. The cli sets it when the profile asks for the hashes.
 export const SIGNOFF_FILE_HASHES_KEY = 'signoffFileHashes';
 
 // The names of the fields of 1 entry, with the defaults filled in.
 export const signoffEntryFields = (spec: SignoffSpec): Required<SignoffEntryFields> => ({ ...DEFAULT_SIGNOFF_ENTRY_FIELDS, ...spec.entry });
+
+// The name of the list field that holds the returns for revision.
+export const signoffReturnField = (spec: SignoffSpec): string => spec.returnField ?? DEFAULT_SIGNOFF_RETURN_FIELD;
 
 // The node fields that go into the fingerprint. The default is the statement fields of the profile.
 export const signoffFingerprintFields = (p: Profile, spec: SignoffSpec): string[] => spec.fingerprint?.fields ?? p.fields.statement;
@@ -84,6 +90,10 @@ export function profileSignoffProblems(p: Profile): string[] {
     if (other) out.push(`profile signoff entry uses the field "${name}" for "${other}" and for "${part}". Use a different field for each.`);
     else used.set(name, part);
   }
+  const returnField = signoffReturnField(s);
+  if (returnField === s.field) out.push(`profile signoff returnField "${returnField}" is also the sign-off field. Use a different field for the returns.`);
+  else if (claimed.has(returnField)) out.push(`profile signoff returnField "${returnField}" is also ${claimed.get(returnField)}. Use a different field for the returns.`);
+  if (signoffFingerprintFields(p, s).includes(returnField)) out.push(`profile signoff returnField "${returnField}" is also a fingerprint field. A return cannot be part of the fingerprint.`);
   const structured = structuredFields(p);
   const seen = new Set<string>();
   for (const f of signoffFingerprintFields(p, s)) {
@@ -107,17 +117,21 @@ export function signoffNodeProblems(p: Profile, node: Record<string, unknown>): 
     const text = (x: unknown) => typeof x === 'string' || typeof x === 'number' || typeof x === 'boolean';
     if (v !== undefined && v !== null && !text(v) && !(Array.isArray(v) && v.every(text))) out.push(`has the fingerprint field "${f}" with a value that is not a text or a list of texts`);
   }
-  const list = node[s.field];
-  if (list === undefined || list === null) return out;
-  if (!Array.isArray(list)) return [...out, `has the sign-off field "${s.field}", which is not a list`];
   const names = signoffEntryFields(s);
-  list.forEach((entry, i) => {
-    if (!isObject(entry)) return out.push(`has the sign-off ${i + 1} in "${s.field}", which is not an object`);
-    for (const part of ['name', 'email', 'date', 'fingerprint'] as const) {
-      const v = entry[names[part]];
-      if (typeof v !== 'string' || !v.trim()) out.push(`has the sign-off ${i + 1} in "${s.field}" with no text in "${names[part]}"`);
-    }
-  });
+  const entryProblems = (field: string, what: string, parts: readonly (keyof SignoffEntryFields)[]) => {
+    const list = node[field];
+    if (list === undefined || list === null) return;
+    if (!Array.isArray(list)) return void out.push(`has the ${what} field "${field}", which is not a list`);
+    list.forEach((entry, i) => {
+      if (!isObject(entry)) return out.push(`has the ${what} ${i + 1} in "${field}", which is not an object`);
+      for (const part of parts) {
+        const v = entry[names[part]];
+        if (typeof v !== 'string' || !v.trim()) out.push(`has the ${what} ${i + 1} in "${field}" with no text in "${names[part]}"`);
+      }
+    });
+  };
+  entryProblems(s.field, 'sign-off', ['name', 'email', 'date', 'fingerprint']);
+  entryProblems(signoffReturnField(s), 'return', ['name', 'email', 'date', 'fingerprint', 'comment']);
   return out;
 }
 
@@ -239,6 +253,20 @@ export function readSignoffRecords(p: Profile, node: Record<string, unknown>): S
   return [...byPerson.values()];
 }
 
+// The data of 1 entry of a return for revision as the node file holds it.
+export interface ReturnRecord extends SignoffRecord {
+  comment: string;
+}
+
+// The entries of the return field of a node, in the order of the file. A return does not replace an earlier return.
+export function readReturnRecords(p: Profile, node: Record<string, unknown>): ReturnRecord[] {
+  const s = p.signoff;
+  const list = s ? node[signoffReturnField(s)] : undefined;
+  if (!s || !Array.isArray(list)) return [];
+  const names = signoffEntryFields(s);
+  return list.filter(isObject).map((item) => ({ name: text(item[names.name]), email: text(item[names.email]), date: text(item[names.date]), fingerprint: text(item[names.fingerprint]), comment: text(item[names.comment]) }));
+}
+
 // The sign-offs of a node with their state, or undefined when the profile has no key or the kind takes no sign-off.
 // An entry is current when its fingerprint equals the fingerprint of the node, and outdated when not.
 // The node is signed off when at least 1 entry is current.
@@ -246,7 +274,8 @@ export function nodeSignoff(p: Profile, node: Record<string, unknown>, fileHashe
   if (!p.signoff || !takesSignoff(p, String(node[p.source.kind]))) return undefined;
   const fingerprint = signoffFingerprint(p, node, fileHashes);
   const entries: SignoffEntryState[] = readSignoffRecords(p, node).map((r) => ({ ...r, state: r.fingerprint === fingerprint ? 'current' : 'outdated' }));
-  return { fingerprint, entries, signed: entries.some((e) => e.state === 'current') };
+  const returns: ReturnEntryState[] = readReturnRecords(p, node).map((r) => ({ ...r, state: r.fingerprint === fingerprint ? 'open' : 'answered' }));
+  return { fingerprint, entries, returns, signed: entries.some((e) => e.state === 'current') };
 }
 
 // The entry that a sign-off writes into the sign-off field of a node. A person is a name and an email.
@@ -265,5 +294,93 @@ export function buildSignoffEntry(p: Profile, node: Record<string, unknown>, per
   };
 }
 
+// The entry that a return for revision writes into the return field of a node. The comment is required.
+export function buildReturnEntry(p: Profile, node: Record<string, unknown>, person: { name: string; email: string }, date: Date | string, comment: string, fileHashes?: Record<string, string>): Record<string, string> {
+  if (!comment.trim()) throw new Error('A return for revision needs a comment.');
+  const entry = buildSignoffEntry(p, node, person, date, fileHashes);
+  return { ...entry, [signoffEntryFields(p.signoff!).comment]: comment.trim() };
+}
+
 // The text of a state for a message: the name, the email and the date of an entry.
 export const signoffPerson = (e: SignoffRecord): string => `${e.name || e.email}${e.name && e.email ? ` <${e.email}>` : ''}${e.date ? ` on ${e.date}` : ''}`;
+
+// ---------- the decisions of a review ----------
+
+// A UTC time with seconds, for example 2026-01-31T09:30:00Z. The input is a Date or the text of a time.
+export function signoffTimestamp(time: Date | string): string {
+  const d = typeof time === 'string' ? new Date(time) : time;
+  if (Number.isNaN(d.getTime())) throw new Error(`The time "${String(time)}" is not valid.`);
+  return `${d.toISOString().slice(0, 19)}Z`;
+}
+
+// True when 2 people are the same person: the same email without case, or the same name when both have no email.
+export const samePerson = (a: { name: string; email: string }, b: { name: string; email: string }): boolean =>
+  personKey({ ...a, date: '', fingerprint: '' }) === personKey({ ...b, date: '', fingerprint: '' });
+
+// The action and the comment of a decision, checked. A return needs a comment. A sign-off keeps none.
+export function checkDecision(action: unknown, comment: unknown): { action: SignoffAction; comment?: string } {
+  if (action !== 'signoff' && action !== 'return') throw new Error('The action must be "signoff" or "return".');
+  if (comment !== undefined && typeof comment !== 'string') throw new Error('The comment must be a text.');
+  if (action === 'return') {
+    const text = (comment ?? '').trim();
+    if (!text) throw new Error('A return for revision needs a comment.');
+    return { action, comment: text };
+  }
+  return { action };
+}
+
+// The decisions with a new decision. A decision of the same person for the same node of the same graph replaces the earlier one.
+export function addDecision(list: SignoffDecision[], decision: SignoffDecision): SignoffDecision[] {
+  return [...list.filter((d) => !(d.graph === decision.graph && d.node === decision.node && samePerson(d, decision))), decision];
+}
+
+// The decisions without the decisions for 1 node of 1 graph. `removed` is the number of decisions that left.
+export function withdrawDecisions(list: SignoffDecision[], graph: string, node: string): { list: SignoffDecision[]; removed: number } {
+  const kept = list.filter((d) => !(d.graph === graph && d.node === node));
+  return { list: kept, removed: list.length - kept.length };
+}
+
+// The version of the format of the pending file.
+export const SIGNOFF_PENDING_VERSION = 1;
+
+// The text of the pending file.
+export const pendingText = (list: SignoffDecision[]): string => `${JSON.stringify({ version: SIGNOFF_PENDING_VERSION, decisions: list }, null, 2)}\n`;
+
+// The decisions of the text of a pending file. An empty text gives no decision. It throws a message for a text that is not valid.
+export function parsePendingText(text: string): SignoffDecision[] {
+  if (!text.trim()) return [];
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (e) {
+    throw new Error(`The pending file is not valid JSON: ${(e as Error).message}`);
+  }
+  if (!isObject(value) || value.version !== SIGNOFF_PENDING_VERSION || !Array.isArray(value.decisions)) throw new Error(`The pending file must be an object with "version": ${SIGNOFF_PENDING_VERSION} and a list "decisions".`);
+  return value.decisions.map((item, i) => {
+    if (!isObject(item)) throw new Error(`The decision ${i + 1} of the pending file is not an object.`);
+    for (const key of ['graph', 'node', 'name', 'email', 'time', 'fingerprint'] as const) if (typeof item[key] !== 'string' || !item[key]) throw new Error(`The decision ${i + 1} of the pending file has no text in "${key}".`);
+    const { action, comment } = checkDecision(item.action, item.comment);
+    return { graph: item.graph as string, node: item.node as string, action, ...(comment !== undefined ? { comment } : {}), name: item.name as string, email: item.email as string, time: item.time as string, fingerprint: item.fingerprint as string };
+  });
+}
+
+// The entry that a decision writes into its node. `node` is the node as the committed file holds it.
+// It throws when the fingerprint of the node differs from the fingerprint that the person saw.
+export function decisionEntry(p: Profile, node: Record<string, unknown>, d: SignoffDecision, fileHashes?: Record<string, string>): Record<string, string> {
+  const person = { name: d.name, email: d.email };
+  const entry = d.action === 'return' ? buildReturnEntry(p, node, person, d.time, d.comment ?? '', fileHashes) : buildSignoffEntry(p, node, person, d.time, fileHashes);
+  if (entry[signoffEntryFields(p.signoff!).fingerprint] !== d.fingerprint) throw new Error(`The node "${d.node}" changed after the decision of ${d.name}. Withdraw the decision and decide again.`);
+  return entry;
+}
+
+// The message of the review commit. It names the nodes and ends with the Signed-off-by line of the person.
+export function signoffCommitMessage(person: { name: string; email: string }, signedOff: string[], returned: string[]): string {
+  const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
+  const parts = [...(signedOff.length ? [`sign off ${count(signedOff.length, 'node')}`] : []), ...(returned.length ? [`return ${count(returned.length, 'node')} for revision`] : [])];
+  const subject = parts.length ? `${parts[0][0].toUpperCase()}${parts[0].slice(1)}${parts.length > 1 ? ` and ${parts[1]}` : ''}` : 'Review nodes';
+  const lines = [subject, ''];
+  if (signedOff.length) lines.push('Signed off:', ...signedOff.map((id) => `- ${id}`), '');
+  if (returned.length) lines.push('Returned for revision:', ...returned.map((id) => `- ${id}`), '');
+  lines.push(`Signed-off-by: ${person.name} <${person.email}>`);
+  return lines.join('\n');
+}

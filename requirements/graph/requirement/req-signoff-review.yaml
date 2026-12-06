@@ -11,22 +11,50 @@ area:
 acceptance:
   - id: queue
     text: "The review lists the nodes that changed against the base, the nodes whose sign-off is out of date and the nodes with the provenance marker inferred, with a count of each."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: card
     text: "A review card shows the statement, the acceptance conditions and the evidence of each condition: the test titles, the source of each test and the last test result when one is available."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: diff
     text: "For a changed node, the card shows the changes against the base. For an out-of-date sign-off, it shows the changes since the commit of the sign-off."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: decide
     text: "A person signs off a node, or returns it for revision with a comment. Each decision is pending until the commit that req-signoff-commit states."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "decide: a return needs a comment that is not empty, a sign-off keeps none, and another action is refused"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "decide: a decision needs a known node of a kind that takes a sign-off, a comment for a return, and the git identity of the repository"
+      - type: unit
+        file: test/signoff-serve.test.ts
+        name: "decide: lists the person and the pending decisions, takes a sign-off and a return, withdraws one, gives the patch and commits the rest"
+      - type: unit
+        file: test/signoff-serve.test.ts
+        name: "decide: unknown graph and node, a wrong action, a return with no comment, a withdraw with no decision and a repository with no identity are refused with nothing written"
   - id: read-only
     text: "A page built as 1 HTML file shows the sign-off state of each node and has no Review actions, because it cannot write a file."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: fit
     text: "For each link from a condition to a check, a person or an agent records a fit verdict: decides, partial or unrelated. The verdict holds a fingerprint of the condition and of the check, and goes stale when either changes."
-    status: open
+    status: partial
+    note: "Not built yet."
   - id: revision
     text: "A return for revision is an entry in a list field of the node with the person, the date, the fingerprint and the comment. A later change of the node marks the entry as answered."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "revision: a return entry is open while the node is as the person saw it, and answered after a change of the node"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "revision: the profile names the list field and the comment field of the returns, and a field that another part uses is a problem"
+      - type: unit
+        file: test/signoff-review.test.ts
+        name: "commit: signs off 1 node and returns 1 node of 2 files in 1 signed commit that keeps the comments and the key order, and the check verifies it"

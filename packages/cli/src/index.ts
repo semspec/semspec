@@ -24,6 +24,8 @@
 //   semspec spec --workspace <file> --out <dir> [--roots <kind,...>] [--glossary <graph>] [--check] [--json]
 //   semspec check --graph <file> --profile <file> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict]
 //   semspec check --workspace <file> [--changed <file>...] [--json] [--strict]
+//   semspec signoff --graph <file> --profile <file> (--commit | --patch [--out <file>] | --list) [--exclude <pattern>]...
+//   semspec signoff --workspace <file> (--commit | --patch [--out <file>] | --list)
 //   semspec plugins --profile <file> [--json]
 //   semspec --version | -v
 //   semspec version --json
@@ -52,6 +54,8 @@ import { loadInputs, loadProfile } from './inputs';
 import { readInput } from './input';
 import { Channel, watchFiles } from './live';
 import { decisionStore } from './decisions';
+import { handleSignoff } from './signoff-api';
+import { parseSignoffArgs, runSignoff } from './signoff-command';
 import { apiOriginProblem, decisionLogPaths, handleDecisions, personName, type DecisionGraphRef, type DecisionsOptions } from './decisions-api';
 import { mcpLoader } from './mcp';
 import { beginTestRecord, collectTestRecord } from './test-record';
@@ -96,6 +100,8 @@ Usage:
   semspec spec --workspace <file> --out <dir> [--roots <kind,...>] [--glossary <graph>] [--check] [--json]
   semspec check --graph <file> --profile <file> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict]
   semspec check --workspace <file> [--changed <file>...] [--json] [--strict]
+  semspec signoff --graph <file> --profile <file> (--commit | --patch [--out <file>] | --list) [--exclude <pattern>]...
+  semspec signoff --workspace <file> (--commit | --patch [--out <file>] | --list)
   semspec plugins --profile <file> [--json]
   semspec test-record --profile <file> --phase begin [--junit <report-path>]...
   semspec test-record --profile <file> --phase collect
@@ -124,6 +130,7 @@ The deliverables command lists the nodes that miss a deliverable of the profile.
 The coverage command reports the status of the conditions in a selection. It exits with 0, with 1 when --gate finds a condition, and with 2 for a wrong use. See docs/reference/cli.md.
 The diff command reports the nodes and conditions that the graph adds, changes or removes against a git revision or a second graph, with a Mermaid diagram. See docs/reference/cli.md.
 The spec command fills the marked sections of Markdown templates from the graph. See docs/guide/specs.md.
+The signoff command commits the pending decisions of a review as 1 signed git commit, writes them as a patch, or lists them. It makes no decision. See docs/guide/signoff.md.
 The schema command writes 1 JSON Schema for each kind of the profile. See docs/reference/schemas.md.
 The export command writes the graph as RDF (turtle, jsonld), as SHACL shapes (shacl) or as a Cypher script (cypher).
 With --workspace, it writes all graphs into 1 file. See docs/reference/export.md.`;
@@ -338,6 +345,8 @@ async function serve(source: Source, port: number, host: string, base?: string, 
     }
     // The endpoints of the decisions check the Host and the Origin header, and the answer checks the token.
     if (url.pathname.startsWith('/api/decisions') && (await handleDecisions(req, res, url.pathname, { graphs: source.decisionGraphs }, options, token, address, personOf))) return;
+    // The sign-off endpoints exist only for a graph with the key `signoff` in a git repository, on a loopback address.
+    if (url.pathname.startsWith('/api/signoff') && (await handleSignoff(req, res, url.pathname, source.decisionGraphs, options, token, address))) return;
     // The other endpoints of the API read only. They get the same check of the Host and the Origin.
     const refused = url.pathname.startsWith('/api/') ? apiOriginProblem(req, address.bind, address.port) : undefined;
     if (refused) return void json(res, 403, { error: refused });
@@ -460,6 +469,19 @@ export async function run(rawArgv: string[]): Promise<number> {
       const findings = sortFindings(checkInputs(args));
       console.log(args.json ? formatJson(findings, args.strict) : formatFindings(findings, args.strict));
       return exitCode(findings, args.strict);
+    } catch (e) {
+      console.error(e instanceof UsageError ? `${e.message}\n\n${USAGE}` : (e as Error).message);
+      return e instanceof UsageError ? 2 : 1;
+    }
+  }
+  if (command === 'signoff') {
+    try {
+      const args = parseSignoffArgs(argv.slice(1));
+      const refs = args.workspace !== undefined ? workspaceRefs(args.workspace) : graphRefs(args.graph!, args.profile!, args.exclude);
+      const { lines, patch } = runSignoff(args, refs);
+      lines.forEach((l) => console.log(l));
+      if (patch !== undefined) console.log(patch.replace(/\n$/, ''));
+      return 0;
     } catch (e) {
       console.error(e instanceof UsageError ? `${e.message}\n\n${USAGE}` : (e as Error).message);
       return e instanceof UsageError ? 2 : 1;

@@ -38,13 +38,14 @@ export function gitEnvironment(base: NodeJS.ProcessEnv = process.env): NodeJS.Pr
   return env;
 }
 
-interface GitResult {
+export interface GitResult {
   status: number | null;
   stdout: Buffer;
   stderr: string;
 }
 
-function git(cwd: string, args: string[], env: NodeJS.ProcessEnv, input?: string): GitResult {
+// Runs git with an argument list and no shell. The paths are literal, never patterns.
+export function git(cwd: string, args: string[], env: NodeJS.ProcessEnv, input?: string): GitResult {
   const r = spawnSync('git', ['--literal-pathspecs', ...args], { cwd, env, input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 512 * 1024 * 1024 });
   return { status: r.status, stdout: r.stdout ?? Buffer.alloc(0), stderr: String(r.stderr ?? '') };
 }

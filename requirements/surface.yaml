@@ -18,9 +18,12 @@ cli-command:
   version: req-build-info
   export: req-export-rdf-cypher
   plugins: req-plugin-packages
+  signoff: req-signoff-commit
   diff: req-graph-diff
 cli-flag:
   "--sources": req-node-source
+  "--commit": req-signoff-commit
+  "--patch": req-signoff-commit
   "--base": req-graph-diff
   "--base-graph": req-graph-diff
   "--graph": req-mcp-serve

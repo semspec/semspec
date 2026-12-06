@@ -407,6 +407,7 @@ export function sliceMarkdown(s: Slice): string {
     section('Sign-offs');
     line(s.signoff.entries.length ? (s.signoff.signed ? 'Signed off.' : 'Not signed off: no sign-off is current.') : 'Not signed off: no sign-off.');
     for (const e of s.signoff.entries) line(`- ${e.state === 'current' ? 'Current' : 'Out of date'}: ${signoffPerson(e)}`);
+    for (const r of s.signoff.returns) line(`- ${r.state === 'open' ? 'Returned for revision' : 'Returned for revision, answered'}: ${signoffPerson(r)}: ${oneLine(r.comment)}`);
   }
   if (s.path.length) {
     section('Path to the root');

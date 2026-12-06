@@ -38,6 +38,8 @@ export interface LockOptions {
   now: () => number;
   // True when the process with this id runs.
   alive: (pid: number) => boolean;
+  // What the lock protects, for the message of a lock that stays. The default is the decision log.
+  what: string;
 }
 
 const processAlive = (pid: number): boolean => {
@@ -49,7 +51,7 @@ const processAlive = (pid: number): boolean => {
   }
 };
 
-const LOCK_DEFAULTS: LockOptions = { timeoutMs: 5000, pollMs: 10, staleMs: 30_000, now: () => Date.now(), alive: processAlive };
+const LOCK_DEFAULTS: LockOptions = { timeoutMs: 5000, pollMs: 10, staleMs: 30_000, now: () => Date.now(), alive: processAlive, what: 'decision log' };
 
 // Waits without a busy loop.
 function pause(ms: number): void {
@@ -74,7 +76,7 @@ export function withLockFile<T>(path: string, fn: () => T, options: Partial<Lock
     }
     if (takeOverStale(path, o)) continue;
     if (o.now() - start >= o.timeoutMs) {
-      throw new Error(`Another process holds the lock "${path}" of the decision log. It did not finish in ${o.timeoutMs} ms. Try again. If no process runs a decision tool, delete the lock file.`);
+      throw new Error(`Another process holds the lock "${path}" of the ${o.what}. It did not finish in ${o.timeoutMs} ms. Try again. If no process runs a decision tool, delete the lock file.`);
     }
     pause(o.pollMs);
   }

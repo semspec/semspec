@@ -2,10 +2,10 @@
 id: signoff
 kind: guide
 title: Sign off a node
-description: Let a person sign off a node in its file, find a sign-off that is out of date, and check that a signed git commit added each sign-off.
+description: Let a person sign off or return a node in the review of serve, find a sign-off that is out of date, and check that a signed git commit added each sign-off.
 order: 19
 related: [profile, gates, test-records, export, provenance, cli, mcp]
-documents: [cap-signoff, req-signoff-attribute, req-signoff-fingerprint, req-signoff-check, req-signoff-commit]
+documents: [cap-signoff, req-signoff-attribute, req-signoff-fingerprint, req-signoff-check, req-signoff-commit, req-signoff-review]
 ---
 A person reviews a node and signs it off. The sign-off is an entry in a list field of the node, in the file of the node. The entry holds the name and the email of the person, the date and the fingerprint of the node. The signed git commit that adds the entry proves who signed. A sign-off goes out of date when the node changes.
 
@@ -124,6 +124,81 @@ Known limits:
 
 `semspec export` with `turtle` or `jsonld` writes each sign-off as a PROV attribution. See [Export](../reference/export.md).
 
-## Later changes
+## Return for revision
 
-The review of a node in the browser and the command `semspec signoff` come with a later change. Until then, a person adds the entry by hand, or a tool builds it with the function `buildSignoffEntry` of `@semspec/core`, and commits it with a signed commit.
+A person can return a node for revision, with a comment. A return is an entry in a second list field of the node. The field is `returnField` in the profile key, and the default is `returns`. An entry has the name and the email of the person, the date, the fingerprint of the node and the comment. The comment has its own field name in `entry.comment`, and the default is `comment`.
+
+```yaml
+returns:
+  - name: Bo Example
+    email: bo@example.org
+    date: "2026-02-01T14:00:00Z"
+    fingerprint: 1335dac5adb405
+    comment: The second condition is too vague to test.
+```
+
+A return is open while the fingerprint of the node equals the fingerprint of the entry. It is answered when the node changes. A return is no sign-off. `semspec check` does not verify it, and no gate reads it. The tool `get` and the slice show each return with its state.
+
+## The review in serve
+
+A page that `serve` shows can take decisions. A decision is a sign-off or a return for a node. The page sends it to `serve`, and `serve` keeps it as pending. The commit that a person makes later writes the entries into the node files.
+
+Only `serve` takes a decision, and only for a page on the same machine. The built page has no token, so it cannot write. The MCP server and every other command read the sign-offs and write none. The command `semspec signoff` only commits the decisions that `serve` took.
+
+### What a person sets in git
+
+- The person is the git identity of the repository: `git config user.name` and `git config user.email`. The page never sends a name. Without an identity, a decision is refused with a message that says what to set.
+- The commit is always signed. Set the signing in git: for example `gpg.format`, `user.signingkey` and, for SSH, `gpg.ssh.allowedSignersFile`. The email of the person is the principal in the allowed signers file, so `semspec check` can verify the entry.
+- The graph is in a git repository, and HEAD has a commit.
+
+### The endpoints
+
+The endpoints exist only when a graph of the server has the key `signoff`, the graph is in a git repository, and the server listens on a loopback address.
+
+| Endpoint | Input | Answer |
+|---|---|---|
+| `GET /api/signoff` | none | The person (`name`, `email`) or `personError`, and for each graph: the pending decisions with the node file and `clean`, and the ids of the nodes whose file has changes (`changed`). |
+| `POST /api/signoff/decide` | `{ "graph", "node", "action": "signoff" or "return", "comment" }` | The pending decision. A return needs a comment. A second decision of the same person for the same node replaces the first. |
+| `POST /api/signoff/withdraw` | `{ "graph", "node" }` | The number of withdrawn decisions. |
+| `POST /api/signoff/commit` | `{}` | The commits that were made: the commit, the signed-off nodes, the returned nodes and warnings. |
+| `GET /api/signoff/patch` | none | The patch as text. |
+
+Each POST has the checks of the other write endpoints: the Host and the Origin header, the method, the secret token of the server run in the header `x-semspec-token`, the content type, the size of the body and the shape of the body with no unknown key. The page reads `GET /api/signoff` again after each of its own requests.
+
+### The pending file
+
+A pending decision is in the file `semspec/signoff-pending.json` of the git folder of the worktree, found with `git rev-parse --git-path`. Git never tracks that folder, so the file is always ignored and is private to the worktree. `serve` changes no node file until the commit. A person can withdraw a decision before the commit. Each read and write of the file runs under a lock file.
+
+A decision holds the node, the action, the comment, the person, the time and the fingerprint of the node as the person saw it.
+
+### A clean node file only
+
+A node whose file has staged or unstaged changes against HEAD, or is not in HEAD, takes no decision. The committed version of the file is the version that the person reviews. The error names the file. The commit checks it again, and it also stops when the node changed after the decision.
+
+### The isolated commit
+
+The commit holds the entries and no other change of the working tree. It works in this order, and it stops with no change at the first failure:
+
+1. It reads the committed version of each node file with `git cat-file`.
+2. It adds the entries to that text. It inserts the new lines and changes no other line, so the comments, the order of the keys, the quotes and the spacing stay. A sign-off of the same person replaces the earlier sign-off of that person: the lines of the earlier entry leave. A node with a flow list, such as `signoffs: []`, is the exception. The YAML library writes the whole file again. It keeps the comments and the order of the keys, and it can change the layout.
+3. It writes each new text as a blob, fills a temporary index from HEAD, sets the blobs and writes the tree.
+4. It makes the commit with `git commit-tree -S`, with the signing setup of the person. The message names the signed-off and the returned nodes and ends with a `Signed-off-by:` line of the person.
+5. It moves the branch with `git update-ref`, which checks the old value. A commit that someone else made in between makes the update fail, and nothing is lost.
+6. It writes the new text into each node file of the working tree, and sets the same blob in the index, so `git status` shows no change for them. No other staged or unstaged change changes. A file that changed while the commit ran stays as it is, and the result has a warning.
+
+A failed signature or any other failure keeps the pending decisions, changes no file and returns the error text of git. After a good commit, the pending file is empty. `semspec check` verifies the entries that the commit adds.
+
+### The patch
+
+`GET /api/signoff/patch` and `semspec signoff --patch` give the same change as a patch against HEAD. The patch holds the decision entries only. `git apply --cached` applies it with no conflict to a clean node file, so a person can commit it with git in their own way.
+
+### The command
+
+```
+semspec signoff --graph <graph> --profile <profile> --list
+semspec signoff --graph <graph> --profile <profile> --patch [--out <file>]
+semspec signoff --graph <graph> --profile <profile> --commit
+semspec signoff --workspace <file> --commit
+```
+
+See [Command line](../reference/cli.md#signoff).
