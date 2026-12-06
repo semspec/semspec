@@ -4,7 +4,7 @@
 // A finding names 1 missing item. The report, the gaps, the slice and the check command read the same findings.
 import { statusOf } from './explore.js';
 import { getPath } from './profile.js';
-import type { DeliverableKey, Index, Profile, VNode } from './types.js';
+import type { DeliverableKey, DeliverableSpec, Index, Profile, VNode } from './types.js';
 
 export interface DeliverableFinding {
   graph: string;
@@ -17,6 +17,9 @@ export interface DeliverableFinding {
   item: string;
   message: string;
 }
+
+// True when the entry skips the lifecycle state.
+export const isSkipped = (spec: DeliverableSpec, lifecycle: string): boolean => !!spec.skip?.includes(lifecycle);
 
 const filled = (v: unknown): boolean => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);
 
@@ -34,6 +37,7 @@ const hasCheck = (index: Index, id: string): boolean => {
 };
 
 // Returns 1 finding for each missing deliverable of the nodes in `ids`. A node of a kind with no entry has no finding.
+// A node in a lifecycle state of `skip` has no finding.
 // `kinds` limits the result to these node kinds.
 export function deliverableFindings(index: Index, graph: string, ids: Iterable<string>, kinds?: string[]): DeliverableFinding[] {
   const p = index.profile;
@@ -43,7 +47,7 @@ export function deliverableFindings(index: Index, graph: string, ids: Iterable<s
   for (const id of ids) {
     const n = index.byId.get(id);
     const spec = n && specs[n.kind];
-    if (!n || !spec || (kinds?.length && !kinds.includes(n.kind))) continue;
+    if (!n || !spec || (kinds?.length && !kinds.includes(n.kind)) || isSkipped(spec, n.lifecycle)) continue;
     const what = `The ${p.kinds.find((k) => k.id === n.kind)?.label.toLowerCase() ?? n.kind} "${n.title}"`;
     const add = (deliverable: DeliverableKey, item: string, text: string) => found.push({ graph, node: n.id, kind: n.kind, title: n.title, deliverable, item, message: `${what} ${text}` });
     const parts = partsOf(index, n.id);
@@ -90,6 +94,10 @@ export function profileDeliverableProblems(p: Profile): string[] {
       }
     }
     for (const name of Object.keys(spec.links ?? {})) if (!edges.has(name) && !crossFields.has(name)) out.push(`${own} names the link "${name}", which is not an edge or a cross link field of the profile`);
+    if (spec.skip) {
+      const states = new Set([...Object.keys(p.lifecycle.states ?? {}), p.lifecycle.fallback, ...Object.values(p.lifecycle.byKind ?? {})]);
+      for (const s of spec.skip) if (!states.has(s)) out.push(`${own} skips the lifecycle state "${s}", which the profile key lifecycle does not name`);
+    }
     if (spec.provenance && !p.provenance?.marker && !p.provenance?.source) out.push(`${own} has "provenance", but the profile provenance has no marker and no source`);
   }
   return out;

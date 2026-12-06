@@ -51,5 +51,17 @@ acceptance:
         name: serves the workspace page with the serve command
   - id: submodule
     text: "A graph or a profile in the folder of a git submodule loads like any other folder."
-    status: open
-    note: "No test covers a submodule."
+    status: verified
+    tests:
+      - type: unit
+        file: test/workspace-submodule.test.ts
+        name: loads a graph and a profile that live in the folder of a submodule and passes the check
+      - type: unit
+        file: test/workspace-submodule.test.ts
+        name: loads a graph in a submodule with a profile of the outer repository
+      - type: unit
+        file: test/workspace-submodule.test.ts
+        name: limits the check to a changed file of the submodule with --changed
+      - type: unit
+        file: test/workspace-submodule.test.ts
+        name: names the missing profile file when the submodule is not checked out

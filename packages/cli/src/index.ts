@@ -22,14 +22,15 @@
 //   semspec diff --workspace <file> [--in <graph>] (--base <revision> | --base-graph <path>) [--json]
 //   semspec spec --graph <file> --profile <file> <template.md>... [--check] [--json]
 //   semspec spec --workspace <file> --out <dir> [--roots <kind,...>] [--glossary <graph>] [--check] [--json]
-//   semspec check --graph <file> --profile <file> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict]
-//   semspec check --workspace <file> [--changed <file>...] [--json] [--strict]
+//   semspec check --graph <file> --profile <file> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict] [--baseline <file> | --write-baseline <file>]
+//   semspec check --workspace <file> [--changed <file>...] [--json] [--strict] [--baseline <file> | --write-baseline <file>]
 //   semspec signoff --graph <file> --profile <file> (--commit | --patch [--out <file>] | --list) [--exclude <pattern>]...
 //   semspec signoff --workspace <file> (--commit | --patch [--out <file>] | --list)
 //   semspec plugins --profile <file> [--json]
 //   semspec --version | -v
 //   semspec version --json
 //   semspec schema --profile <file> --out <dir>
+//   semspec init [--dir <folder>]
 //   semspec export --graph <file> --profile <file> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
 //   semspec export --workspace <file> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
 // A graph is a JSON file, a YAML file, or a folder of YAML files. A profile is a JSON or YAML file.
@@ -39,12 +40,14 @@ import { createServer } from 'node:http';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { EXPORT_FORMATS, sliceMarkdown, buildModel, exportModel, exportWorkspace, isExportFormat, kindSchemas, type ExportOptions, type PageDiff, type Profile, type WorkspaceData } from '@semspec/core';
+import { EXPORT_FORMATS, countText, sliceMarkdown, buildModel, exportModel, exportWorkspace, isExportFormat, kindSchemas, type ExportOptions, type PageDiff, type Profile, type WorkspaceData } from '@semspec/core';
 import { serveStdio } from '@semspec/mcp';
-import { UsageError, checkInputs, exitCode, formatFindings, formatJson, parseCheckArgs, sortFindings } from './check';
+import { UsageError, checkRun, exitCode, formatFindings, formatJson, parseCheckArgs, sortFindings, type BaselineInfo } from './check';
+import { applyBaseline, readBaseline, writeBaseline } from './check-baseline';
 import { setPermissions } from './embeddings';
 import { evalSearch, parseEvalArgs } from './eval';
 import { indexInputs, parseIndexArgs } from './indexcmd';
+import { formatInit, initProject, parseInitArgs } from './init';
 import { coverageInputs, formatCoverage, parseCoverageArgs } from './coverage';
 import { diffInputs, formatDiff, parseDiffArgs } from './diff';
 import { listRefs } from './git-base';
@@ -98,14 +101,15 @@ Usage:
   semspec diff --workspace <file> [--in <graph>] (--base <revision> | --base-graph <path>) [--json]
   semspec spec --graph <file> --profile <file> <template.md>... [--check] [--json]
   semspec spec --workspace <file> --out <dir> [--roots <kind,...>] [--glossary <graph>] [--check] [--json]
-  semspec check --graph <file> --profile <file> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict]
-  semspec check --workspace <file> [--changed <file>...] [--json] [--strict]
+  semspec check --graph <file> --profile <file> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict] [--baseline <file> | --write-baseline <file>]
+  semspec check --workspace <file> [--changed <file>...] [--json] [--strict] [--baseline <file> | --write-baseline <file>]
   semspec signoff --graph <file> --profile <file> (--commit | --patch [--out <file>] | --list) [--exclude <pattern>]...
   semspec signoff --workspace <file> (--commit | --patch [--out <file>] | --list)
   semspec plugins --profile <file> [--json]
   semspec test-record --profile <file> --phase begin [--junit <report-path>]...
   semspec test-record --profile <file> --phase collect
   semspec schema --profile <file> --out <dir>
+  semspec init [--dir <folder>]
   semspec --version | -v
   semspec version --json
   semspec export --graph <file> --profile <file> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
@@ -121,6 +125,7 @@ serve watches the files and reloads the open pages when a file changes. See docs
 --workspace reads a workspace file that lists several graphs. It cannot combine with --graph, --profile or --exclude.
 The mcp command serves the graph or the workspace to an AI agent over the Model Context Protocol on stdio. See docs/reference/mcp.md.
 The check command exits with 0 for a clean graph, 1 for an error and 2 for a wrong use. See docs/reference/cli.md.
+--baseline makes the check fail only on gate findings that the baseline file does not hold. --write-baseline writes the baseline file. See docs/guide/gates.md.
 The search command ranks the nodes for a query. See docs/reference/cli.md.
 --allow-command and --allow-remote opt in to a command provider and to a remote endpoint of search.embeddings. See docs/guide/meaning-search.md.
 The index command embeds the nodes with the model of search.embeddings and writes the index files. See docs/guide/meaning-search.md.
@@ -132,6 +137,7 @@ The diff command reports the nodes and conditions that the graph adds, changes o
 The spec command fills the marked sections of Markdown templates from the graph. See docs/guide/specs.md.
 The signoff command commits the pending decisions of a review as 1 signed git commit, writes them as a patch, or lists them. It makes no decision. See docs/guide/signoff.md.
 The schema command writes 1 JSON Schema for each kind of the profile. See docs/reference/schemas.md.
+The init command writes a starter profile, a graph folder with 1 example node of each kind and the JSON Schema of each kind. It writes no file that exists already. See docs/guide/getting-started.md.
 The export command writes the graph as RDF (turtle, jsonld), as SHACL shapes (shacl) or as a Cypher script (cypher).
 With --workspace, it writes all graphs into 1 file. See docs/reference/export.md.`;
 
@@ -466,8 +472,24 @@ export async function run(rawArgv: string[]): Promise<number> {
   if (command === 'check') {
     try {
       const args = parseCheckArgs(argv.slice(1));
-      const findings = sortFindings(checkInputs(args));
-      console.log(args.json ? formatJson(findings, args.strict) : formatFindings(findings, args.strict));
+      const checked = checkRun(args);
+      let findings = checked.findings;
+      let baseline: BaselineInfo | undefined;
+      // An error that is not a gate finding means the graph is not valid. Then the command writes nothing.
+      if (args.writeBaseline !== undefined && !findings.some((f) => f.level === 'error' && f.gate === undefined)) {
+        // The file holds every gate finding of the graph. `--changed` does not limit it.
+        const done = writeBaseline(args.writeBaseline, checked.all);
+        const text = `Baseline written to ${args.writeBaseline}: ${countText(done.written, 'finding', 'findings')}, ${countText(done.removed, 'fixed finding', 'fixed findings')} removed.`;
+        console.log(args.json ? JSON.stringify({ ok: true, baseline: { file: args.writeBaseline, ...done } }) : text);
+        return 0;
+      }
+      if (args.baseline !== undefined) {
+        const applied = applyBaseline(findings, checked.all, readBaseline(args.baseline));
+        findings = applied.findings;
+        baseline = { file: args.baseline, known: applied.known, fixed: applied.fixed };
+      }
+      findings = sortFindings(findings);
+      console.log(args.json ? formatJson(findings, args.strict, baseline) : formatFindings(findings, args.strict, baseline));
       return exitCode(findings, args.strict);
     } catch (e) {
       console.error(e instanceof UsageError ? `${e.message}\n\n${USAGE}` : (e as Error).message);
@@ -569,6 +591,16 @@ export async function run(rawArgv: string[]): Promise<number> {
     } catch (e) {
       console.error((e as Error).message);
       return 1;
+    }
+  }
+  if (command === 'init') {
+    try {
+      const args = parseInitArgs(argv.slice(1));
+      console.log(formatInit(initProject(args), args));
+      return 0;
+    } catch (e) {
+      console.error(e instanceof UsageError ? `${e.message}\n\n${USAGE}` : (e as Error).message);
+      return e instanceof UsageError ? 2 : 1;
     }
   }
   if (command === 'schema') {

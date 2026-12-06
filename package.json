@@ -21,6 +21,7 @@
     "bin",
     "packages/app/dist",
     "packages/cli/dist",
+    "packages/cli/starter",
     "schema",
     "LICENSE",
     "NOTICE",

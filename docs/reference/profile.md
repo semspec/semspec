@@ -205,6 +205,7 @@ deliverables:
     status: [good]
     fields: [rationale]
     links: { governs: { min: 1, direction: in } }
+    skip: [draft]
   condition:
     checks: node
 ```
@@ -219,6 +220,7 @@ The key is a map from a kind id to an entry. Each part of an entry is optional. 
 | `fields` | A value in each listed node field. An empty text and an empty list have no value. |
 | `links` | For each key, at least `min` links. A key is an edge or a cross link field. `direction` is `out` (the default) for the links of the node, or `in` for the links that name the node. `direction` has no effect on a cross link field. |
 | `provenance` | `true`: the node has a value in the marker field and in the source field of the profile key `provenance`. |
+| `skip` | A list of lifecycle states. A node of the kind in one of these states has no deliverable to meet, so a planned node does not fail the gate. It is not a deliverable. The slice, the tool `gaps`, the gate `missing-deliverable` and `semspec deliverables` skip the node in the same way. |
 
-Each missing item makes 1 finding with a short message, for example `The requirement "Pay" has the part "pay#declined" with no check.` Semspec rejects a profile that names an unknown kind, edge, cross link field or status. It also rejects a part that needs a profile key that the profile does not have.
+Each missing item makes 1 finding with a short message, for example `The requirement "Pay" has the part "pay#declined" with no check.` `skip` is in the entry of 1 kind, because the key is a map from a kind id to an entry. A top-level `skip` would clash with a kind with that id. Each kind lists its own states. Semspec rejects a profile that names an unknown kind, edge, cross link field, status or lifecycle state. It also rejects a part that needs a profile key that the profile does not have.
 

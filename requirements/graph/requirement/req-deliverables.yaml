@@ -85,4 +85,29 @@ acceptance:
         name: leaves the section out when the profile states no deliverable for the node
   - id: lifecycle
     text: "The profile can name lifecycle states whose nodes the deliverables skip, such as draft, so a planned node does not fail the gate."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/deliverables-skip.test.ts
+        name: skips the nodes in a listed lifecycle state on the product profile
+      - type: unit
+        file: test/deliverables-skip.test.ts
+        name: skips the nodes in a listed lifecycle state on the domain profile
+      - type: unit
+        file: test/deliverables-skip.test.ts
+        name: skips only the kind that lists the state
+      - type: unit
+        file: test/deliverables-skip.test.ts
+        name: skips the node in the gate kind missing-deliverable
+      - type: unit
+        file: test/deliverables-skip.test.ts
+        name: skips the node in the gaps tool
+      - type: unit
+        file: test/deliverables-skip.test.ts
+        name: skips the node in the slice
+      - type: unit
+        file: test/deliverables-skip.test.ts
+        name: does not fail on a node in a skipped lifecycle state
+      - type: unit
+        file: test/deliverables-skip.test.ts
+        name: accepts a list of lifecycle states of the profile and refuses an unknown state or a wrong shape

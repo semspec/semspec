@@ -15,6 +15,7 @@ cli-command:
   check: req-gate-check
   test-record: req-test-record
   schema: req-schema-per-kind
+  init: req-init
   version: req-build-info
   export: req-export-rdf-cypher
   plugins: req-plugin-packages
@@ -40,6 +41,9 @@ cli-flag:
   "--check": req-spec-check
   "--changed": req-gate-check
   "--strict": req-gate-check
+  "--baseline": req-check-baseline
+  "--write-baseline": req-check-baseline
+  "--dir": req-init
   "--version": req-build-info
   "-v": req-build-info
   "--format": req-export-rdf-cypher

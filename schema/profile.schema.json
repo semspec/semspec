@@ -960,7 +960,8 @@
             "description": "For each edge or cross link field, the node has at least min links.",
             "additionalProperties": { "type": "object", "additionalProperties": false, "required": ["min"], "properties": { "min": { "type": "integer", "minimum": 1 }, "direction": { "enum": ["out", "in"], "description": "out (the default): the links of the node. in: the links that name the node." } } }
           },
-          "provenance": { "type": "boolean", "description": "The node has the marker and the source that the profile provenance names." }
+          "provenance": { "type": "boolean", "description": "The node has the marker and the source that the profile provenance names." },
+          "skip": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "Lifecycle states. A node of the kind in one of these states has no deliverable to meet." }
         }
       }
     },

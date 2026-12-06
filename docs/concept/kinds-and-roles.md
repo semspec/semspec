@@ -16,7 +16,7 @@ A kind has 1 of 4 roles.
 - `linked`: the node links to the hierarchy and has its own tree group. A scope pulls it in when a node of the scope links to it.
 - `check`: the node comes from a check field.
 
-A kind can set `placedUnder`. A node of that kind that reaches no node of the named kind goes to a warning group in the tree.
+A kind can set `placedUnder`. A node of that kind is placed when a node of the named kind is above it, at any depth, along the parent fields that place it in the tree. A capability under a feature under a product is placed under the product. A node with no node of the named kind above it goes to a warning group in the tree.
 
 ## Kind keys in the profile
 

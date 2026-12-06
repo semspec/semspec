@@ -235,23 +235,22 @@ export function buildModel(graph: Graph, input: ProfileInput): Model {
     node.up = up;
   }
 
-  // A node of a kind with `placedUnder` is placed when it, or a node of its own kind that it
-  // refines, has a parent of the kind that `placedUnder` names.
-  const placedMemo = new Map<string, boolean>();
-  const placed = (id: string, seen: Set<string>): boolean => {
-    if (placedMemo.has(id)) return placedMemo.get(id)!;
-    if (seen.has(id)) return false;
-    seen.add(id);
-    const n = byId.get(id)!;
-    const under = kindOf(P, n.kind)?.placedUnder;
-    const result = n.parents.some((p) => {
-      const pk = byId.get(p)!.kind;
-      return pk === under || (pk === n.kind && placed(p, seen));
-    });
-    placedMemo.set(id, result);
-    return result;
+  // A node of a kind with `placedUnder` is placed when a node of the named kind is above it at any depth.
+  // The walk follows the tree parents. It visits each node once, so a cycle of parents ends.
+  const placed = (id: string): boolean => {
+    const under = kindOf(P, byId.get(id)!.kind)?.placedUnder;
+    const seen = new Set<string>([id]);
+    const open = [...byId.get(id)!.parents];
+    for (let next = open.pop(); next !== undefined; next = open.pop()) {
+      if (seen.has(next)) continue;
+      seen.add(next);
+      const above = byId.get(next)!;
+      if (above.kind === under) return true;
+      open.push(...above.parents);
+    }
+    return false;
   };
-  const unplaced = nodes.filter((n) => kindOf(P, n.kind)?.placedUnder && !placed(n.id, new Set())).map((n) => n.id);
+  const unplaced = nodes.filter((n) => kindOf(P, n.kind)?.placedUnder && !placed(n.id)).map((n) => n.id);
   const live = unplaced.filter((id) => !isMuted(P, byId.get(id)!.lifecycle));
 
   return {

@@ -5,6 +5,7 @@
 import { realpathSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { buildModel, checkCrossLinks, countText, gateFindings, indexGraphs, ruleWarnings, validateGraph, type Graph, type Model, type Profile, type WorkspaceGraph } from '@semspec/core';
+import { gateKey } from './check-baseline';
 import { readInput } from './input';
 import { validateProfile } from './validate';
 import { resolveVocabularyFiles } from './vocabulary';
@@ -20,6 +21,8 @@ export interface Finding {
   message: string;
   // The gate kind, for a finding that a gate of the profile makes.
   gate?: string;
+  // The stable key of a gate finding. It is set only when the command has a baseline option.
+  key?: string;
 }
 
 export interface CheckArgs {
@@ -31,6 +34,10 @@ export interface CheckArgs {
   changed?: string[];
   json: boolean;
   strict: boolean;
+  // The baseline file to compare with.
+  baseline?: string;
+  // The baseline file to write.
+  writeBaseline?: string;
 }
 
 // A wrong use of the command. The command exits with code 2.
@@ -48,13 +55,15 @@ export function parseCheckArgs(args: string[]): CheckArgs {
     else if (a === '--changed') {
       out.changed ??= [];
       while (i + 1 < args.length && !args[i + 1].startsWith('--')) out.changed.push(args[++i]);
-    } else if (a === '--graph' || a === '--profile' || a === '--workspace' || a === '--exclude') {
+    } else if (a === '--graph' || a === '--profile' || a === '--workspace' || a === '--exclude' || a === '--baseline' || a === '--write-baseline') {
       const value = args[++i];
       if (value === undefined || value.startsWith('--')) throw new UsageError(`The option ${a} needs a value.`);
       if (a === '--exclude') out.exclude.push(value);
-      else out[a.slice(2) as 'graph' | 'profile' | 'workspace'] = value;
+      else if (a === '--write-baseline') out.writeBaseline = value;
+      else out[a.slice(2) as 'graph' | 'profile' | 'workspace' | 'baseline'] = value;
     } else throw new UsageError(a.startsWith('--') ? `Unknown option "${a}".` : `Unexpected argument "${a}".`);
   }
+  if (out.baseline !== undefined && out.writeBaseline !== undefined) throw new UsageError('The option --baseline cannot combine with --write-baseline.');
   if (out.workspace !== undefined) {
     if (out.graph !== undefined || out.profile !== undefined || out.exclude.length) throw new UsageError('The option --workspace cannot combine with --graph, --profile or --exclude.');
   } else if (!out.graph || !out.profile) throw new UsageError('The options --graph and --profile are required, or the option --workspace.');
@@ -150,9 +159,22 @@ function checkGraph(graphPath: string, profilePath: string, exclude: string[]): 
   return { findings, loaded: { graph, profile, model, files } };
 }
 
+export interface CheckRun {
+  // What the check reports. `changed` limits the gate findings to the nodes of those files.
+  findings: Finding[];
+  // Every gate finding of the whole graph, with its key, whatever `changed` says. It is empty when the command has no baseline option.
+  all: Finding[];
+}
+
 // Runs the check. `changed` limits the gate findings to the nodes of those files. A rule error always counts.
 export function checkInputs(args: CheckArgs): Finding[] {
+  return checkRun(args).findings;
+}
+
+export function checkRun(args: CheckArgs): CheckRun {
   const findings: Finding[] = [];
+  const all: Finding[] = [];
+  const keyed = args.baseline !== undefined || args.writeBaseline !== undefined;
   const graphs: { id: string; label: string; loaded: Loaded; profilePath: string; graphPath: string }[] = [];
   let failed = false;
   let sources: string[];
@@ -162,11 +184,11 @@ export function checkInputs(args: CheckArgs): Finding[] {
     try {
       file = readInput(args.workspace, 'workspace');
     } catch (e) {
-      return [{ level: 'error', subject: args.workspace, message: message(e) }];
+      return { findings: [{ level: 'error', subject: args.workspace, message: message(e) }], all };
     }
     const base = dirname(resolve(args.workspace));
     const problems = validateWorkspace(file, undefined, base);
-    if (problems.length) return problems.map((m) => ({ level: 'error', subject: args.workspace!, message: m }));
+    if (problems.length) return { findings: problems.map((m) => ({ level: 'error' as const, subject: args.workspace!, message: m })), all };
     for (const g of (file as { graphs: { id: string; label: string; graph: string; profile: string; exclude?: string[] }[] }).graphs) {
       const profilePath = resolve(base, g.profile);
       const result = checkGraph(resolve(base, g.graph), profilePath, g.exclude ?? []);
@@ -197,15 +219,17 @@ export function checkInputs(args: CheckArgs): Finding[] {
     if (result.loaded) graphs.push({ id: 'graph', label: result.loaded.profile.project, loaded: result.loaded, profilePath: args.profile!, graphPath: args.graph! });
   }
   // A graph with an error has no gate findings, because its model is not reliable.
-  if (findings.some((f) => f.level === 'error') || !graphs.length) return findings;
+  if (findings.some((f) => f.level === 'error') || !graphs.length) return { findings, all };
   const changed = args.changed && new Set(args.changed.map(canonical));
   const everything = !changed || sources.concat(graphs.map((g) => canonical(g.profilePath))).some((s) => changed.has(s));
   const single = args.workspace === undefined;
   const indexes = indexGraphs(graphs.map((g) => ({ id: g.id, label: g.label, model: g.loaded.model })));
   for (const f of gateFindings(indexes)) {
     const file = graphs.find((g) => g.id === f.graph)?.loaded.files.get(f.node);
+    const found: Finding = { level: 'error', subject: single ? f.node : `${f.graph}:${f.node}`, message: f.message, gate: f.gate, ...(keyed ? { key: gateKey(f.gate, single ? undefined : f.graph, f.node, f.detail) } : {}) };
+    if (keyed) all.push(found);
     if (!everything && (file === undefined || !changed!.has(file))) continue;
-    findings.push({ level: 'error', subject: single ? f.node : `${f.graph}:${f.node}`, message: f.message, gate: f.gate });
+    findings.push(found);
   }
   // The commit of each sign-off entry. A finding about 1 node counts for the changed files like a gate finding.
   for (const g of graphs) {
@@ -221,7 +245,7 @@ export function checkInputs(args: CheckArgs): Finding[] {
     if (!everything && (file === undefined || !changed!.has(file))) continue;
     findings.push({ level: 'warning', subject: single ? f.node : `${f.graph}:${f.node}`, message: f.message });
   }
-  return findings;
+  return { findings, all };
 }
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -233,16 +257,30 @@ export function sortFindings(findings: Finding[]): Finding[] {
 
 export const exitCode = (findings: Finding[], strict: boolean): number => (findings.some((f) => f.level === 'error' || (strict && f.level === 'warning')) ? 1 : 0);
 
-// The text of the result: 1 line for each finding and a summary line.
-export function formatFindings(findings: Finding[], strict: boolean): string {
+// What a comparison with a baseline file found.
+export interface BaselineInfo {
+  file: string;
+  // The number of gate findings that the baseline holds.
+  known: number;
+  // The keys that the baseline holds and the check no longer finds.
+  fixed: string[];
+}
+
+// The text of the result: 1 line for each finding, the lines of the baseline and a summary line.
+export function formatFindings(findings: Finding[], strict: boolean, baseline?: BaselineInfo): string {
   const errors = findings.filter((f) => f.level === 'error').length;
   const warnings = findings.length - errors;
   const lines = findings.map((f) => `${f.level} ${f.subject}: ${f.message.replace(/\s*\n\s*/g, ' ')}`);
+  if (baseline) {
+    lines.push(`baseline ${baseline.file}: ${countText(baseline.known, 'known finding', 'known findings')} skipped, ${countText(baseline.fixed.length, 'finding', 'findings')} fixed.`);
+    lines.push(...baseline.fixed.map((k) => `fixed ${k}`));
+    if (baseline.fixed.length) lines.push('Run the check with --write-baseline to remove the fixed findings from the baseline.');
+  }
   lines.push(`${exitCode(findings, strict) ? 'check failed' : 'check passed'}: ${countText(errors, 'error', 'errors')}, ${countText(warnings, 'warning', 'warnings')}`);
   return lines.join('\n');
 }
 
-export function formatJson(findings: Finding[], strict: boolean): string {
+export function formatJson(findings: Finding[], strict: boolean, baseline?: BaselineInfo): string {
   const errors = findings.filter((f) => f.level === 'error').length;
-  return JSON.stringify({ ok: exitCode(findings, strict) === 0, strict, errors, warnings: findings.length - errors, findings });
+  return JSON.stringify({ ok: exitCode(findings, strict) === 0, strict, errors, warnings: findings.length - errors, findings, ...(baseline ? { baseline } : {}) });
 }
