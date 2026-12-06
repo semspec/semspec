@@ -91,6 +91,7 @@ function profileEvidenceProblems(p: Profile): string[] {
   p.evidence?.adapters.forEach((a, i) => {
     for (const t of a.checkTypes ?? []) if (p.checks && !p.checks.types?.[t]) errors.push(`profile evidence adapter ${i + 1} names the unknown check type "${t}".`);
     if (a.adapter === 'vitest-json' && a.key.rule === 'class-method') errors.push(`profile evidence adapter ${i + 1}: the adapter vitest-json has no class and method. Use the key rule file-name or file-titlepath.`);
+    if (a.adapter === 'trx' && a.key.rule !== 'class-method') errors.push(`profile evidence adapter ${i + 1}: the adapter trx has no file, name or title path. Use the key rule class-method.`);
   });
   return errors;
 }

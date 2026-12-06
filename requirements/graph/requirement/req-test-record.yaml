@@ -83,3 +83,14 @@ acceptance:
       - type: unit
         file: test/evidence.test.ts
         name: ignores a check of a type that no adapter answers, and keeps a condition with no answered check not-run
+  - id: trx
+    text: An adapter reads the Visual Studio TRX reports of dotnet test, from report files or from folders with many TRX files. The key of a result has the fully qualified class, the method and the test name. The class has no assembly name after a top-level comma. It keeps the type arguments of a generic class and the arguments of a parameterized fixture. The method has no argument list, so the rows of a theory count together.
+    status: verified
+    tests:
+      - {type: unit, file: test/evidence.test.ts, name: reads the TRX reports of dotnet test with the class and method key}
+      - {type: unit, file: test/evidence.test.ts, name: reads a folder with many TRX files through the test record}
+  - id: trx-outcomes
+    text: The TRX adapter maps Passed to passed, Failed, Error, Timeout and Aborted to failed, and every other outcome to not-run. A report with a failed summary and no results gives a warning. A report whose results do not match its counters, or that declares a DTD or an entity, is an error. The adapter does not check the counters of a report with inner results of a data driven test, because those counters also count the inner results.
+    status: verified
+    tests:
+      - {type: unit, file: test/evidence.test.ts, name: maps the TRX outcomes and rejects a TRX report with a DTD or wrong counters}

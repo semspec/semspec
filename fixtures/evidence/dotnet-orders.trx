@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="81b4fc62-ad24-4e64-8f20-b01e2b2cb9b3" name="@runner 2026-11-18 01:05:25" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-18T01:05:25.6805620+02:00" queuing="2026-11-18T01:05:25.6805620+02:00" start="2026-11-18T01:05:25.0714310+02:00" finish="2026-11-18T01:05:25.6847030+02:00" />
+  <TestSettings name="default" id="54b11520-fa6a-4b5d-8a4c-5c18253c0068">
+    <Deployment runDeploymentRoot="_runner_2026-11-18_01_05_25" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="6523c400-8336-45e1-923c-118f3ef29fa1" testId="a8f5b714-8323-af03-e4ea-af560a02e4c8" testName="Shop.Orders.Tests.CheckoutTests.AddsTax(region: &quot;EU&quot;, rate: 20)" computerName="runner" duration="00:00:00.0001576" startTime="2026-11-18T01:05:25.5433540+02:00" endTime="2026-11-18T01:05:25.5433540+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" relativeResultsDirectory="6523c400-8336-45e1-923c-118f3ef29fa1" />
+    <UnitTestResult executionId="92a05de0-806d-468c-9e67-538f3ded52a5" testId="693ca505-a3af-bbab-cd71-87bc66507ecf" testName="Shop.Orders.Tests.CheckoutTests.PlacesOrder" computerName="runner" duration="00:00:00.0000282" startTime="2026-11-18T01:05:25.5435280+02:00" endTime="2026-11-18T01:05:25.5435280+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" relativeResultsDirectory="92a05de0-806d-468c-9e67-538f3ded52a5" />
+    <UnitTestResult executionId="b1e31207-e322-4b38-8b1d-4d34a824a83e" testId="7c5bc845-aaab-77c8-537d-7084f9bba080" testName="Shop.Orders.Tests.CheckoutTests.AddsTax(region: &quot;US&quot;, rate: 0)" computerName="runner" duration="00:00:00.0016901" startTime="2026-11-18T01:05:25.5414470+02:00" endTime="2026-11-18T01:05:25.5414590+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" relativeResultsDirectory="b1e31207-e322-4b38-8b1d-4d34a824a83e" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Shop.Orders.Tests.CheckoutTests.PlacesOrder" storage="/work/cart/shop.orders.tests/bin/debug/net8.0/shop.orders.tests.dll" id="693ca505-a3af-bbab-cd71-87bc66507ecf">
+      <TestMethod codeBase="/work/cart/Shop.Orders.Tests/bin/Debug/net8.0/Shop.Orders.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Shop.Orders.Tests.CheckoutTests" name="PlacesOrder" />
+    </UnitTest>
+    <UnitTest name="Shop.Orders.Tests.CheckoutTests.AddsTax(region: &quot;EU&quot;, rate: 20)" storage="/work/cart/shop.orders.tests/bin/debug/net8.0/shop.orders.tests.dll" id="a8f5b714-8323-af03-e4ea-af560a02e4c8">
+      <TestMethod codeBase="/work/cart/Shop.Orders.Tests/bin/Debug/net8.0/Shop.Orders.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Shop.Orders.Tests.CheckoutTests" name="AddsTax" />
+    </UnitTest>
+    <UnitTest name="Shop.Orders.Tests.CheckoutTests.AddsTax(region: &quot;US&quot;, rate: 0)" storage="/work/cart/shop.orders.tests/bin/debug/net8.0/shop.orders.tests.dll" id="7c5bc845-aaab-77c8-537d-7084f9bba080">
+      <TestMethod codeBase="/work/cart/Shop.Orders.Tests/bin/Debug/net8.0/Shop.Orders.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Shop.Orders.Tests.CheckoutTests" name="AddsTax" />
+    </UnitTest>
+  </TestDefinitions>
+  <ResultSummary outcome="Completed">
+    <Counters total="3" executed="3" passed="3" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+  </ResultSummary>
+</TestRun>
