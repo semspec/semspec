@@ -37,3 +37,7 @@ acceptance:
       - type: unit
         file: test/mcp.test.ts
         name: lists mcp in the help text
+  - id: managers
+    text: "A project installs the published package with npm, pnpm or Yarn, and gets the built command with no build step at the install."
+    status: partial
+    note: "Not built yet. An install from git builds the tool with npm only."
