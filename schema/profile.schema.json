@@ -393,8 +393,8 @@
         "fail": {
           "type": "array",
           "uniqueItems": true,
-          "description": "The gap kinds that fail the check. bad-status: a node whose own status has the tone bad. no-check: a part with no check. no-source: a node that needs a source and has none. unplaced: a node that no parent field places. unresolved-link: a link to a node that is not in the graph. broken-cross-link: a cross link to a node that is not in the other graph. missing-deliverable: a node that misses a deliverable of its kind. outdated-signoff: a sign-off whose fingerprint differs from its node. no-signoff: a node of a kind that takes a sign-off and has none. bad-step: a step of an event model that names a node that is not in the graph, or a node whose kind has no lane. The id of a rule of the key rules is a gate kind too: the check fails on each finding of that rule.",
-          "items": { "anyOf": [{ "enum": ["bad-status", "no-check", "no-source", "unplaced", "unresolved-link", "broken-cross-link", "missing-deliverable", "outdated-signoff", "no-signoff", "bad-step"] }, { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$", "description": "The id of a rule of the key rules." }] }
+          "description": "The gap kinds that fail the check. bad-status: a node whose own status has the tone bad. no-check: a part with no check. no-source: a node that needs a source and has none. unplaced: a node that no parent field places. unresolved-link: a link to a node that is not in the graph. broken-cross-link: a cross link to a node that is not in the other graph. missing-deliverable: a node that misses a deliverable of its kind. outdated-signoff: a sign-off whose fingerprint differs from its node. no-signoff: a node of a kind that takes a sign-off and has none. bad-step: a step of an event model that names a node that is not in the graph, or a node whose kind has no lane. bad-transition: a state machine in the fields of its owner that breaks a rule of its diagram. The id of a rule of the key rules is a gate kind too: the check fails on each finding of that rule.",
+          "items": { "anyOf": [{ "enum": ["bad-status", "no-check", "no-source", "unplaced", "unresolved-link", "broken-cross-link", "missing-deliverable", "outdated-signoff", "no-signoff", "bad-step", "bad-transition"] }, { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$", "description": "The id of a rule of the key rules." }] }
         }
       }
     },
@@ -979,10 +979,49 @@
           "owner": { "type": "string", "minLength": 1, "description": "The kind of the nodes that own the diagram. The diagram of a node shows the part of the graph below it." },
           "state": {
             "type": "object",
-            "description": "The map of a diagram of the type state.",
-            "required": ["kind", "edge", "label", "start", "end"],
+            "description": "The map of a diagram of the type state. It has 1 of 2 modes. The node mode names kind, edge, label, start and end, and reads the states from nodes. The inline mode names states and transitions, and reads the machine from list fields of the owner. A map never mixes the modes.",
+            "minProperties": 1,
             "additionalProperties": false,
             "properties": {
+              "states": {
+                "type": "object",
+                "description": "Inline mode. The list field of the owner that holds the states, and the keys of an item.",
+                "required": ["field", "name"],
+                "additionalProperties": false,
+                "properties": {
+                  "field": { "type": "string", "minLength": 1, "description": "The list field of the owner that holds the states." },
+                  "name": { "type": "string", "minLength": 1, "description": "The key of the name of a state." },
+                  "end": { "type": "string", "minLength": 1, "description": "The key that marks an end state. A true value marks it." },
+                  "group": { "type": "string", "minLength": 1, "description": "The key that names the group of a state. A state with no group is drawn outside the boxes." }
+                }
+              },
+              "groups": {
+                "type": "object",
+                "description": "Inline mode. The list field of the owner that holds the groups of the states in drawing order, and the keys of an item.",
+                "required": ["field", "name", "title"],
+                "additionalProperties": false,
+                "properties": {
+                  "field": { "type": "string", "minLength": 1, "description": "The list field of the owner that holds the groups." },
+                  "name": { "type": "string", "minLength": 1, "description": "The key of the name of a group." },
+                  "title": { "type": "string", "minLength": 1, "description": "The key of the title of a group." }
+                }
+              },
+              "transitions": {
+                "type": "object",
+                "description": "Inline mode. The list field of the owner that holds the transitions, and the keys of an item. A transition with no source state starts at the start mark.",
+                "required": ["field", "from", "to", "label"],
+                "additionalProperties": false,
+                "properties": {
+                  "field": { "type": "string", "minLength": 1, "description": "The list field of the owner that holds the transitions." },
+                  "from": { "type": "string", "minLength": 1, "description": "The key of the source state." },
+                  "to": { "type": "string", "minLength": 1, "description": "The key of the target state." },
+                  "label": { "type": "string", "minLength": 1, "description": "The key of the label. A value that is the id of a node gives the text of that node. Any other value is the text." },
+                  "note": { "type": "string", "minLength": 1, "description": "The key of a note. The note is the last line of the label, in square brackets." }
+                }
+              },
+              "labelField": { "type": "string", "minLength": 1, "description": "Inline mode. The field of the node that a label names. Its text is the label. Without this key the label is the title of the node." },
+              "splitAfter": { "type": "string", "minLength": 1, "description": "Inline mode. A field of the owner. A label that starts with its text, and is longer, breaks the line after that part. It needs labelField." },
+              "notation": { "enum": ["state", "flowchart"], "description": "Inline mode for flowchart. state: stateDiagram-v2 (the default). flowchart: a Mermaid flowchart from top to bottom." },
               "kind": { "type": "string", "minLength": 1, "description": "The kind of the state nodes below the owner. Below follows the parent fields of the profile." },
               "edge": { "type": "string", "minLength": 1, "description": "The edge name of a transition between 2 states." },
               "label": { "type": "string", "minLength": 1, "description": "The edge property that labels a transition. When its value is the id of a node, the label is the title of that node." },

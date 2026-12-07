@@ -1,0 +1,47 @@
+{
+  "nodes": [
+    {
+      "id": "pap-main",
+      "kind": "paper",
+      "title": "Main paper",
+      "short": "Paper",
+      "sections": [
+        { "code": "Writing", "caption": "Writing phase" },
+        { "code": "Review", "caption": "Review phase" }
+      ],
+      "statuses": [
+        { "slug": "Draft", "section": "Writing" },
+        { "slug": "In review", "section": "Review" },
+        { "slug": "Accepted", "section": "Review", "terminal": true },
+        { "slug": "Withdrawn", "terminal": true }
+      ],
+      "flow": [
+        { "dst": "Draft", "event": "occ-started" },
+        { "src": "Draft", "dst": "In review", "event": "occ-sent" },
+        { "src": "In review", "dst": "Draft", "event": "occ-revise", "extra": "minor changes" },
+        { "src": "In review", "dst": "Accepted", "event": "occ-accepted" },
+        { "src": "Draft", "dst": "Withdrawn", "event": "occ-withdrawn" }
+      ]
+    },
+    {
+      "id": "pap-memo",
+      "kind": "paper",
+      "title": "Memo",
+      "short": "Memo",
+      "statuses": [
+        { "slug": "Open" },
+        { "slug": "Closed", "terminal": true }
+      ],
+      "flow": [
+        { "dst": "Open", "event": "occ-started" },
+        { "src": "Open", "dst": "Closed", "event": "occ-closed" }
+      ]
+    },
+    { "id": "occ-started", "kind": "occurrence", "title": "Started", "code": "PaperStarted" },
+    { "id": "occ-sent", "kind": "occurrence", "title": "Sent", "code": "PaperSentToReview" },
+    { "id": "occ-revise", "kind": "occurrence", "title": "Revise", "code": "PaperRevised" },
+    { "id": "occ-accepted", "kind": "occurrence", "title": "Accepted", "code": "Accepted" },
+    { "id": "occ-withdrawn", "kind": "occurrence", "title": "Withdrawn", "code": "PaperWithdrawn" },
+    { "id": "occ-closed", "kind": "occurrence", "title": "Closed", "code": "MemoClosed" }
+  ]
+}

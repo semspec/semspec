@@ -61,5 +61,10 @@ export function formatDeliverables(result: DeliverableReport, withGraph: boolean
     lines.push(...steps.map((f) => `${name(f.graph, f.node)}: ${f.message}`));
     lines.push(`${steps.length} step(s) of event models that cannot be drawn.`);
   }
+  const transitions = result.transitions ?? [];
+  if (transitions.length) {
+    lines.push(...transitions.map((f) => `${name(f.graph, f.node)}: ${f.message}`));
+    lines.push(`${transitions.length} problem(s) of state machines in the fields of their owners.`);
+  }
   return lines.join('\n');
 }
