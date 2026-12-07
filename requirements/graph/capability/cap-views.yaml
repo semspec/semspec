@@ -1,6 +1,8 @@
 id: cap-views
 kind: capability
 title: Views and diagrams
+state: draft
+priority: now
 statement: "A profile declares diagrams of parts of the graph. Semspec writes each diagram as Mermaid text from the graph, the page draws it, and a Markdown spec holds the same text."
 features:
   - feat-explore

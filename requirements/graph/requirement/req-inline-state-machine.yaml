@@ -1,0 +1,37 @@
+id: req-inline-state-machine
+kind: requirement
+title: Draw a state machine that a node holds in its own fields
+state: draft
+priority: now
+statement: "A state diagram can read the states, the groups of states and the transitions from list fields of the owner node, and can draw them as a Mermaid flowchart with a start mark, a box for each group and a mark for each final state."
+rationale: "A team can keep the whole state machine of an owner in the file of the owner: a list of states, a list of stages that group the states, and a list of transitions. A transition with no source creates the owner. The team reviews it in its own notation."
+capabilities:
+  - cap-views
+area:
+  - core
+  - app
+acceptance:
+  - id: inline
+    text: "The map of a state diagram can name list fields of the owner node instead of state nodes: the field of the states with the key of the state name, the key that marks an end state and the key that names the group of a state, and the field of the transitions with the keys of the source state, the target state, the label and the note."
+    status: partial
+    note: "Not built yet."
+  - id: creation
+    text: "A transition with no source state starts at the start mark of the diagram."
+    status: partial
+    note: "Not built yet."
+  - id: groups
+    text: "The map can name a list field of groups with the key of the group name and the key of its title. The diagram draws each group as a box with its title, in the order of the list, around its states. A state with no group is drawn outside the boxes."
+    status: partial
+    note: "Not built yet."
+  - id: flowchart
+    text: "A notation option draws the state diagram as a Mermaid flowchart from top to bottom: a round start mark, a rounded box for each state, a group as a subgraph, a thick border on each end state, and 1 arrow for each transition with its label."
+    status: partial
+    note: "Not built yet."
+  - id: label
+    text: "The label of a transition can come from a named field of the node that the label key names, such as the name of an event. When that text starts with the text of a named field of the owner, the label breaks the line after that part."
+    status: partial
+    note: "Not built yet."
+  - id: note
+    text: "A transition with a note adds the note in square brackets on its own line of the label."
+    status: partial
+    note: "Not built yet."
