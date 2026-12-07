@@ -53,6 +53,16 @@ acceptance:
       - type: unit
         file: test/state-machine.test.ts
         name: "reports a state with an unknown group, a group with no state, a repeated group name and a group name that is a state name"
+  - id: names
+    text: "A state or a group with no name is a finding, and a transition with no target state is a finding. The check and the diagram leave out the same states and transitions. Each repeat of a state name or a group name is a finding with the number of the repeat in its list, so 2 repeats are 2 findings with 2 keys."
+    status: verified
+    tests:
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "reports a state and a group with no name and a transition with no target state, and the diagram leaves them out"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "reports each repeat of a state name with its own number, so 2 repeats are 2 findings with 2 keys"
   - id: gate
     text: "The findings have 1 gate kind of gates.fail. The check, the MCP tool validate and the deliverables report show them, as for a bad step of an event model."
     status: verified

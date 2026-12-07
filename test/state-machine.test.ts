@@ -249,7 +249,7 @@ describe('req-inline-state-machine: flowchart', () => {
     expect(mermaidOf('documents', 'paper-machine', 'pap-memo')).toBe(MEMO_FLOW);
   });
 
-  it('names the class of an end state after the key that marks it, made safe, and writes no class line without an end state', () => {
+  it('names the class of an end state after the key that marks it, made safe, with a prefix for a keyword, and writes no class line without an end state', () => {
     const renamed = mermaidOf('parcels', 'parcel-machine', 'shp-parcel', (p, g) => {
       p.diagrams[0].state.states.end = 'is end';
       parcel(g).stops.forEach((x: any) => (x['is end'] = x.closing, delete x.closing));
@@ -260,7 +260,15 @@ describe('req-inline-state-machine: flowchart', () => {
       p.diagrams[0].state.states.end = 'start';
       parcel(g).stops.forEach((x: any) => (x.start = x.closing, delete x.closing));
     });
-    expect(clash).toContain('Lost(Lost):::start_end\n');
+    expect(clash).toContain('Lost(Lost):::c_start\n');
+    expect(clash).toContain('  classDef start fill:');
+    const keyword = mermaidOf('parcels', 'parcel-machine', 'shp-parcel', (p, g) => {
+      p.diagrams[0].state.states.end = 'end';
+      parcel(g).stops.forEach((x: any) => (x.end = x.closing, delete x.closing));
+    });
+    expect(keyword).toContain('Lost(Lost):::c_end\n');
+    expect(keyword).toContain('  classDef c_end stroke-width:3px');
+    expect(drawn(keyword)).toContain('<svg');
     const none = mermaidOf('parcels', 'parcel-machine', 'shp-parcel', (_p, g) => parcel(g).stops.forEach((x: any) => delete x.closing));
     expect(none).not.toContain('classDef closing');
     expect(none).toContain('classDef start');
@@ -286,6 +294,21 @@ describe('req-inline-state-machine: flowchart', () => {
     const text = textOf(load('parcels', (_p, g) => parcel(g).moves.push({ origin: 'Packed', target: 'Loaded', cause: 'hap-mislaid' })).index, 'parcel-machine', 'shp-parcel');
     expect(text.labels).toMatchObject({ L_Packed_Loaded_0: 'hap-loaded', L_Packed_Loaded_2: 'hap-mislaid' });
     expect(drawn(text.mermaid)).toContain('data-id="L_Packed_Loaded_2"');
+  });
+
+  it('gives each label its own id in the SVG when 2 pairs of state ids join to the same name', () => {
+    const text = textOf(load('parcels', (_p, g) => {
+      const p = parcel(g);
+      p.stops.push({ place: 'a_b' }, { place: 'c' }, { place: 'a' }, { place: 'b_c' });
+      p.moves.push({ origin: 'Packed', target: 'a_b', cause: 'x1' }, { origin: 'Packed', target: 'a', cause: 'x2' });
+      p.moves.push({ origin: 'a_b', target: 'c', cause: 'hap-loaded' }, { origin: 'a', target: 'b_c', cause: 'hap-mislaid' });
+    }).index, 'parcel-machine', 'shp-parcel');
+    expect(text.mermaid).toContain('  a_b t8@-->|"Parcel<br/>Loaded"| c\n');
+    expect(text.mermaid).toContain('  a t9@-->|"Mislaid"| b_c\n');
+    // An arrow whose name no other pair of ids gives keeps the name that pele gives.
+    expect(text.labels).toMatchObject({ L_Packed_Loaded_0: 'hap-loaded', t8: 'hap-loaded', t9: 'hap-mislaid' });
+    const svg = drawn(text.mermaid);
+    for (const key of ['t8', 't9', 'L_Packed_Loaded_0']) expect(svg).toContain(`data-id="${key}"`);
   });
 });
 
@@ -398,8 +421,8 @@ const broken = {
 };
 
 const BROKEN_DETAILS = [
-  ['parcel-machine', 'duplicate-state', 'Done', ''],
-  ['parcel-machine', 'duplicate-group', 'a', ''],
+  ['parcel-machine', 'duplicate-state', 'Done', '4'],
+  ['parcel-machine', 'duplicate-group', 'a', '2'],
   ['parcel-machine', 'group-state-name', 'Packed', ''],
   ['parcel-machine', 'unknown-group', 'Sent', 'ghost'],
   ['parcel-machine', 'empty-group', 'Packed', ''],
@@ -485,13 +508,44 @@ describe('req-state-machine-check: groups', () => {
   it('reports a state with an unknown group, a group with no state, a repeated group name and a group name that is a state name', () => {
     const found = machineFindings(withBroken(false).index).filter((f) => ['unknown-group', 'empty-group', 'duplicate-group', 'group-state-name', 'duplicate-state'].includes(f.problem));
     expect(found.map((f) => f.message)).toEqual([
-      'The owner "shp-broken" in the diagram "parcel-machine" has 2 states with the name "Done".',
-      'The owner "shp-broken" in the diagram "parcel-machine" has 2 groups with the name "a".',
+      'State 4 of "shp-broken" in the diagram "parcel-machine" repeats the name "Done" of state 3.',
+      'Group 2 of "shp-broken" in the diagram "parcel-machine" repeats the name "a" of group 1.',
       'The owner "shp-broken" in the diagram "parcel-machine" has a group and a state with the name "Packed".',
       'The state "Sent" of "shp-broken" in the diagram "parcel-machine" names the group "ghost", which the owner does not have.',
       'The group "Packed" of "shp-broken" in the diagram "parcel-machine" has no state.',
       'The group "idle" of "shp-broken" in the diagram "parcel-machine" has no state.',
     ]);
+  });
+});
+
+describe('req-state-machine-check: names', () => {
+  it('reports a state and a group with no name and a transition with no target state, and the diagram leaves them out', () => {
+    const l = single((_p, g) => {
+      const p = parcel(g);
+      p.stops.push({ place: '' });
+      p.legs.push({ slug: '', heading: 'Nameless' });
+      p.moves.push({ cause: 'x' });
+    });
+    expect(machineFindings(l.index).map((f) => [f.problem, f.subject, f.target, f.message])).toEqual([
+      ['unnamed-state', '5', '', 'State 5 of "shp-parcel" in the diagram "parcel-machine" has no name.'],
+      ['unnamed-group', '3', '', 'Group 3 of "shp-parcel" in the diagram "parcel-machine" has no name.'],
+      ['unknown-target', '6', '', 'Transition 6 of "shp-parcel" in the diagram "parcel-machine" has no target state.'],
+    ]);
+    const text = textOf(l.index, 'parcel-machine', 'shp-parcel');
+    expect(text.mermaid).not.toContain('Nameless');
+    expect(text.problems).toEqual(['Transition 6 of "shp-parcel" names a state that the owner does not have. The diagram leaves it out.']);
+  });
+
+  it('reports each repeat of a state name with its own number, so 2 repeats are 2 findings with 2 keys', () => {
+    const repeat = (p: any, g: any) => parcel(g).stops.push({ place: 'Lost' }, { place: 'Lost' });
+    const found = machineFindings(single(repeat).index);
+    expect(found.map((f) => [f.problem, f.subject, f.target])).toEqual([['duplicate-state', 'Lost', '5'], ['duplicate-state', 'Lost', '6']]);
+    expect(found[1].message).toBe('State 6 of "shp-parcel" in the diagram "parcel-machine" repeats the name "Lost" of state 4.');
+    const gated = gateFindings(graphsOf(single((p, g) => {
+      repeat(p, g);
+      p.gates = { fail: ['bad-transition'] };
+    })));
+    expect(new Set(gated.map((f) => JSON.stringify(f.detail))).size).toBe(2);
   });
 });
 

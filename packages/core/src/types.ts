@@ -121,7 +121,7 @@ export interface StatusSpec {
 //   outdated-signoff: a sign-off whose fingerprint differs from the fingerprint of its node.
 //   no-signoff: a node of a kind that takes a sign-off and has none.
 //   bad-step: a step of an event model that names a node that is not in the graph, or a node whose kind has no lane.
-//   bad-transition: a state machine in the fields of its owner that breaks a rule of its diagram: an unknown state or group, a repeated name, a repeated transition, a transition out of an end state or into the same state, or a state that no creation transition reaches.
+//   bad-transition: a state machine in the fields of its owner that breaks a rule of its diagram: an unknown state or group, a state or group with no name, a repeated name, a repeated transition, a transition out of an end state or into the same state, or a state that no creation transition reaches.
 export const GATE_KINDS = ['bad-status', 'no-check', 'no-source', 'unplaced', 'unresolved-link', 'broken-cross-link', 'missing-deliverable', 'outdated-signoff', 'no-signoff', 'bad-step', 'bad-transition'] as const;
 export type GateKind = (typeof GATE_KINDS)[number];
 // `fail` lists the built-in gate kinds and the ids of the rules of the profile (see `Rule`).
