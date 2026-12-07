@@ -8,22 +8,26 @@ import type { Finding } from './check';
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-// The key of a gate finding. It holds the gate kind, the graph id in a workspace, the node id and the detail.
+// The key of a gate finding. It holds the gate kind, the graph id in a workspace, the node id and the parts of the detail.
+// Each part is percent-encoded, so a `:` or a `%` in an id cannot join 2 parts. 2 different findings never share a key.
 // It holds no file path, no line number and no title, so a move of a node or an edit of its title does not change it.
-export function gateKey(gate: string, graph: string | undefined, node: string, detail: string): string {
-  return [gate, ...(graph === undefined ? [] : [graph]), node, detail].join(':');
+export function gateKey(gate: string, graph: string | undefined, node: string, detail: string[]): string {
+  return [gate, ...(graph === undefined ? [] : [graph]), node, ...(detail.length ? detail : [''])].map(encodeURIComponent).join(':');
 }
 
-// The text of the baseline file for these findings: the keys, sorted, in 1 list for each gate kind.
+const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+// The text of the baseline file for these findings: the keys, sorted, in 1 list for each gate kind, with the gate kinds sorted too.
+// A Map groups the findings, so a gate kind such as `constructor` or `__proto__` is a plain name.
 export function baselineText(findings: Finding[]): string {
-  const lists: Record<string, string[]> = {};
-  for (const f of findings) if (f.gate !== undefined && f.key !== undefined) (lists[f.gate] ??= []).push(f.key);
-  const sorted = Object.fromEntries(
-    Object.keys(lists)
-      .sort()
-      .map((gate) => [gate, [...new Set(lists[gate])].sort()]),
-  );
-  return `${JSON.stringify(sorted, null, 2)}\n`;
+  const lists = new Map<string, Set<string>>();
+  for (const f of findings) {
+    if (f.gate === undefined || f.key === undefined) continue;
+    if (!lists.has(f.gate)) lists.set(f.gate, new Set());
+    lists.get(f.gate)!.add(f.key);
+  }
+  const entries = [...lists.keys()].sort(order).map((gate) => `  ${JSON.stringify(gate)}: [\n${[...lists.get(gate)!].sort(order).map((k) => `    ${JSON.stringify(k)}`).join(',\n')}\n  ]`);
+  return entries.length ? `{\n${entries.join(',\n')}\n}\n` : '{}\n';
 }
 
 // The keys of a baseline file. It throws an error with a message for the user.

@@ -107,13 +107,13 @@ The details panel of a node that comes from a file has a Source section. It show
 | `--json` | Print the findings as 1 line of JSON. |
 | `--strict` | A warning also fails the check. |
 | `--baseline <file>` | Fail only on a gate finding that the baseline file does not hold. List the findings of the file that are fixed. The command never changes the file. |
-| `--write-baseline <file>` | Write the gate findings of the whole graph to the file, and drop the findings that are fixed. `--changed` does not limit the file. The command writes nothing when the graph has a rule error. It cannot combine with `--baseline`. |
+| `--write-baseline <file>` | Write the gate findings of the whole graph to the file, and drop the findings that are fixed. `--changed` does not limit the file. The command writes nothing when the graph has a rule error. A warning is not a baseline finding: the command still reports it, and with `--strict` it exits with 1. It cannot combine with `--baseline`. |
 
 Each finding takes 1 line, `<level> <file or node id>: <message>`, sorted, and a summary line ends the output. The exit code is 0 when the check finds no error, 1 when it finds an error, and 2 for a wrong use of the command.
 
 The gate kinds of `gates.fail` are `bad-status`, `no-check`, `no-source`, `unplaced`, `unresolved-link`, `broken-cross-link`, `missing-deliverable`, `outdated-signoff` and `no-signoff`. A profile with the key `signoff` also gets a check of the commit of each sign-off entry. An entry whose commit has no valid signature of its person is an error. An entry that is not committed yet, and a repository that cannot verify signatures, are warnings. See [Sign off a node](../guide/signoff.md).
 
-With `--baseline`, the summary line follows a line `baseline <file>: <n> known findings skipped, <m> findings fixed.` and 1 line `fixed <key>` for each fixed finding. A gate finding in the baseline is not an error. `--json` adds `baseline: { file, known, fixed }`, and each gate finding has a `key`. A missing or wrong baseline file stops the command with exit code 1. See [Gates](../guide/gates.md#the-baseline) for the file and the key of a finding.
+With `--baseline`, the summary line follows a line `baseline <file>: <n> known findings skipped, <m> findings fixed.` and 1 line `fixed <key>` for each fixed finding. A gate finding in the baseline is not an error. When the graph has a rule error, there is no comparison and no finding is fixed. `--json` adds `baseline: { file, known, fixed }`, and each gate finding has a `key`. A missing or wrong baseline file stops the command with exit code 1. See [Gates](../guide/gates.md#the-baseline) for the file and the key of a finding.
 
 ## Signoff
 

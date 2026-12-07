@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { run } from '../packages/cli/src/index';
+import { baselineText, gateKey } from '../packages/cli/src/check-baseline';
 
 const root = new URL('../', import.meta.url).pathname;
 const made: string[] = [];
@@ -39,6 +40,12 @@ interface Variant {
   loose: (id: string, title: string) => Record<string, unknown>;
   // A placed node with a link to nodes that do not exist.
   broken: (id: string, targets: string[]) => Record<string, unknown>;
+  // A placed node with a list `refs` of references. A rule of the type target-kind reads the list.
+  holder: (id: string, refs: string[]) => Record<string, unknown>;
+  // The rule that needs each reference to name a node of the kind `targetKind`.
+  rule: Record<string, unknown>;
+  // 2 nodes of the base that have another kind than the target kind of the rule.
+  wrong: [string, string];
 }
 
 const json = (...p: string[]) => JSON.parse(readFileSync(join(root, 'fixtures', ...p), 'utf8')) as Record<string, unknown>;
@@ -55,6 +62,9 @@ const VARIANTS: Variant[] = [
     ],
     loose: (id, title) => ({ id, kind: 'story', summary: title }),
     broken: (id, targets) => ({ id, kind: 'story', summary: 'Broken.', epics: ['epic-a'], complies: targets }),
+    holder: (id, refs) => ({ id, kind: 'story', summary: 'Holder.', epics: ['epic-a'], refs }),
+    rule: { id: 'refs-kind', type: 'target-kind', select: { kind: 'story' }, field: 'refs', targetKind: 'product' },
+    wrong: ['epic-a', 'story-one'],
   },
   {
     name: 'the safety profile',
@@ -66,16 +76,19 @@ const VARIANTS: Variant[] = [
     ],
     loose: (id, title) => ({ key: id, type: 'mitigation', claim: title }),
     broken: (id, targets) => ({ key: id, type: 'mitigation', claim: 'Broken.', subgoals: ['sg-a'], addresses: targets }),
+    holder: (id, refs) => ({ key: id, type: 'mitigation', claim: 'Holder.', subgoals: ['sg-a'], refs }),
+    rule: { id: 'refs-kind', type: 'target-kind', select: { kind: 'mitigation' }, field: 'refs', targetKind: 'goal' },
+    wrong: ['sg-a', 'mit-one'],
   },
 ];
 
 const idOf = (node: Record<string, unknown>) => (node.id ?? node.key) as string;
 
 // A folder with the profile and 1 YAML file for each node.
-function folder(v: Variant, nodes: Record<string, unknown>[] = v.base) {
+function folder(v: Variant, nodes: Record<string, unknown>[] = v.base, profileKeys: Record<string, unknown> = {}) {
   const dir = tmp();
   const profile = join(dir, 'profile.json');
-  writeFileSync(profile, JSON.stringify(v.profile));
+  writeFileSync(profile, JSON.stringify({ ...v.profile, ...profileKeys }));
   const graph = join(dir, 'graph');
   mkdirSync(graph);
   const put = (node: Record<string, unknown>, file = `${idOf(node)}.yaml`) => writeFileSync(join(graph, file), stringify(node));
@@ -238,5 +251,84 @@ describe('the baseline of a workspace', () => {
     expect(moved.code).toBe(1);
     expect(moved.out).toContain('error req:loose-other:');
     expect(moved.out).not.toContain('error safe:loose-shared');
+  });
+});
+
+describe.each(VARIANTS)('the baseline of findings that are hard to tell apart with $name', (v) => {
+  const withRule = { rules: [v.rule], gates: { fail: ['unplaced', 'unresolved-link', 'refs-kind'] } };
+
+  it('tells 2 bad references in 1 field of 1 node apart', async () => {
+    const [a, b] = v.wrong;
+    const f = folder(v, [...v.base, v.holder('holder-one', [a])], withRule);
+    const written = await check([...f.args, '--write-baseline', f.baseline]);
+    expect(written.code).toBe(0);
+    expect(keysOf(f.baseline)).toHaveLength(1);
+    f.put(v.holder('holder-one', [a, b]));
+    const r = await check([...f.args, '--baseline', f.baseline, '--json']);
+    const out = JSON.parse(r.out) as { findings: { level: string; gate?: string; key: string }[]; baseline: { known: number } };
+    const errors = out.findings.filter((x) => x.level === 'error');
+    expect(r.code).toBe(1);
+    expect(errors).toHaveLength(1);
+    expect(errors[0].gate).toBe('refs-kind');
+    expect(errors[0].key).toContain(encodeURIComponent(b));
+    expect(out.baseline.known).toBe(1);
+    // A reference to a node that does not exist is another violation than a node of the wrong kind.
+    f.put(v.holder('holder-one', [a, 'nothing-here']));
+    const other = await check([...f.args, '--baseline', f.baseline]);
+    expect(other.code).toBe(1);
+    expect(other.out).toContain('nothing-here');
+  });
+
+  it('reports nothing as fixed when the graph has an error', async () => {
+    const f = folder(v, [...v.base, v.loose('loose-a', 'A.'), v.loose('loose-b', 'B.')]);
+    await check([...f.args, '--write-baseline', f.baseline]);
+    const source = v.profile.source as { id: string; kind: string };
+    f.put({ [source.id]: 'x-1', [source.kind]: 'wizard' }, 'bad.yaml');
+    const r = await check([...f.args, '--baseline', f.baseline]);
+    expect(r.code).toBe(1);
+    expect(r.out).not.toContain('fixed');
+    expect(r.out).not.toContain('baseline ');
+    const json = await check([...f.args, '--baseline', f.baseline, '--json']);
+    expect(JSON.parse(json.out).baseline).toBeUndefined();
+  });
+
+  it('reports a warning when it writes the baseline, and fails on it with --strict', async () => {
+    // Only unplaced is a gate here, so a link to a node that does not exist is a warning.
+    const only = { gates: { fail: ['unplaced'] } };
+    const f = folder(v, [...v.base, v.loose('loose-a', 'A.'), v.broken('broken-one', ['nope-1'])], only);
+    const plain = await check([...f.args, '--write-baseline', f.baseline]);
+    expect(plain.code).toBe(0);
+    expect(plain.out).toContain('warning');
+    const strict = await check([...f.args, '--write-baseline', f.baseline, '--strict']);
+    expect(strict.code).toBe(1);
+    expect(strict.out).toContain('link(s) name a node that is not in the graph');
+    expect(strict.out).toContain('check failed');
+    expect(keysOf(f.baseline)).toEqual(['unplaced:loose-a:']);
+    const json = JSON.parse((await check([...f.args, '--write-baseline', f.baseline, '--strict', '--json'])).out);
+    expect(json.ok).toBe(false);
+    expect(json.warnings).toBeGreaterThan(0);
+    expect(json.baseline.written).toBe(1);
+  });
+});
+
+describe('the key of a finding and the text of the file', () => {
+  it('encodes each part of a key so that 2 different findings never share a key', () => {
+    expect(gateKey('g', undefined, 'a:b', ['c'])).not.toBe(gateKey('g', undefined, 'a', ['b:c']));
+    expect(gateKey('g', undefined, 'a', ['b', 'c'])).not.toBe(gateKey('g', undefined, 'a', ['b:c']));
+    expect(gateKey('g', 'x:y', 'n', [])).not.toBe(gateKey('g', 'x', 'y:n', []));
+    expect(gateKey('g', undefined, 'a%3Ab', [])).not.toBe(gateKey('g', undefined, 'a:b', []));
+    expect(gateKey('unplaced', undefined, 'story-a', [])).toBe('unplaced:story-a:');
+  });
+
+  it('groups findings of a rule with the id constructor or __proto__ and writes the file in sorted order', () => {
+    const found = (gate: string, key: string) => ({ level: 'error' as const, subject: 'n', message: 'm', gate, key });
+    const text = baselineText([found('unplaced', 'u2'), found('__proto__', 'p'), found('constructor', 'c'), found('unplaced', 'u1'), found('unplaced', 'u1')]);
+    const data = JSON.parse(text) as Record<string, string[]>;
+    expect(Object.getOwnPropertyNames(data)).toEqual(['__proto__', 'constructor', 'unplaced']);
+    expect(Object.getOwnPropertyDescriptor(data, '__proto__')!.value).toEqual(['p']);
+    expect(data.constructor).toEqual(['c']);
+    expect(data.unplaced).toEqual(['u1', 'u2']);
+    expect(text.indexOf('"__proto__"')).toBeLessThan(text.indexOf('"constructor"'));
+    expect(baselineText([])).toBe('{}\n');
   });
 });

@@ -476,14 +476,18 @@ export async function run(rawArgv: string[]): Promise<number> {
       let findings = checked.findings;
       let baseline: BaselineInfo | undefined;
       // An error that is not a gate finding means the graph is not valid. Then the command writes nothing.
-      if (args.writeBaseline !== undefined && !findings.some((f) => f.level === 'error' && f.gate === undefined)) {
+      const invalid = findings.some((f) => f.level === 'error' && f.gate === undefined);
+      if (args.writeBaseline !== undefined && !invalid) {
         // The file holds every gate finding of the graph. `--changed` does not limit it.
         const done = writeBaseline(args.writeBaseline, checked.all);
+        // A warning is not a baseline finding. The command still reports it, and with --strict it fails.
+        const warnings = sortFindings(findings.filter((f) => f.gate === undefined));
         const text = `Baseline written to ${args.writeBaseline}: ${countText(done.written, 'finding', 'findings')}, ${countText(done.removed, 'fixed finding', 'fixed findings')} removed.`;
-        console.log(args.json ? JSON.stringify({ ok: true, baseline: { file: args.writeBaseline, ...done } }) : text);
-        return 0;
+        console.log(args.json ? JSON.stringify({ ...JSON.parse(formatJson(warnings, args.strict)), baseline: { file: args.writeBaseline, ...done } }) : warnings.length ? `${text}\n${formatFindings(warnings, args.strict)}` : text);
+        return exitCode(warnings, args.strict);
       }
-      if (args.baseline !== undefined) {
+      // A graph with an error has no gate findings. Then the baseline says nothing, and no entry is fixed.
+      if (args.baseline !== undefined && !invalid) {
         const applied = applyBaseline(findings, checked.all, readBaseline(args.baseline));
         findings = applied.findings;
         baseline = { file: args.baseline, known: applied.known, fixed: applied.fixed };

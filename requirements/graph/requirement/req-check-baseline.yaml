@@ -9,7 +9,7 @@ area:
   - cli
 acceptance:
   - id: write
-    text: "A flag of the check command writes the current findings of the gate kinds to a baseline file."
+    text: "A flag of the check command writes the current findings of the gate kinds to a baseline file. A warning is not a baseline finding, so the command still reports it and fails on it with the strict flag."
     status: verified
     tests:
       - type: unit
@@ -21,8 +21,14 @@ acceptance:
       - type: unit
         file: test/check-findings-baseline.test.ts
         name: writes nothing when the graph has an error, and refuses a wrong use
+      - type: unit
+        file: test/check-findings-baseline.test.ts
+        name: reports a warning when it writes the baseline, and fails on it with --strict
+      - type: unit
+        file: test/check-findings-baseline.test.ts
+        name: groups findings of a rule with the id constructor or __proto__ and writes the file in sorted order
   - id: compare
-    text: "With a baseline file, the check fails only on a finding that the baseline does not hold, and lists the findings that are fixed."
+    text: "With a baseline file, the check fails only on a finding that the baseline does not hold, and lists the findings that are fixed. A graph with an error has no gate findings, so the comparison reports nothing as fixed."
     status: verified
     tests:
       - type: unit
@@ -31,6 +37,9 @@ acceptance:
       - type: unit
         file: test/check-findings-baseline.test.ts
         name: lists the fixed findings, and a new write removes them
+      - type: unit
+        file: test/check-findings-baseline.test.ts
+        name: reports nothing as fixed when the graph has an error
   - id: shrink
     text: "A new write removes the fixed findings from the baseline. The command never adds a new finding to the baseline without the write flag."
     status: verified
@@ -42,7 +51,7 @@ acceptance:
         file: test/check-findings-baseline.test.ts
         name: never adds a finding to the baseline without the write flag
   - id: stable-key
-    text: "Each finding has a key that does not depend on the order of the files or on a line number, so a move of a node does not make it a new finding."
+    text: "Each finding has a key that does not depend on the order of the files or on a line number, so a move of a node does not make it a new finding. Two different findings never share a key, also when a node id holds a colon or a rule reports several violations on 1 node."
     status: verified
     tests:
       - type: unit
@@ -54,3 +63,9 @@ acceptance:
       - type: unit
         file: test/check-findings-baseline.test.ts
         name: puts the graph id into each key and compares each graph on its own
+      - type: unit
+        file: test/check-findings-baseline.test.ts
+        name: tells 2 bad references in 1 field of 1 node apart
+      - type: unit
+        file: test/check-findings-baseline.test.ts
+        name: encodes each part of a key so that 2 different findings never share a key

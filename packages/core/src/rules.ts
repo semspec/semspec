@@ -20,6 +20,10 @@ export interface RuleFinding {
   edge?: { kind: string; source: string; target: string };
   // The field that breaks the rule.
   field?: string;
+  // The kind of the violation, for example `unreachable`. It tells apart 2 findings of 1 rule on 1 node. It holds no title.
+  violation: string;
+  // The entry or the reference that breaks the rule, when a node can hold several of them in 1 field.
+  entry?: string;
 }
 
 interface Ctx {
@@ -117,7 +121,7 @@ const count: Check<CountRule> = (c, r, add) => {
   for (const o of c.model.nodes.filter((n) => n.kind === owners)) {
     const have = counts.get(o.id) ?? 0;
     const ok = r.exactly !== undefined ? have === r.exactly : (r.min === undefined || have >= r.min) && (r.max === undefined || have <= r.max);
-    if (!ok) add({ node: o.id, detail: `The ${owners} "${o.id}" has ${have} ${what(r.select.kind, r.where)} below it. It needs ${rangeText(r)}.` });
+    if (!ok) add({ node: o.id, violation: 'count', detail: `The ${owners} "${o.id}" has ${have} ${what(r.select.kind, r.where)} below it. It needs ${rangeText(r)}.` });
   }
 };
 
@@ -144,14 +148,14 @@ const reachable: Check<ReachableRule> = (c, r, add) => {
   };
   for (const n of nodes) {
     const owner = ownerIn(c, n.id, ownerKind)!;
-    if (!from(owner.id).has(n.id)) add({ node: n.id, detail: `The node "${n.id}" is not reachable from a node with ${r.start.name} ${String(r.start.value)} below the ${ownerKind} "${owner.id}" along the edges ${quote(r.edges)}.` });
+    if (!from(owner.id).has(n.id)) add({ node: n.id, violation: 'unreachable', detail: `The node "${n.id}" is not reachable from a node with ${r.start.name} ${String(r.start.value)} below the ${ownerKind} "${owner.id}" along the edges ${quote(r.edges)}.` });
   }
 };
 
 const noOut: Check<NoOutRule> = (c, r, add) => {
   for (const n of selected(c, r.select)) {
     if (r.where && !holds(n, r.where)) continue;
-    for (const e of c.out.get(n.id) ?? []) if (r.edges.includes(e.k)) add({ node: n.id, edge: edgeOf(e), detail: `The node "${n.id}" has the outgoing edge "${e.k}" to "${e.t}". It needs no outgoing edge of the kinds ${quote(r.edges)}.` });
+    for (const e of c.out.get(n.id) ?? []) if (r.edges.includes(e.k)) add({ node: n.id, edge: edgeOf(e), violation: 'outgoing', detail: `The node "${n.id}" has the outgoing edge "${e.k}" to "${e.t}". It needs no outgoing edge of the kinds ${quote(r.edges)}.` });
   }
 };
 
@@ -162,17 +166,17 @@ const sameOwner: Check<SameOwnerRule> = (c, r, add) => {
     for (const e of (c.out.get(n.id) ?? []).filter((x) => x.k === r.edge)) {
       const other = c.byId.get(e.t);
       const theirs = other && ownerIn(c, other.id, kind);
-      if (!other || theirs?.id !== mine?.id) add({ node: n.id, edge: edgeOf(e), detail: `The edge "${e.k}" from "${e.s}" to "${e.t}" joins nodes with different owners of the kind "${kind}": ${ownerName(mine)} and ${ownerName(theirs || undefined)}.` });
+      if (!other || theirs?.id !== mine?.id) add({ node: n.id, edge: edgeOf(e), violation: 'owner', detail: `The edge "${e.k}" from "${e.s}" to "${e.t}" joins nodes with different owners of the kind "${kind}": ${ownerName(mine)} and ${ownerName(theirs || undefined)}.` });
       const named = e.p?.[r.property ?? ''];
       if (named === undefined) continue;
       if (typeof named !== 'string') {
-        add({ node: n.id, edge: edgeOf(e), field: r.property, detail: `The property "${r.property}" of ${edgeText(e)} has a value that is not a node id.` });
+        add({ node: n.id, edge: edgeOf(e), field: r.property, violation: 'not-id', entry: JSON.stringify(named), detail: `The property "${r.property}" of ${edgeText(e)} has a value that is not a node id.` });
         continue;
       }
       const node = c.byId.get(named);
       const third = node && ownerIn(c, node.id, kind);
-      if (!node) add({ node: n.id, edge: edgeOf(e), field: r.property, detail: `The property "${r.property}" of ${edgeText(e)} names "${named}", which is not a node.` });
-      else if (third?.id !== mine?.id) add({ node: n.id, edge: edgeOf(e), field: r.property, detail: `The property "${r.property}" of ${edgeText(e)} names the node "${named}" with the owner ${ownerName(third || undefined)}. The edge starts at a node with the owner ${ownerName(mine)}.` });
+      if (!node) add({ node: n.id, edge: edgeOf(e), field: r.property, violation: 'not-node', entry: named, detail: `The property "${r.property}" of ${edgeText(e)} names "${named}", which is not a node.` });
+      else if (third?.id !== mine?.id) add({ node: n.id, edge: edgeOf(e), field: r.property, violation: 'property-owner', entry: named, detail: `The property "${r.property}" of ${edgeText(e)} names the node "${named}" with the owner ${ownerName(third || undefined)}. The edge starts at a node with the owner ${ownerName(mine)}.` });
     }
   }
 };
@@ -205,7 +209,7 @@ const equal: Check<EqualRule> = (c, r, add) => {
       const repeated = [n, other].filter((x) => twice.get(x.id)!.size && !reported.has(x.id));
       for (const x of repeated) {
         reported.add(x.id);
-        add({ node: x.id, edge: edgeOf(e), field: r.field, detail: `The field "${r.field}" of the node "${x.id}" holds more than 1 entry with the identity ${quote([...twice.get(x.id)!])}.` });
+        add({ node: x.id, edge: edgeOf(e), field: r.field, violation: 'repeated', entry: JSON.stringify([...twice.get(x.id)!].sort()), detail: `The field "${r.field}" of the node "${x.id}" holds more than 1 entry with the identity ${quote([...twice.get(x.id)!])}.` });
       }
       if (twice.get(n.id)!.size || twice.get(other.id)!.size) continue;
       const onlyA = [...a.keys()].filter((k) => !b.has(k));
@@ -213,7 +217,7 @@ const equal: Check<EqualRule> = (c, r, add) => {
       const differ = [...a.keys()].filter((k) => b.has(k) && propsKey(a.get(k) as Record<string, unknown>) !== propsKey(b.get(k) as Record<string, unknown>));
       if (!onlyA.length && !onlyB.length && !differ.length) continue;
       const parts = [onlyA.length ? `Only "${e.s}" has ${quote(onlyA)}.` : '', onlyB.length ? `Only "${e.t}" has ${quote(onlyB)}.` : '', differ.length ? `The entries ${quote(differ)} differ.` : ''].filter(Boolean);
-      add({ node: n.id, edge: edgeOf(e), field: r.field, detail: `The nodes of ${edgeText(e)} hold different entries in the field "${r.field}". ${parts.join(' ')}` });
+      add({ node: n.id, edge: edgeOf(e), field: r.field, violation: 'differ', entry: JSON.stringify([onlyA, onlyB, differ]), detail: `The nodes of ${edgeText(e)} hold different entries in the field "${r.field}". ${parts.join(' ')}` });
     }
   }
 };
@@ -222,32 +226,32 @@ const oneOf: Check<OneOfRule> = (c, r, add) => {
   for (const n of selected(c, r.select)) {
     const held = r.fields.filter((f) => filled(getPath(n.d, f)));
     if (held.length === 1) continue;
-    add({ node: n.id, ...(held.length ? { field: held.join(', ') } : {}), detail: `The node "${n.id}" holds ${held.length ? `${held.length} of the fields ${quote(held)}` : `none of the fields ${quote(r.fields)}`}. It needs exactly 1 of ${quote(r.fields)}.` });
+    add({ node: n.id, ...(held.length ? { field: held.join(', ') } : {}), violation: held.length ? 'many' : 'none', detail: `The node "${n.id}" holds ${held.length ? `${held.length} of the fields ${quote(held)}` : `none of the fields ${quote(r.fields)}`}. It needs exactly 1 of ${quote(r.fields)}.` });
   }
 };
 
 const targetKind: Check<TargetKindRule> = (c, r, add) => {
   // Returns the problem of 1 name, or undefined when it names a node of the kind.
-  const problem = (id: string): string | undefined => {
+  const problem = (id: string): { text: string; violation: string } | undefined => {
     const t = c.byId.get(id);
-    if (!t) return `names "${id}", which is not a node`;
-    return t.kind === r.targetKind ? undefined : `names the node "${id}" of the kind "${t.kind}". It needs the kind "${r.targetKind}"`;
+    if (!t) return { text: `names "${id}", which is not a node`, violation: 'not-node' };
+    return t.kind === r.targetKind ? undefined : { text: `names the node "${id}" of the kind "${t.kind}". It needs the kind "${r.targetKind}"`, violation: 'wrong-kind' };
   };
   for (const n of selected(c, r.select)) {
     if (r.field !== undefined) {
       for (const entry of entriesOf(n, r.field)) {
         const key = r.key ?? 'id';
         const id = typeof entry === 'string' ? entry : isObject(entry) ? entry[key] : undefined;
-        const text = typeof id === 'string' ? problem(id) : `has an entry with no node id${isObject(entry) ? ` in the key "${key}"` : ''}`;
-        if (text) add({ node: n.id, field: r.field, detail: `The field "${r.field}" of the node "${n.id}" ${text}.` });
+        const found = typeof id === 'string' ? problem(id) : { text: `has an entry with no node id${isObject(entry) ? ` in the key "${key}"` : ''}`, violation: 'no-id' };
+        if (found) add({ node: n.id, field: r.field, violation: found.violation, entry: typeof id === 'string' ? id : JSON.stringify(entry), detail: `The field "${r.field}" of the node "${n.id}" ${found.text}.` });
       }
     }
     if (r.edge !== undefined) {
       for (const e of (c.out.get(n.id) ?? []).filter((x) => x.k === r.edge)) {
         const v = e.p?.[r.property!];
         if (v === undefined) continue;
-        const text = typeof v === 'string' ? problem(v) : `has a value that is not a node id`;
-        if (text) add({ node: n.id, edge: edgeOf(e), field: r.property, detail: `The property "${r.property}" of ${edgeText(e)} ${text}.` });
+        const found = typeof v === 'string' ? problem(v) : { text: `has a value that is not a node id`, violation: 'no-id' };
+        if (found) add({ node: n.id, edge: edgeOf(e), field: r.property, violation: found.violation, entry: typeof v === 'string' ? v : JSON.stringify(v), detail: `The property "${r.property}" of ${edgeText(e)} ${found.text}.` });
       }
     }
   }
