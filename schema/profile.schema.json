@@ -527,7 +527,8 @@
             "parts": { "type": "boolean", "description": "The id, the text and the checks of each part go into the fingerprint. The default is true." },
             "testFiles": { "type": "boolean", "description": "A hash of each test file goes into the evidence part of the fingerprint. The default is false." }
           }
-        }
+        },
+        "reviewMarkers": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "The codes of the provenance marker that the review lists as needing a look. Each must be a code of the marker vocabulary. The default is the code inferred, when the vocabulary has it. It needs provenance.marker." }
       }
     },
     "deliverables": {

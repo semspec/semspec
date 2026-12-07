@@ -188,8 +188,9 @@ signoff:
 | `fingerprint.fields` | The node fields in the fingerprint. Each holds a text or a list of texts. The default is the statement fields of the profile. |
 | `fingerprint.parts` | The id, the text and the checks of each part go into the fingerprint. The default is `true`. |
 | `fingerprint.testFiles` | A hash of each test file goes into the evidence part of the fingerprint. It needs `evidence` with a `file-name` or `file-titlepath` key rule, or `checks.detail.file`. The default is `false`. |
+| `reviewMarkers` | The codes of the provenance marker that the review in `serve` lists as needing a look. Each is a code of the marker vocabulary. It needs `provenance.marker`. The default is the code `inferred`, when the vocabulary has it. |
 
-`semspec check` reports an unknown kind, a field that another part of the profile uses, an entry field name used twice, a return field that another part uses and a fingerprint field that is a part, a check, a link or the sign-off field.
+`semspec check` reports an unknown kind, a field that another part of the profile uses, an entry field name used twice, a return field that another part uses, a fingerprint field that is a part, a check, a link or the sign-off field, and a review marker that is not a code of the marker vocabulary.
 
 ## Deliverables
 

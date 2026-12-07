@@ -9,6 +9,7 @@ import { textHash } from './embed.js';
 import { evidenceOf, keyFields } from './evidence.js';
 import { allLinkFields, getPath, kindOf, refsOf } from './profile.js';
 import { provenanceFields } from './provenance.js';
+import { reviewMarkerProblems } from './signoff-page.js';
 import type { Graph, NodeSignoff, Profile, ReturnEntryState, SignoffAction, SignoffDecision, SignoffEntryFields, SignoffEntryState, SignoffSpec } from './types.js';
 
 // The names of the fields of 1 entry that a profile leaves out.
@@ -104,6 +105,7 @@ export function profileSignoffProblems(p: Profile): string[] {
   }
   if (s.fingerprint?.testFiles && !p.parts?.length) out.push('profile signoff fingerprint testFiles needs parts, because the test files belong to the checks of the parts');
   if (s.fingerprint?.testFiles && !evidenceOf(p) && !p.checks?.detail?.file) out.push('profile signoff fingerprint testFiles needs evidence with a file key rule, or a checks detail file, so Semspec knows which field holds the test file');
+  out.push(...reviewMarkerProblems(p));
   return out;
 }
 

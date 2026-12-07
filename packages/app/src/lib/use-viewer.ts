@@ -47,6 +47,8 @@ export function useViewer(plain: Model, graph: string) {
   const [statusColour] = useField(graph, 'statusColour');
   const setStatusColour = useCallback((on: boolean) => setStatusMode(graph, on), [graph]);
   const setChanges = useCallback((on: boolean) => setChangesMode(graph, on), [graph]);
+  // The review shows in place of the canvas. A page that serve did not give has no way to turn it on.
+  const [review, setReview] = useField(graph, 'review');
   const [panel, setPanel] = useField(graph, 'panel');
   const [open] = useField(graph, 'open');
   const [widths, setWidths] = useField(graph, 'widths');
@@ -217,6 +219,8 @@ export function useViewer(plain: Model, graph: string) {
     changes,
     setChanges,
     diff: changes ? graphDiff : undefined,
+    review,
+    setReview,
     panel,
     setPanel,
     open,

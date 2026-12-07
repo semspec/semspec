@@ -19,6 +19,15 @@ function setError(next: string | null): void {
   listeners.forEach((l) => l());
 }
 
+// The functions that run on each reload event, before the page reloads. The review reads its list again.
+const reloaders = new Set<() => void>();
+
+// Runs `fn` on each reload event of serve. It returns the function that stops it.
+export function onLiveReload(fn: () => void): () => void {
+  reloaders.add(fn);
+  return () => void reloaders.delete(fn);
+}
+
 // The error of the last change of the files, or null.
 export function useLiveError(): string | null {
   return useSyncExternalStore(
@@ -38,6 +47,7 @@ export function startLive(options: { doc?: Document; reload?: () => void; open?:
   const source = open(EVENTS_PATH);
   source.addEventListener('reload', () => {
     setError(null);
+    reloaders.forEach((fn) => fn());
     reload();
   });
   source.addEventListener('invalid', (e) => {

@@ -11,13 +11,13 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { CHANGE_LABEL, CHANGE_VALUES, type ChangeValue } from '@semspec/core';
+import { CHANGE_LABEL, CHANGE_VALUES, SIGNOFF_STATES, SIGNOFF_STATE_LABEL, type ChangeValue } from '@semspec/core';
 import { ChangeDot, KindDot, StatusDot } from '@/components/kind';
 import { Core, type Filters, type Kind, type StatusTone, type Vocabulary } from '@/lib/core';
 import { EMPTY_FILTERS, type Viewer } from '@/lib/use-viewer';
 
 // A built-in facet, or "field:" and the field of a field filter of the profile.
-type FacetKey = 'kinds' | 'lifecycles' | 'deliveries' | 'modules' | 'statuses' | 'markers' | 'changes' | `field:${string}`;
+type FacetKey = 'kinds' | 'lifecycles' | 'deliveries' | 'modules' | 'statuses' | 'markers' | 'changes' | 'signoffs' | `field:${string}`;
 interface Option {
   value: string;
   label: string;
@@ -69,6 +69,7 @@ const BASE_FACETS: { key: FacetKey; label: string }[] = [
   { key: 'statuses', label: 'Status' },
   { key: 'markers', label: 'Provenance' },
   { key: 'changes', label: 'Change' },
+  { key: 'signoffs', label: 'Sign-off' },
 ];
 
 export function FilterBar({ v }: { v: Viewer }) {
@@ -83,7 +84,7 @@ export function FilterBar({ v }: { v: Viewer }) {
   // The profile can add a filter for any list field or text field.
   const fieldFilters = v.model.profile.fieldFilters ?? [];
   const FACETS: { key: FacetKey; label: string }[] = [
-    ...BASE_FACETS.filter((f) => (f.key !== 'lifecycles' || v.model.profile.lifecycle?.field) && (f.key !== 'deliveries' || v.model.profile.fields.delivery) && (f.key !== 'modules' || group) && (f.key !== 'statuses' || status) && (f.key !== 'changes' || v.changes) && (f.key !== 'markers' || provenance?.marker)).map((f) =>
+    ...BASE_FACETS.filter((f) => (f.key !== 'lifecycles' || v.model.profile.lifecycle?.field) && (f.key !== 'deliveries' || v.model.profile.fields.delivery) && (f.key !== 'modules' || group) && (f.key !== 'statuses' || status) && (f.key !== 'changes' || v.changes) && (f.key !== 'markers' || provenance?.marker) && (f.key !== 'signoffs' || v.model.profile.signoff)).map((f) =>
       f.key === 'modules' && group ? { ...f, label: group.groupLabel } : f.key === 'statuses' && status ? { ...f, label: status.label } : f.key === 'markers' ? { ...f, label: Core.provenanceLabel() } : f,
     ),
     ...fieldFilters.map((f) => ({ key: `field:${f.field}` as FacetKey, label: f.label })),
@@ -121,6 +122,9 @@ export function FilterBar({ v }: { v: Viewer }) {
       } else if (key === 'changes') {
         // All 4 values show, in the order of the legend, so the counts line up from one scope to the next.
         list = CHANGE_VALUES.map((x) => ({ value: x, label: CHANGE_LABEL[x], change: x, count: counts.get(x) ?? 0 }));
+      } else if (key === 'signoffs') {
+        // All 3 states show, so the counts line up from one scope to the next.
+        list = SIGNOFF_STATES.map((x) => ({ value: x, label: SIGNOFF_STATE_LABEL[x], count: counts.get(x) ?? 0 }));
       } else if (key === 'markers' && Core.markerScheme()) {
         list = codedList(Core.markerScheme()!, Array.from(values), counts);
       } else if (key === 'lifecycles' && Core.schemeOf(v.model.profile.lifecycle.field)) {

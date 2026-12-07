@@ -162,6 +162,7 @@ The endpoints exist only when a graph of the server has the key `signoff`, the g
 | `POST /api/signoff/withdraw` | `{ "graph", "node" }` | The number of withdrawn decisions. |
 | `POST /api/signoff/commit` | `{}` | The commits that were made: the commit, the signed-off nodes, the returned nodes and warnings. |
 | `GET /api/signoff/patch` | none | The patch as text. |
+| `GET /api/signoff/since` | The query `graph` and `node`, each given once. | The changes of the node since the commit that added each out-of-date sign-off. See [The changes since a sign-off](#the-changes-since-a-sign-off). |
 
 Each POST has the checks of the other write endpoints: the Host and the Origin header, the method, the secret token of the server run in the header `x-semspec-token`, the content type, the size of the body and the shape of the body with no unknown key. The page reads `GET /api/signoff` again after each of its own requests.
 
@@ -202,3 +203,60 @@ semspec signoff --workspace <file> --commit
 ```
 
 See [Command line](../reference/cli.md#signoff).
+
+## The sign-off on the page
+
+Every page shows the sign-off state of the nodes that take a sign-off. This holds for a page that `semspec build` writes too.
+
+- The badge shows on the card of a node and in the header of the details panel. It reads "Signed off by a person on a date", "Out of date" or "No sign-off". With several current sign-offs, the badge names the last one in the file.
+- The filter bar has the filter Sign-off with the 3 states and a count for each. A node of a kind that takes no sign-off matches none of them.
+- The details panel has the section Sign-off. It lists each sign-off with its person, its date and its state (current or out of date), and each return for revision with its comment and its state (open or answered).
+
+A page that `semspec build` writes has no token. It cannot write, so it has no review, no bar and no decision button.
+
+## The review in the page
+
+The page of `serve` has the Review mode next to the Changes mode. The toggle Review in the header turns it on for the active view. On a phone, the menu has the same item. The review shows in place of the canvas, and the stored state of the view keeps it. A workspace has 1 review for each view, and each view uses the graph that it shows.
+
+The toggle shows only when `serve` gives sign-off data for the graph of the view: the profile has the key `signoff`, the graph is in a git repository, and the server listens on a loopback address.
+
+### The person
+
+The person is the git identity that `GET /api/signoff` gives. The review says "You decide as" and the name and the email. The page never sends a name. When `serve` has no identity, the review says what to set in git, and no card has a decision button.
+
+### The queue
+
+The review has 1 tab for each group, with the number of nodes. A node is in the queue only when its kind takes a sign-off. A node can be in several groups.
+
+| Group | The nodes in it |
+|---|---|
+| Changed | The nodes that are new, have a changed field or have a changed condition against the base. A change of the sign-off lists or the return list alone is no change. A removed node is not in the group. The group is empty without a base, and the page says so. |
+| Out of date | The nodes with sign-offs and no current one. A node with 1 current sign-off and 1 out-of-date sign-off is signed, so it is not in this group. |
+| The marker | The nodes with a provenance marker that needs a look. The tab has the label of the marker in its vocabulary. The group shows only when the profile has `provenance.marker`. |
+
+The marker codes come from `signoff.reviewMarkers` in the profile. Without that key, the default is the code `inferred`, when the marker vocabulary has it.
+
+The review opens on the first group that has a node. A group shows its first 50 cards, and a button shows more.
+
+### The card
+
+A review card shows the badge, the statement, the open returns with their comments and the conditions of the node. Each condition shows the titles of its checks, the source of each check (the file, and the external link when the profile has one) and the last result of the evidence record, when the model has one. The card has the changes against the base for a changed node.
+
+For a node with an out-of-date sign-off, the button "Show the changes since the sign-off" reads them. See below. The card then lists them for each out-of-date sign-off.
+
+The card has the decision. A comment is needed for a return. The button Return for revision stays off until the comment has text. The comment stays in the session storage of the browser, so a reload does not lose it. After a decision, the card shows it as pending, with the Withdraw button. The page reads `GET /api/signoff` again after each request of its own and after each reload event of `serve`.
+
+A node whose file has changes that git does not hold in HEAD takes no decision. The card names the file and offers no button.
+
+### The changes since a sign-off
+
+`GET /api/signoff/since?graph=<id>&node=<id>` gives 1 item for each out-of-date sign-off of the node. An item has the person, the date, the commit that added the entry, and the changed fields and conditions between that commit and the working tree. The shape is the one of the Changes mode. The lists of the sign-offs and of the returns are not part of the changes. An entry that no commit holds yet has no changes and a problem text. The endpoint has the same checks as the other read endpoints of the review.
+
+### The bar
+
+The bar is at the bottom of the page. It shows while the review is on or a decision is pending.
+
+- The 3 counts are the pending sign-offs, the nodes returned for revision, and the other changed nodes. The other changed nodes are nodes whose file has changes that git does not hold in HEAD, and that have no pending decision. The commit leaves them out.
+- A click on a count lists the nodes with their files. A pending return shows its comment. A click on a node opens it in the explorer.
+- The button Commit makes the signed commit. The bar shows the commit and the counts, or the error. A failed commit keeps the pending decisions.
+- The button Patch opens a dialog with the patch text. The dialog has the buttons Copy and Download.

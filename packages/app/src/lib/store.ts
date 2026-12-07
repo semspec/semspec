@@ -9,7 +9,7 @@
 // links to a view, a scope and a node. A workspace with no views has 1 view for each graph, with the
 // id of the graph, so the keys of the old state and the old links stay valid.
 import { create } from 'zustand';
-import { CHANGE_VALUES, baseProblem, withChanges, workspaceViews, type GraphDiff, type PageDiff, type ViewFilters, type WorkspaceData } from '@semspec/core';
+import { CHANGE_VALUES, SIGNOFF_STATES, baseProblem, withChanges, workspaceViews, type GraphDiff, type PageDiff, type ViewFilters, type WorkspaceData } from '@semspec/core';
 import { Core, setProfile, type Filters, type Index, type Model, type VEdge, type Walk } from './core';
 import { LAYOUTS, type LayoutName } from './layouts';
 import { formatLink, parseLink, type LinkValues } from './link';
@@ -57,6 +57,8 @@ export interface GraphState {
   // The colour modes. Only 1 is on at a time: the kind colours, the status colours or the Changes mode.
   statusColour: boolean;
   changes: boolean;
+  // True while the review shows in place of the canvas. It lists the nodes that need a person. Only a page of serve can turn it on.
+  review: boolean;
   panel: Panel;
   open: Set<string>;
   // The widths of the table columns, by column id.
@@ -144,6 +146,7 @@ export function freshGraph(model: Model, filters: Filters = EMPTY_FILTERS): Grap
     dock: false,
     statusColour: false,
     changes: false,
+    review: false,
     panel: 'details',
     open: defaultOpen(model),
     widths: {},
@@ -221,6 +224,9 @@ function cleanFilters(raw: unknown, index: Index): Filters {
     const ok = valid(key);
     out[key] = strings(raw[key]).filter((v) => ok.has(v));
   }
+  // The sign-off filter is not in the default filters, so a state is kept only when it holds a value.
+  const states = strings(raw.signoffs).filter((v) => (SIGNOFF_STATES as string[]).includes(v));
+  if (states.length && index.profile.signoff) out.signoffs = states;
   if (isRecord(raw.fields)) {
     const known = new Set((index.profile.fieldFilters ?? []).map((f) => f.field));
     for (const [field, list] of Object.entries(raw.fields)) {
@@ -271,6 +277,7 @@ export function cleanGraph(raw: unknown, model: Model, index: Index, defaults?: 
   // A state with both modes on keeps the Changes mode.
   if (typeof raw.changes === 'boolean') out.changes = raw.changes;
   if (out.changes) out.statusColour = false;
+  if (typeof raw.review === 'boolean') out.review = raw.review;
   if (raw.panel === 'details' || raw.panel === 'expand') out.panel = raw.panel;
   // A group key starts with "g:". Any other key is a node id.
   if (Array.isArray(raw.open)) out.open = new Set(strings(raw.open).filter((k) => k.startsWith('g:') || has(k)));
@@ -298,6 +305,8 @@ function serialize(state: PageState) {
       dock: g.dock,
       statusColour: g.statusColour,
       changes: g.changes,
+      // The review is written only when it is on, as the dashboard is.
+      ...(g.review ? { review: true } : {}),
       panel: g.panel,
       open: [...g.open],
       widths: g.widths,
@@ -577,6 +586,11 @@ export function openNodeInExplorer(graph: string, node: string): void {
   if (view === undefined) return;
   setDashboard(false);
   applyLink({ graph: view, scope: node, node });
+}
+
+// Turns the review of a view on or off. The review shows in place of the canvas. It belongs to the view and the stored state keeps it.
+export function setReviewMode(id: string, on: boolean): void {
+  patchGraph(id, { review: on });
 }
 
 // ---------- the update of a graph ----------

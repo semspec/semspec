@@ -16,6 +16,9 @@ export function setDecisionsToken(next: string | undefined): void {
 // True when the server gave the page a token.
 export const hasDecisionsToken = (): boolean => token !== undefined;
 
+// The token of the server run, or undefined. The sign-off requests send it too.
+export const serveToken = (): string | undefined => token;
+
 // Reads the token that serve wrote into the page. A page with no such element has none.
 export function readServeToken(doc: Document = document): string | undefined {
   const el = doc.getElementById('serve-data');

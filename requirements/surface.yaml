@@ -120,3 +120,14 @@ app-control:
   Earlier answers: req-decision-dashboard
   Decide as a person: req-decision-dashboard
   Cancel: req-decision-dashboard
+  Review: req-signoff-review
+  Review the nodes that need a person: req-signoff-review
+  Review groups: req-signoff-review
+  Show the changes since the sign-off: req-signoff-review
+  Sign off: req-signoff-review
+  Return for revision: req-signoff-review
+  Withdraw: req-signoff-review
+  Pending decisions: req-signoff-commit
+  Patch: req-signoff-commit
+  Copy: req-signoff-commit
+  Download: req-signoff-commit

@@ -7,9 +7,9 @@ import { ArrowRight, ChevronsLeft, EyeOff, ExternalLink as ExternalLinkIcon, Net
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import type { ConditionChange, GraphDiff } from '@semspec/core';
-import { ChangeTag, ChipView, KindBadge, KindDot, NodeSummaryView, StatusCounts, StatusDot, changeOf } from '@/components/kind';
-import { Core, type ExternalLink, type OptionSectionSpec, type TaggedNode, type VEdge } from '@/lib/core';
+import { signoffDay, type ConditionChange, type GraphDiff } from '@semspec/core';
+import { ChangeTag, ChipView, KindBadge, KindDot, NodeSummaryView, SignoffBadgeView, StatusCounts, StatusDot, changeOf } from '@/components/kind';
+import { Core, type ExternalLink, type OptionSectionSpec, type TaggedNode, type VEdge, type VNode } from '@/lib/core';
 import { hasSourceText, loadSourceText } from '@/lib/source';
 import { useWorkspace } from '@/lib/workspace';
 import type { Viewer } from '@/lib/use-viewer';
@@ -52,7 +52,7 @@ function LinkButtons({ links }: { links: ExternalLink[] }) {
   );
 }
 
-function Section({ title, count, children }: { title: string; count?: number | string; children: ReactNode }) {
+export function Section({ title, count, children }: { title: string; count?: number | string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2 py-3">
       <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
@@ -65,7 +65,7 @@ function Section({ title, count, children }: { title: string; count?: number | s
 }
 
 // A single line break in a source text is a wrap. A blank line is a paragraph.
-function Text({ children, className }: { children: ReactNode; className?: string }) {
+export function Text({ children, className }: { children: ReactNode; className?: string }) {
   const text = String(children).trim().replace(/\n(?!\n)/g, ' ');
   return <p className={cn('text-[13px] leading-relaxed break-words whitespace-pre-line', className)}>{text}</p>;
 }
@@ -114,14 +114,14 @@ function ConditionChangeItem({ c }: { c: ConditionChange }) {
 }
 
 // The Changes section of a node: each changed field with its base value and its new value, then the added, changed and removed conditions.
-function ChangesSection({ diff, id }: { diff: GraphDiff; id: string }) {
+export function ChangesSection({ diff, id, title = 'Changes' }: { diff: GraphDiff; id: string; title?: string }) {
   const fields = diff.fields[id] ?? [];
   const conditions = diff.conditions[id] ?? [];
   if (!fields.length && !conditions.length) return null;
   const label = (field: string) => Core.profile.details?.properties?.find((p) => p.field === field)?.label ?? field;
   return (
     <>
-      <Section title="Changes" count={fields.length + conditions.length}>
+      <Section title={title} count={fields.length + conditions.length}>
         {fields.map((f) => (
           <div key={f.field} className="flex flex-col gap-1" data-field-change={f.field}>
             <div className="text-xs font-semibold">{label(f.field)}</div>
@@ -142,7 +142,7 @@ function ChangesSection({ diff, id }: { diff: GraphDiff; id: string }) {
   );
 }
 
-function Code({ children, title }: { children: ReactNode; title?: string }) {
+export function Code({ children, title }: { children: ReactNode; title?: string }) {
   return (
     <code title={title} className="rounded bg-muted px-1 py-0.5 font-mono text-[11px] break-all">
       {children}
@@ -180,7 +180,7 @@ function firstValue(obj: Record<string, any>, fields: string[] | undefined): str
   return '';
 }
 
-function CheckList({ list }: { list: Record<string, any>[] }) {
+export function CheckList({ list }: { list: Record<string, any>[] }) {
   const checks = Core.profile.checks;
   const detail = checks?.detail;
   return (
@@ -361,6 +361,47 @@ function EdgeDetails({ v, edge }: { v: Viewer; edge: VEdge }) {
   );
 }
 
+// The sign-offs and the returns for revision of a node, each with its state.
+// A sign-off is current when its fingerprint equals the fingerprint of the node. A return is open until the node changes.
+function SignoffSection({ node }: { node: VNode }) {
+  const s = node.signoff;
+  if (!s) return null;
+  const who = (e: { name: string; email: string }) => `${e.name || e.email}${e.name && e.email ? ` <${e.email}>` : ''}`;
+  return (
+    <>
+      <Separator />
+      <Section title="Sign-off" count={s.entries.length + s.returns.length}>
+        <ul className="flex flex-col gap-1.5" data-testid="signoff-details">
+          {s.entries.map((e, i) => (
+            <li key={`s${i}`} className="flex flex-col gap-0.5 rounded-md bg-muted/50 px-2 py-1.5" data-signoff-entry={e.state}>
+              <span className="flex flex-wrap items-center gap-1.5">
+                <Badge variant={e.state === 'current' ? 'secondary' : 'outline'} className="h-4 shrink-0 px-1.5 text-[10px]">
+                  {e.state === 'current' ? 'Current' : 'Out of date'}
+                </Badge>
+                <span className="min-w-0 break-words">{who(e)}</span>
+              </span>
+              <span className="text-xs text-muted-foreground">Signed off on {signoffDay(e.date)}</span>
+            </li>
+          ))}
+          {s.returns.map((r, i) => (
+            <li key={`r${i}`} className="flex flex-col gap-0.5 rounded-md bg-muted/50 px-2 py-1.5" data-signoff-return={r.state}>
+              <span className="flex flex-wrap items-center gap-1.5">
+                <Badge variant={r.state === 'open' ? 'secondary' : 'outline'} className="h-4 shrink-0 px-1.5 text-[10px]">
+                  {r.state === 'open' ? 'Returned for revision' : 'Returned, answered'}
+                </Badge>
+                <span className="min-w-0 break-words">{who(r)}</span>
+              </span>
+              <span className="text-xs text-muted-foreground">Returned on {signoffDay(r.date)}</span>
+              <Text>{r.comment}</Text>
+            </li>
+          ))}
+          {!s.entries.length && !s.returns.length && <li className="text-[13px] text-muted-foreground">No sign-off.</li>}
+        </ul>
+      </Section>
+    </>
+  );
+}
+
 export function DetailsPanel({ v }: { v: Viewer }) {
   const { index } = v;
   const base = useAppStore((s) => s.diff.base);
@@ -438,6 +479,7 @@ export function DetailsPanel({ v }: { v: Viewer }) {
           {summary.chips.slice(0, 2).map((c, i) => (
             <ChipView key={i} chip={c} />
           ))}
+          {summary.signoff && <SignoffBadgeView badge={summary.signoff} />}
         </div>
         <h2 className={cn('text-base leading-snug font-semibold break-words', summary.muted && 'line-through')}>{n.title}</h2>
         {n.sub && <div className="text-xs text-muted-foreground">{n.sub}</div>}
@@ -502,6 +544,8 @@ export function DetailsPanel({ v }: { v: Viewer }) {
       )}
 
       <ProvenanceSection v={v} record={d} />
+
+      <SignoffSection node={n} />
 
       {isPart && (
         <>

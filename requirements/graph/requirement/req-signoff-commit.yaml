@@ -1,8 +1,6 @@
 id: req-signoff-commit
 kind: requirement
 title: Save the decisions of a review as 1 git commit
-state: draft
-priority: next
 statement: "In the live mode of serve, the decisions of a review stay pending outside the node files. A bar shows them and makes 1 signed git commit of them that holds only the decisions, isolated from any other change in the working tree. The signed commit is the proof of the sign-off, and git signing does the rest."
 rationale: "Git already holds the identity and the signing setting of each contributor, whatever the method: an SSH key, a hardware key or a passkey. Semspec writes the files and leaves the signature to git, so a review is 1 normal commit."
 capabilities:
@@ -29,8 +27,44 @@ acceptance:
         name: "pending: a pending file that holds a stale lock file of a dead process is used, so every write runs under the lock file"
   - id: bar
     text: "A bar at the bottom of the page shows the number of pending sign-offs, the number of nodes returned for revision and the number of other changed nodes, and lists them on a click. The bar has a Commit button and a Patch button. The page names the file of a node that takes no decision, and shows the error of a failed commit."
-    status: partial
-    note: "Not built yet."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "shows the counts of the pending sign-offs, of the nodes returned for revision and of the other changed nodes, and lists them on a click"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "shows the bar while the review is on or a decision is pending, and not on a page with nothing to commit"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "Commit sends the commit with the token, shows the result and reads the list again"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "shows the error of a failed commit and keeps the pending decisions"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "Patch opens a dialog with the text of the patch, a Copy button and a Download button"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "reads the list again after each reload event of serve"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "works at a phone width: the review opens from the menu, the cards decide and the bar commits"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "offers no decision for a node whose file is not clean, names the file, and shows the error of the server"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "says what to set in git and offers no decision when serve has no identity"
+      - type: unit
+        file: test/signoff-page.test.ts
+        name: "bar: counts the pending sign-offs, the returns and the other changed nodes, and leaves out a changed node that has a pending decision"
+      - type: unit
+        file: test/signoff-page.test.ts
+        name: "decision: names why a node takes no decision, which are no identity, a graph error and a node file with changes, and gives none for a clean node"
+      - type: unit
+        file: test/signoff-review-e2e.test.ts
+        name: "e2e: serve gives the page data and the token, takes a sign-off and a return, makes 1 signed commit, shows the sign-off on the next page, and the check verifies it"
   - id: undo
     text: "A person can withdraw a pending decision before the commit."
     status: verified

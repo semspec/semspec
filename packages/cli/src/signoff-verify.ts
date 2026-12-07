@@ -119,7 +119,7 @@ function historyOf(top: string, rel: string, env: NodeJS.ProcessEnv): string[] {
   return r.status === 0 ? r.stdout.toString('utf8').split('\n').filter(Boolean) : [];
 }
 
-interface Pending {
+export interface Pending {
   node: string;
   entry: SignoffRecord;
   commit?: string;
@@ -128,7 +128,7 @@ interface Pending {
 // Finds the commit that added each entry of the nodes of 1 file. The entry is in the version of the file at the newest commit,
 // and the commit that added it is the oldest commit of the run of versions that all have it. An entry that is not in the
 // newest version has no commit yet: it exists only in the working tree.
-function addingCommits(top: string, rel: string, nodes: Map<string, Pending[]>, profile: Profile, env: NodeJS.ProcessEnv): void {
+export function addingCommits(top: string, rel: string, nodes: Map<string, Pending[]>, profile: Profile, env: NodeJS.ProcessEnv): void {
   const history = historyOf(top, rel, env);
   if (!history.length) return;
   const blobs = readBlobs(top, history.map((sha) => `${sha}:${rel}`), env);

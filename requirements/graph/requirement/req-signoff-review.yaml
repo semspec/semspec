@@ -10,17 +10,71 @@ area:
   - app
 acceptance:
   - id: queue
-    text: "The review lists the nodes that changed against the base, the nodes whose sign-off is out of date and the nodes with the provenance marker inferred, with a count of each."
-    status: partial
-    note: "Not built yet."
+    text: "The review lists the nodes of the sign-off kinds that changed against the base, the nodes whose sign-off is out of date and the nodes with the provenance marker inferred, with a count of each. A change of the sign-off entries alone is no change of a node."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "lists the changed nodes, the out-of-date nodes and the inferred nodes with a count of each"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "opens on the first group that has a node, and says that the changed group needs a base when the page has none"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "keeps the review in the stored state of the view, and shows no review after the page loses the server"
+      - type: unit
+        file: test/signoff-page.test.ts
+        name: "queue: lists a new node, a node with a changed field and a node with a changed condition as changed, and no other node"
+      - type: unit
+        file: test/signoff-page.test.ts
+        name: "queue: a change of the sign-off entries alone is no change, and a removed node and a kind with no sign-off are never in the queue"
+      - type: unit
+        file: test/signoff-page.test.ts
+        name: "queue: lists a node with an out-of-date sign-off, and no node with 1 current entry or no entry"
+      - type: unit
+        file: test/signoff-page.test.ts
+        name: "queue: lists the nodes with a review marker, from the code of the profile or the default code, and none for another code or without a marker"
+      - type: unit
+        file: test/signoff-page.test.ts
+        name: "queue: counts each group, and gives no changed node without a diff"
+      - type: unit
+        file: test/signoff-page.test.ts
+        name: "profile: a review marker needs the marker, a code of its vocabulary and no code twice"
   - id: card
     text: "A review card shows the statement, the acceptance conditions and the evidence of each condition: the test titles, the source of each test and the last test result when one is available."
-    status: partial
-    note: "Not built yet."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "shows the statement, the conditions and the evidence of each condition: the test titles, the source of each test and the last result"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "shows the open return of a node with its comment on the card"
   - id: diff
-    text: "For a changed node, the card shows the changes against the base. For an out-of-date sign-off, it shows the changes since the commit of the sign-off."
-    status: partial
-    note: "Not built yet."
+    text: "For a changed node, the card shows the changes against the base. For an out-of-date sign-off, it shows the changes since the commit that added the sign-off. serve gives them with the read endpoint GET /api/signoff/since."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "shows the changes against the base of a changed node, and no change for a new node or for a change of the sign-off entries alone"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "shows the changes since the sign-off on request, with the commit, a problem of an entry and the error of a failed read"
+      - type: unit
+        file: test/signoff-since.test.ts
+        name: "diff: gives the changed fields and conditions since the commit that added the out-of-date sign-off, also after later commits, and not the sign-off lists"
+      - type: unit
+        file: test/signoff-since.test.ts
+        name: "diff: an entry that no commit holds gives a problem and no change"
+      - type: unit
+        file: test/signoff-since.test.ts
+        name: "diff: refuses a wrong query, a wrong Host or Origin, a wrong method, an unknown graph or node and a kind with no sign-off, and writes nothing"
+      - type: unit
+        file: test/signoff-since.test.ts
+        name: "diff: the endpoint does not exist for a graph with no key signoff, a graph in no repository or a server on a wildcard address"
+      - type: unit
+        file: test/signoff-page.test.ts
+        name: "queue: a change of the sign-off entries alone is no change, and a removed node and a kind with no sign-off are never in the queue"
   - id: decide
     text: "A person signs off a node, or returns it for revision with a comment. Each decision is pending until the commit that req-signoff-commit states."
     status: verified
@@ -37,10 +91,34 @@ acceptance:
       - type: unit
         file: test/signoff-serve.test.ts
         name: "decide: unknown graph and node, a wrong action, a return with no comment, a withdraw with no decision and a repository with no identity are refused with nothing written"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "Sign off sends the decision with the token and no name, shows it as pending on the card, and reads the list again"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "Return for revision needs a comment, sends it, and keeps the comment when the server refuses"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "Withdraw takes the pending decision away and gives the buttons back"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "offers no decision for a node whose file is not clean, names the file, and shows the error of the server"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "says what to set in git and offers no decision when serve has no identity"
+      - type: unit
+        file: test/signoff-review-e2e.test.ts
+        name: "e2e: serve gives the page data and the token, takes a sign-off and a return, makes 1 signed commit, shows the sign-off on the next page, and the check verifies it"
   - id: read-only
     text: "A page built as 1 HTML file shows the sign-off state of each node and has no Review actions, because it cannot write a file."
-    status: partial
-    note: "Not built yet."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "shows the sign-off state of each node and has no review action on a page with no token, and makes no request"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "keeps the review in the stored state of the view, and shows no review after the page loses the server"
   - id: fit
     text: "For each link from a condition to a check, a person or an agent records a fit verdict: decides, partial or unrelated. The verdict holds a fingerprint of the condition and of the check, and goes stale when either changes."
     status: partial

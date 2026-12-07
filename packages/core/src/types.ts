@@ -221,6 +221,9 @@ export interface SignoffSpec {
     // A hash of each test file goes into the evidence part of the fingerprint. The default is false.
     testFiles?: boolean;
   };
+  // The codes of the provenance marker that the review lists as needing a look. Each is a code of the marker vocabulary.
+  // The default is the code `inferred`, when the vocabulary has it. It needs `provenance.marker`.
+  reviewMarkers?: string[];
 }
 
 // A sign-off entry with its state. `current` means the fingerprint of the entry equals the fingerprint of the node.
@@ -316,6 +319,36 @@ export interface SignoffDecideBody {
 export interface SignoffWithdrawBody {
   graph: string;
   node: string;
+}
+
+// The state of the sign-off of a node: signed (1 entry is current), outdated (entries, none current) or none (no entry).
+export type SignoffState = 'signed' | 'outdated' | 'none';
+
+// The badge of a node: the state and its text, for example "Signed off by Ada Example on 2026-01-31".
+export interface SignoffBadge {
+  state: SignoffState;
+  text: string;
+}
+
+// The changes of a node since the commit that added 1 out-of-date sign-off entry.
+// `fields` and `conditions` have the shape of the diff of the Changes mode. `commit` is missing when no commit holds the entry.
+export interface SignoffSinceEntry {
+  name: string;
+  email: string;
+  date: string;
+  fingerprint: string;
+  commit?: string;
+  fields: FieldChange[];
+  conditions: ConditionChange[];
+  // Why the changes are not known, when they are not.
+  problem?: string;
+}
+
+// The answer of `GET /api/signoff/since`: 1 item for each out-of-date entry of the node.
+export interface SignoffSincePayload {
+  graph: string;
+  node: string;
+  entries: SignoffSinceEntry[];
 }
 
 // The answer of `POST /api/signoff/decide`.
@@ -748,6 +781,8 @@ export interface Filters {
   fields?: Record<string, string[]>;
   // The selected changes of the Changes mode: new, changed, removed or unchanged.
   changes?: string[];
+  // The selected sign-off states: signed, outdated or none. A node of a kind that takes no sign-off matches none of them.
+  signoffs?: string[];
 }
 
 export interface Walk {
@@ -768,6 +803,8 @@ export interface Summary {
   id: string;
   muted: boolean;
   chips: Chip[];
+  // The sign-off badge of a node of a kind that takes a sign-off.
+  signoff?: SignoffBadge;
 }
 
 // The status of a node: its own value, or the roll-up of the nodes below it.
