@@ -65,6 +65,8 @@ describe('req-model-view-example: the shop example', () => {
         for (const e of entries) expect(Object.keys(e).sort(), n.id).toEqual(['fieldName', 'valueType']);
       }
     }
+    // A query holds typed input fields, as a command does.
+    for (const q of of('domain-query')) expect((q.d.payloadFields as unknown[]).length, q.id).toBeGreaterThan(0);
     // An event names the command that causes it. An event from an outside callback names none.
     const noCommand = of('domain-event').filter((n) => !n.d.causedBy).map((n) => n.id);
     expect(noCommand).toEqual(['ev-payment-failed']);
@@ -108,7 +110,7 @@ describe('req-model-view-example: the shop example', () => {
     expect(types('transition-owner', 'parent-owner')).toEqual(['same-owner', 'same-owner']);
     expect(types('payload-equals-command')).toEqual(['equal']);
     expect(types('type-shape')).toEqual(['one-of']);
-    expect(rules.filter((r) => r.type === 'target-kind').map((r) => r.id)).toEqual(['command-payload-type', 'command-meta-type', 'event-payload-type', 'event-meta-type', 'view-attribute-type', 'member-type']);
+    expect(rules.filter((r) => r.type === 'target-kind').map((r) => r.id)).toEqual(['transition-event-kind', 'command-payload-type', 'command-meta-type', 'event-payload-type', 'event-meta-type', 'query-payload-type', 'view-payload-type', 'member-type']);
     for (const r of rules) expect(p.gates!.fail, r.id).toContain(r.id);
   });
 
@@ -133,7 +135,9 @@ describe('req-model-view-example: the shop example', () => {
       'command-meta-type': { file: 'commands', edit: add('commands', { id: 'cmd-extra', kind: 'domain-command', title: 'Extra', ofAggregate: ['agg-order'], metaFields: badType }) },
       'event-payload-type': { file: 'events', edit: add('events', { id: 'ev-extra', kind: 'domain-event', title: 'Extra', ofAggregate: ['agg-order'], payloadFields: badType }) },
       'event-meta-type': { file: 'events', edit: add('events', { id: 'ev-extra', kind: 'domain-event', title: 'Extra', ofAggregate: ['agg-order'], metaFields: badType }) },
-      'view-attribute-type': { file: 'views', edit: add('views', { id: 'rm-extra', kind: 'read-model', title: 'Extra', attributeFields: badType }) },
+      'view-payload-type': { file: 'views', edit: add('views', { id: 'rm-extra', kind: 'read-model', title: 'Extra', payloadFields: badType }) },
+      'query-payload-type': { file: 'queries', edit: add('queries', { id: 'qry-extra', kind: 'domain-query', title: 'Extra', payloadFields: badType }) },
+      'transition-event-kind': { file: 'states', edit: (l) => (l.find((n) => n.id === 'st-pending').leadsTo[0].drivenBy = 'cmd-capture-payment') },
       'member-type': { file: 'types', edit: add('types', { id: 'vt-extra', kind: 'value-type', title: 'Extra', memberFields: badType }) },
       'type-shape': { file: 'types', edit: add('types', { id: 'vt-extra', kind: 'value-type', title: 'Extra', representation: 'text', memberFields: [{ fieldName: 'x', valueType: 'vt-uuid' }] }) },
     };
@@ -155,6 +159,21 @@ describe('req-model-view-example: the shop example', () => {
       expect([...new Set(result.findings.map((f) => f.gate ?? f.message))], rule).toEqual([rule]);
     }
   }, 120_000);
+
+  it('writes a data block for each read model step of the event model, from the same field list as the commands and the events', () => {
+    const index = shopIndex('model');
+    for (const flow of ['flow-place-order', 'flow-ship-order']) {
+      const text = diagramText(index, index.profile.diagrams![1], flow)!.mermaid;
+      const steps = index.byId.get(flow)!.d.timeline as { stepNode: string }[];
+      const views = steps.map((x) => x.stepNode).filter((id) => index.byId.get(id)!.kind === 'read-model');
+      expect(views.length, flow).toBeGreaterThan(0);
+      for (const id of views) {
+        const name = id.replace(/-/g, '_');
+        expect(text, id).toContain(`readmodel ${name} [[f_${name}]]`);
+        expect(text, id).toContain(`data f_${name} \`json\` {\n  "orderId": "vt-uuid"`);
+      }
+    }
+  });
 
   it('shows the domain model in a view next to the requirements, and links a requirement to a node of the model by a cross link', () => {
     const { data, warnings } = loadWorkspace(join(SHOP, 'workspace.yaml'));
@@ -266,6 +285,52 @@ function sourceText(): string {
   }
   return out.join('\n');
 }
+
+// A copy of an example in a new folder. `edit` changes 1 list file of the graph.
+function brokenCopy(example: string, graph: string, file: string, edit: (list: any[]) => void): string {
+  const dir = mkdtempSync(join(tmpdir(), 'broken-'));
+  made.push(dir);
+  cpSync(example, dir, { recursive: true });
+  const path = join(dir, graph, `${file}.yaml`);
+  const list = parse(readFileSync(path, 'utf8')) as any[];
+  edit(list);
+  writeFileSync(path, stringify(list));
+  return dir;
+}
+
+describe('req-model-view-example: a transition and an owner', () => {
+  const shop = (file: string, edit: (l: any[]) => void) => command(['check', '--workspace', join(brokenCopy(SHOP, 'model/graph', file, edit), 'workspace.yaml'), '--strict', '--json']);
+  const review = (file: string, edit: (l: any[]) => void) => {
+    const dir = brokenCopy(REVIEW, 'graph', file, edit);
+    return command(['check', '--graph', join(dir, 'graph'), '--profile', join(dir, 'profile.yaml'), '--strict', '--json']);
+  };
+  type Found = { findings: { gate?: string; message: string }[] };
+  const found = (r: { out: string }) => (JSON.parse(r.out) as Found).findings;
+
+  it('fails the strict check for a transition that leads to a node of another kind', async () => {
+    const a = await shop('states', (l) => (l.find((n) => n.id === 'st-placed').leadsTo[0].nextState = 'cmd-place-order'));
+    expect(a.code).toBe(1);
+    expect(found(a).map((f) => f.message).join('\n')).toContain('leadsTo');
+    const b = await review('stages', (l) => (l.find((n) => n.key === 'sg-draft').movesTo[0].toStage = 'act-submit'));
+    expect(b.code).toBe(1);
+    expect(found(b).map((f) => f.message).join('\n')).toContain('movesTo');
+  });
+
+  it('fails the strict check for a state with no owner link, with the gate unplaced', async () => {
+    const a = await shop('states', (l) => l.push({ id: 'st-lost', kind: 'lifecycle-state', title: 'Lost' }));
+    expect(a.code).toBe(1);
+    expect(found(a).map((f) => f.gate)).toContain('unplaced');
+    const b = await review('stages', (l) => l.push({ key: 'sg-lost', type: 'review-stage', label: 'Lost' }));
+    expect(b.code).toBe(1);
+    expect(found(b).map((f) => f.gate)).toContain('unplaced');
+  });
+
+  it('fails the strict check with the id of the rule for a transition property that names a node of another kind, in the second example', async () => {
+    const b = await review('stages', (l) => (l.find((n) => n.key === 'sg-draft').movesTo[0].byAction = 'sg-reading'));
+    expect(b.code).toBe(1);
+    expect(found(b).map((f) => f.gate)).toEqual(['move-action-kind']);
+  });
+});
 
 describe('req-model-view-example: no name in the code', () => {
   it('fixes no word of either example in the source code under packages', () => {

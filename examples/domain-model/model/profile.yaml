@@ -12,9 +12,9 @@ lifecycle: { field: maturity, fallback: stable }
 kinds:
   # The owner of a state machine. The state nodes, the commands and the events sit below it.
   - { id: aggregate-root, label: Aggregate, plural: aggregates, prefix: agg-, role: hierarchy, shape: subroutine, color: { light: "#5f3dc4", dark: "#b197fc" }, chips: [members] }
-  - { id: lifecycle-state, label: State, plural: states, prefix: st-, role: hierarchy, shape: rounded, parents: [[ofAggregate]], color: { light: "#1971c2", dark: "#74c0fc" }, chips: [] }
-  - { id: domain-command, label: Command, plural: commands, prefix: cmd-, role: hierarchy, parents: [[ofAggregate]], color: { light: "#1864ab", dark: "#a5d8ff" }, chips: [] }
-  - { id: domain-event, label: Event, plural: events, prefix: ev-, role: hierarchy, shape: stadium, parents: [[ofAggregate]], color: { light: "#d9480f", dark: "#ffa94d" }, chips: [] }
+  - { id: lifecycle-state, label: State, plural: states, prefix: st-, role: hierarchy, placedUnder: aggregate-root, shape: rounded, parents: [[ofAggregate]], color: { light: "#1971c2", dark: "#74c0fc" }, chips: [] }
+  - { id: domain-command, label: Command, plural: commands, prefix: cmd-, role: hierarchy, placedUnder: aggregate-root, parents: [[ofAggregate]], color: { light: "#1864ab", dark: "#a5d8ff" }, chips: [] }
+  - { id: domain-event, label: Event, plural: events, prefix: ev-, role: hierarchy, placedUnder: aggregate-root, shape: stadium, parents: [[ofAggregate]], color: { light: "#d9480f", dark: "#ffa94d" }, chips: [] }
   - { id: domain-query, label: Query, plural: queries, prefix: qry-, role: linked, color: { light: "#0b7285", dark: "#66d9e8" }, chips: [] }
   - { id: read-model, label: View, plural: views, prefix: rm-, role: linked, shape: cylinder, color: { light: "#2b8a3e", dark: "#69db7c" }, chips: [] }
   - { id: ui-screen, label: Screen, plural: screens, prefix: scr-, role: linked, shape: parallelogram, color: { light: "#862e9c", dark: "#e599f7" }, chips: [] }
@@ -25,6 +25,8 @@ edges:
   # A transition. The property drivenBy names the event that moves the state machine.
   leadsTo:
     labels: [Leads to, Reached from]
+    from: [lifecycle-state]
+    to: [lifecycle-state]
     properties: { drivenBy: { type: string, required: true } }
   withinState: { labels: [Inside state, Has inner state] }
   causedBy: { labels: [Caused by, Causes] }
@@ -32,17 +34,15 @@ edges:
   projectsFrom: { labels: [Built from, Feeds] }
   showsModel: { labels: [Shows, Shown on] }
   sendsCommand: { labels: [Sends, Sent from] }
-  # Each field of a payload, of metadata, of a view and of a composite type names a type. The note of the edge is the field name.
+  # Each field of a payload, of metadata, of a query, of a view and of a composite type names a type. The note of the edge is the field name.
   payloadFields: { labels: [Payload type, Used in payload] }
   metaFields: { labels: [Metadata type, Used in metadata] }
-  attributeFields: { labels: [Attribute type, Used in attributes] }
   memberFields: { labels: [Member type, Used as member] }
 links: [withinState, causedBy, readsFrom, projectsFrom, showsModel, sendsCommand]
 refs:
   - { field: leadsTo, target: nextState, note: edgeNote }
   - { field: payloadFields, target: valueType, note: fieldName }
   - { field: metaFields, target: valueType, note: fieldName }
-  - { field: attributeFields, target: valueType, note: fieldName }
   - { field: memberFields, target: valueType, note: fieldName }
 rules:
   - id: one-start
@@ -74,6 +74,13 @@ rules:
     select: { kind: lifecycle-state, owner: aggregate-root }
     edge: withinState
     message: Put a state inside a state of the same aggregate.
+  - id: transition-event-kind
+    type: target-kind
+    select: { kind: lifecycle-state }
+    edge: leadsTo
+    property: drivenBy
+    targetKind: domain-event
+    message: Name an event node in the property drivenBy.
   - id: payload-equals-command
     type: equal
     select: { kind: domain-event }
@@ -105,10 +112,16 @@ rules:
     field: metaFields
     key: valueType
     targetKind: value-type
-  - id: view-attribute-type
+  - id: query-payload-type
+    type: target-kind
+    select: { kind: domain-query }
+    field: payloadFields
+    key: valueType
+    targetKind: value-type
+  - id: view-payload-type
     type: target-kind
     select: { kind: read-model }
-    field: attributeFields
+    field: payloadFields
     key: valueType
     targetKind: value-type
   - id: member-type
@@ -141,18 +154,21 @@ diagrams:
 gates:
   fail:
     - unresolved-link
+    - unplaced
     - bad-step
     - one-start
     - all-reached
     - no-leaving-final
     - transition-owner
     - parent-owner
+    - transition-event-kind
     - payload-equals-command
     - command-payload-type
     - command-meta-type
     - event-payload-type
     - event-meta-type
-    - view-attribute-type
+    - query-payload-type
+    - view-payload-type
     - member-type
     - type-shape
 facets: { groupKind: aggregate-root, groupLabel: Aggregate }

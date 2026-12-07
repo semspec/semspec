@@ -54,6 +54,9 @@ acceptance:
       - type: unit
         file: test/diagrams.test.ts
         name: "draws the data blocks with pele"
+      - type: unit
+        file: test/model-examples.test.ts
+        name: writes a data block for each read model step of the event model, from the same field list as the commands and the events
   - id: row-labels
     text: "The map of an event model can name the 3 rows of the drawing: the row of the ui and processor steps, the row of the command and readmodel steps, and the row of the event steps. The drawing shows these names. A row with no name keeps the label of the renderer."
     status: verified

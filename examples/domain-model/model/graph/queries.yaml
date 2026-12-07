@@ -1,4 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Semspec Authors
-- { id: qry-open-orders, kind: domain-query, title: List open orders, summary: "A packer asks for the orders that wait to be packed.", readsFrom: [rm-open-orders] }
-- { id: qry-order-status, kind: domain-query, title: Show order status, summary: "A customer asks for the status of 1 order.", readsFrom: [rm-order-status] }
+- { id: qry-open-orders, kind: domain-query, title: List open orders, summary: "A packer asks for the orders that wait to be packed.", readsFrom: [rm-open-orders], payloadFields: [{ fieldName: limit, valueType: vt-quantity }] }
+- { id: qry-order-status, kind: domain-query, title: Show order status, summary: "A customer asks for the status of 1 order.", readsFrom: [rm-order-status], payloadFields: [{ fieldName: orderId, valueType: vt-uuid }] }

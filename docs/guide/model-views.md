@@ -61,7 +61,9 @@ kinds:
   - { id: domain-event, label: Event, role: hierarchy, parents: [[ofAggregate]], ... }
 ```
 
-A query, a view, a screen and a type have no owner. A flow holds ordered steps.
+A query, a view, a screen and a type have no owner. A flow holds ordered steps. The kinds with an owner have `placedUnder: aggregate-root`, and the gate `unplaced` fails the check for a state, a command or an event with no owner link.
+
+A query holds typed input fields in `payloadFields`. A view holds the fields of its data in `payloadFields` too, so the event model draws the data block of a view with the same field list as for a command and an event.
 
 ### The data of a command, an event and a type
 
@@ -208,10 +210,12 @@ Each rule is in `gates.fail`, so a break fails `semspec check`.
 | `one-start` | `count` | Each aggregate has exactly 1 start state. |
 | `all-reached` | `reachable` | Each state is reachable from the start state. A state is reached when a transition enters it or enters 1 of its inner states. |
 | `no-leaving-final` | `no-out` | No transition leaves an end state. |
+| (the profile check of the edge `leadsTo`) | `from` and `to` | A transition joins 2 state nodes. A transition to another kind of node is an error. |
+| `transition-event-kind` | `target-kind` | The property `drivenBy` of a transition names an event. |
 | `transition-owner` | `same-owner` | The 2 states and the event of a transition have the same aggregate. |
 | `parent-owner` | `same-owner` | A parent state has the same aggregate. |
 | `payload-equals-command` | `equal` | The payload of an event equals the payload of the command that causes it. |
-| `command-payload-type`, `command-meta-type`, `event-payload-type`, `event-meta-type`, `view-attribute-type`, `member-type` | `target-kind` | Each field of a payload, of metadata, of a view and of a composite type names a type node. |
+| `command-payload-type`, `command-meta-type`, `event-payload-type`, `event-meta-type`, `query-payload-type`, `view-payload-type`, `member-type` | `target-kind` | Each field of a payload, of metadata, of a query, of a view and of a composite type names a type node. |
 | `type-shape` | `one-of` | A type node holds exactly 1 of `memberFields` and `representation`. |
 
 ### The requirements and the workspace
