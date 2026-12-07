@@ -49,22 +49,25 @@ export function optionValue(v: unknown): string {
 // The card of 1 object. A row with no value gives no line.
 // A row value that is a text or a number gives a node link when `resolve` finds a node with that id.
 export function optionCard(object: unknown, spec: OptionSectionSpec, resolve?: (id: string) => TaggedNode | undefined): OptionCard {
-  const get = (path: string) => getPath(object, path);
-  const secondary = optionValue(get(spec.secondary));
+  const key = (k: string) => (object && typeof object === 'object' ? (object as Record<string, unknown>)[k] : undefined);
+  const secondary = optionValue(key(spec.secondary));
   const lines: OptionLine[] = [];
   for (const row of spec.rows ?? []) {
-    const raw = get(row.path);
+    const raw = getPath(object, row.path);
     const value = optionValue(raw);
     if (value === '') continue;
     const node = typeof raw === 'string' || typeof raw === 'number' ? resolve?.(String(raw)) : undefined;
     lines.push(node ? { label: row.label, value: node.title, node } : { label: row.label, value });
   }
-  const card: OptionCard = { heading: optionValue(get(spec.primary)), lines };
+  const card: OptionCard = { heading: optionValue(key(spec.primary)), lines };
   if (secondary !== '') card.text = `${spec.secondaryPrefix ?? ''}${secondary}`;
   return card;
 }
 
+// The list of a node at a literal key. The key can hold a dot.
+const list = (data: unknown, field: string): unknown => (data && typeof data === 'object' ? (data as Record<string, unknown>)[field] : undefined);
+
 // The option sections that show for a node: its kind is in `kinds` (or the section has no `kinds`), and its list field has an item.
 export function optionSectionsFor(sections: OptionSectionSpec[] | undefined, kind: string, data: unknown): OptionSectionSpec[] {
-  return (sections ?? []).filter((s) => (!s.kinds || s.kinds.includes(kind)) && Array.isArray(getPath(data, s.field)) && (getPath(data, s.field) as unknown[]).length > 0);
+  return (sections ?? []).filter((s) => (!s.kinds || s.kinds.includes(kind)) && Array.isArray(list(data, s.field)) && (list(data, s.field) as unknown[]).length > 0);
 }

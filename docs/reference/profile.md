@@ -55,6 +55,8 @@ The key `details.optionSections` lists option sections. An option section shows 
 | `kinds` | Optional. The kinds of node that show the section. Without `kinds`, the section shows for each node that has the list field. |
 | `rows` | Optional. The lines below the text. Each row has a `label` and a `path`. |
 
+The keys `field`, `primary` and `secondary` are literal keys. A key can hold a dot. Only the `path` of a row is a dotted path.
+
 A row reads a dotted path in the object, for example `owner.team`. A card shows 1 line for each row with a value, in the order of the rows: the label, then the value. A row with no value gives no line.
 
 The value of a row shows by its type:

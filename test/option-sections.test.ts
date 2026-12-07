@@ -52,6 +52,20 @@ describe('the card of an option section', () => {
   });
 });
 
+describe('the literal keys of an option section', () => {
+  const dotted: OptionSectionSpec = { title: 'T', field: 'a.list', primary: 'name.short', secondary: 'note.text' };
+  const object = { 'name.short': 'Head', 'note.text': 'Under it', name: { short: 'Wrong' } };
+
+  it('reads primary and secondary as literal keys that can hold a dot', () => {
+    expect(optionCard(object, dotted)).toEqual({ heading: 'Head', text: 'Under it', lines: [] });
+  });
+
+  it('keeps a section whose list field is a literal key that holds a dot', () => {
+    expect(optionSectionsFor([dotted], 'any', { 'a.list': [object] })).toEqual([dotted]);
+    expect(optionSectionsFor([dotted], 'any', { a: { list: [object] } })).toEqual([]);
+  });
+});
+
 describe('the value of a row', () => {
   it('shows a text or a number as it is', () => {
     expect(optionValue('EU')).toBe('EU');

@@ -511,7 +511,7 @@ export function DetailsPanel({ v }: { v: Viewer }) {
         ))}
 
       {Core.optionSectionsFor(D.optionSections, n.kind, d).map((s) => {
-        const list = Core.getPath(d, s.field) as unknown[];
+        const list = d[s.field] as unknown[];
         return (
           <div key={s.title}>
             <Divider />
@@ -625,11 +625,18 @@ export function DetailsPanel({ v }: { v: Viewer }) {
   );
 }
 
-// Finds the node that has an id: in the active graph first, then in the other graphs of the workspace.
+// The id of the graph of the active view. A view id can differ from its graph id.
+function useActiveGraph(): string {
+  const ws = useWorkspace();
+  return ws.views.find((x) => x.id === ws.activeId)?.graph ?? '';
+}
+
+// Finds the node that has an id: in the graph of the active view first, then in the other graphs of the workspace.
 function useNodeResolver() {
   const ws = useWorkspace();
+  const active = useActiveGraph();
   return (id: string): TaggedNode | undefined => {
-    for (const g of [ws.activeId, ...ws.graphs.map((x) => x.id).filter((x) => x !== ws.activeId)]) {
+    for (const g of [active, ...ws.graphs.map((x) => x.id).filter((x) => x !== active)]) {
       const n = ws.nodeOf(g, id);
       if (n) return { graph: g, id, title: n.title || id };
     }
@@ -637,11 +644,12 @@ function useNodeResolver() {
   };
 }
 
-// A link to a node. A click selects a node of the active graph and jumps to a node of another graph.
+// A link to a node. A click selects a node of the graph of the active view and jumps to a node of another graph.
 function NodeLink({ v, node }: { v: Viewer; node: TaggedNode }) {
   const ws = useWorkspace();
+  const active = useActiveGraph();
   return (
-    <button type="button" title={node.id} onClick={() => (node.graph === ws.activeId ? v.select(node.id) : ws.jump(node.graph, node.id))} className="text-left text-primary underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+    <button type="button" title={node.id} onClick={() => (node.graph === active ? v.select(node.id) : ws.jump(node.graph, node.id))} className="text-left text-primary underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
       {node.title}
     </button>
   );

@@ -85,6 +85,18 @@ describe('req-details-panel: option-node-link', () => {
     expect(useAppStore.getState().graphs.safety.selected).toBe('hz-fire');
   });
 
+  it('shows the title of a node of the graph of the active view and selects it when the view id differs from the graph id', async () => {
+    const data = { ...workspace(), views: [{ id: 'overview', label: 'Overview', graph: 'product' }, { id: 'hazards', label: 'Hazards', graph: 'safety' }] };
+    renderWorkspace(data);
+    await pickInTree('story-pay-by-card');
+    const link = within(panel()).getByRole('button', { name: 'Card Data Standard Clause 3(a)' });
+    await userEvent.setup().click(link);
+    await wait(700);
+    expect(screen.queryByRole('button', { name: /Back/ })).toBeNull();
+    expect(useAppStore.getState().active).toBe('overview');
+    expect(useAppStore.getState().graphs.overview.selected).toBe('std-card-data');
+  });
+
   it('shows the text as it is when no node of the workspace has it as its id', async () => {
     renderWorkspace(workspace());
     await pickInTree('story-pay-by-card');

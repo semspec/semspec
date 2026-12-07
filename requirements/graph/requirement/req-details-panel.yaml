@@ -33,6 +33,12 @@ acceptance:
       - type: unit
         file: test/option-sections.test.ts
         name: "gives no text line when the object has no secondary value"
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "reads primary and secondary as literal keys that can hold a dot"
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "keeps a section whose list field is a literal key that holds a dot"
   - id: option-rows
     text: "An option section can name rows. A row has a label and a dotted path in the object. A card shows 1 line for each row with a value, in the order of the rows: the label, then the value. A row with no value in the object gives no line."
     status: verified
@@ -87,6 +93,9 @@ acceptance:
       - type: unit
         file: test/app/option-sections.test.tsx
         name: "shows the title of a node of another graph and jumps to the node"
+      - type: unit
+        file: test/app/option-sections.test.tsx
+        name: "shows the title of a node of the graph of the active view and selects it when the view id differs from the graph id"
       - type: unit
         file: test/app/option-sections.test.tsx
         name: "shows the text as it is when no node of the workspace has it as its id"
