@@ -54,6 +54,9 @@ acceptance:
       - type: unit
         file: test/diagrams.test.ts
         name: "draws the data blocks with pele"
+      - type: unit
+        file: test/model-examples.test.ts
+        name: writes a data block for each read model step of the event model, from the same field list as the commands and the events
   - id: check
     text: "The check reports a step that names a node that does not exist, and a step whose node has a kind with no lane."
     status: verified

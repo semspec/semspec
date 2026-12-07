@@ -187,4 +187,4 @@ The rule types can check a state machine without a word of the domain in the cod
 
 The names of the kinds, the edges and the fields come from your profile.
 
-The [shop example](model-views.md) checks a state machine, the payloads of its events and its types with 13 rules, and the [document review example](model-views.md#the-document-review-example) checks the same things with other names.
+The [shop example](model-views.md) checks a state machine, the payloads of its events and its types with 15 rules, and the [document review example](model-views.md#the-document-review-example) checks the same things with other names.

@@ -17,6 +17,9 @@ acceptance:
       - type: unit
         file: test/model-examples.test.ts
         name: declares the commands, the queries, the events and the views as plain data nodes with the shape of their data in fields
+      - type: unit
+        file: test/model-examples.test.ts
+        name: writes a data block for each read model step of the event model, from the same field list as the commands and the events
   - id: compose
     text: "The example profile declares the states as nodes below their owner, the transitions as refs between state nodes with the event as an edge property, a state diagram for each owner of a state machine, and an event model for each flow."
     status: verified
@@ -40,6 +43,15 @@ acceptance:
       - type: unit
         file: test/model-examples.test.ts
         name: fails the strict check with the id of a rule for each copy that breaks exactly that rule
+      - type: unit
+        file: test/model-examples.test.ts
+        name: fails the strict check for a transition that leads to a node of another kind
+      - type: unit
+        file: test/model-examples.test.ts
+        name: fails the strict check for a state with no owner link, with the gate unplaced
+      - type: unit
+        file: test/model-examples.test.ts
+        name: fails the strict check with the id of the rule for a transition property that names a node of another kind, in the second example
   - id: view
     text: "A workspace view shows the model next to the requirements. A requirement links to a node of the model by a cross link."
     status: verified

@@ -12,9 +12,9 @@ lifecycle: { field: lastChanged, fallback: current }
 kinds:
   # The owner of a state machine. The stages, the actions and the records sit below it.
   - { id: doc-class, label: Document class, plural: document classes, prefix: dc-, role: hierarchy, shape: subroutine, color: { light: "#2b8a3e", dark: "#69db7c" }, chips: [members] }
-  - { id: review-stage, label: Stage, plural: stages, prefix: sg-, role: hierarchy, shape: rounded, parents: [[ofDocClass]], color: { light: "#1c7ed6", dark: "#74c0fc" }, chips: [] }
-  - { id: review-action, label: Action, plural: actions, prefix: act-, role: hierarchy, parents: [[ofDocClass]], color: { light: "#5f3dc4", dark: "#b197fc" }, chips: [] }
-  - { id: review-record, label: Record, plural: records, prefix: rec-, role: hierarchy, shape: stadium, parents: [[ofDocClass]], color: { light: "#e8590c", dark: "#ffa94d" }, chips: [] }
+  - { id: review-stage, label: Stage, plural: stages, prefix: sg-, role: hierarchy, placedUnder: doc-class, shape: rounded, parents: [[ofDocClass]], color: { light: "#1c7ed6", dark: "#74c0fc" }, chips: [] }
+  - { id: review-action, label: Action, plural: actions, prefix: act-, role: hierarchy, placedUnder: doc-class, parents: [[ofDocClass]], color: { light: "#5f3dc4", dark: "#b197fc" }, chips: [] }
+  - { id: review-record, label: Record, plural: records, prefix: rec-, role: hierarchy, placedUnder: doc-class, shape: stadium, parents: [[ofDocClass]], color: { light: "#e8590c", dark: "#ffa94d" }, chips: [] }
   - { id: reviewer-screen, label: Reviewer screen, plural: reviewer screens, prefix: rv-, role: linked, shape: parallelogram, color: { light: "#0b7285", dark: "#66d9e8" }, chips: [] }
   - { id: review-scenario, label: Scenario, plural: scenarios, prefix: sc-, role: hierarchy, shape: hexagon, color: { light: "#c2255c", dark: "#f783ac" }, chips: [] }
   - { id: data-shape, label: Data shape, plural: data shapes, prefix: sh-, role: linked, shape: box, color: { light: "#495057", dark: "#adb5bd" }, chips: [] }
@@ -23,6 +23,8 @@ edges:
   # A move between 2 stages. The property byAction names the action that causes the move.
   movesTo:
     labels: [Moves to, Entered from]
+    from: [review-stage]
+    to: [review-stage]
     properties: { byAction: { type: string, required: true } }
   insideStage: { labels: [Inside stage, Has inner stage] }
   producedBy: { labels: [Produced by, Produces] }
@@ -65,6 +67,13 @@ rules:
     select: { kind: review-stage, owner: doc-class }
     edge: insideStage
     message: Put a stage inside a stage of the same document class.
+  - id: move-action-kind
+    type: target-kind
+    select: { kind: review-stage }
+    edge: movesTo
+    property: byAction
+    targetKind: review-action
+    message: Name an action node in the property byAction.
   - id: record-matches-action
     type: equal
     select: { kind: review-record }
@@ -114,11 +123,13 @@ diagrams:
 gates:
   fail:
     - unresolved-link
+    - unplaced
     - bad-step
     - one-opening
     - all-reachable
     - closing-ends
     - move-owner
+    - move-action-kind
     - inside-owner
     - record-matches-action
     - action-slot-shape
