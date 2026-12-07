@@ -337,7 +337,9 @@ describe('the tarball of each public package', () => {
     for (const { name, dir, isRoot } of dirs) {
       const r = spawnSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: join(repo, dir), encoding: 'utf8' });
       expect(r.status, `${name}: ${r.stderr}`).toBe(0);
-      const files: string[] = JSON.parse(r.stdout)[0].files.map((f: { path: string }) => f.path);
+      // npm 10 runs the script prepare of the root package even with --ignore-scripts, and the build writes to stdout before the JSON.
+      // The JSON starts at the first line that is only "[".
+      const files: string[] = JSON.parse(r.stdout.slice(r.stdout.search(/^\[$/m)))[0].files.map((f: { path: string }) => f.path);
       const output = isRoot ? ['bin/semspec.js', 'packages/cli/dist/index.js', 'packages/app/dist/viewer.js'] : ['dist/index.js', 'dist/index.d.ts'];
       for (const must of ['LICENSE', 'NOTICE', 'README.md', 'package.json', ...output]) expect(files, `${name} holds ${must}`).toContain(must);
       expect(files.filter((f) => /(^|\/)(test|tests|__tests__|fixtures)\//.test(f) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(f)), `${name} holds test sources`).toEqual([]);
