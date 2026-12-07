@@ -25,6 +25,36 @@ acceptance:
       - type: unit
         file: test/live.test.ts
         name: serves the new data on the request after the event
+  - id: keep-watch
+    text: "A change of the list of watched files keeps the watch of each file and folder that stays in the list. A save of such a file right after a reload gives an event."
+    status: verified
+    tests:
+      - type: unit
+        file: test/live.test.ts
+        name: keeps the watcher of each target that stays in the list when the list changes, and a save right after gives an event
+  - id: covered
+    text: "A file inside a folder that serve watches with its sub folders gets no watch of its own, so a new node file in the graph folder changes no watch. When the watch of the folder does not cover its sub folders, the files inside keep their own watches. A folder that is reached through a link to a place outside the watched folder is not inside it."
+    status: verified
+    tests:
+      - type: unit
+        file: test/live.test.ts
+        name: opens no watcher for a file inside a folder with a recursive watch, and a new file in the folder changes no watcher
+      - type: unit
+        file: test/live.test.ts
+        name: opens a watcher for a file outside the folder, and a folder whose name starts with the name of the watched folder is not inside it
+      - type: unit
+        file: test/live.test.ts
+        name: opens a watcher for each file inside a folder when the recursive watch of the folder fails
+      - type: unit
+        file: test/live.test.ts
+        name: opens a watcher for a file below a link to a folder outside the watched folder
+  - id: failed-watch
+    text: "A watcher that fails is opened again at the next read of the list."
+    status: verified
+    tests:
+      - type: unit
+        file: test/live.test.ts
+        name: opens a new watcher at the next read of the list after a watcher fails, and a save then gives an event
   - id: burst
     text: "Several changes within a short time give 1 reload."
     status: verified

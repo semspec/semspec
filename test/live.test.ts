@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 // Tests of the live mode of serve (req-serve-live) and of the Source section on the server side (req-node-source).
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, watch, type FSWatcher, writeFileSync } from 'node:fs';
 import { get, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { parse, stringify } from 'yaml';
 import type { Model, WorkspaceData } from '@semspec/core';
 import { pageFor, run, startServer, startWorkspaceServer, workspacePageFor } from '../packages/cli/src/index';
+import { watchFiles } from '../packages/cli/src/live';
+
+// The real `fs.watch` with a call count, to count the watchers that a test opens.
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return { ...actual, watch: vi.fn(actual.watch) };
+});
 
 const made: string[] = [];
 const tmp = () => {
@@ -116,6 +123,161 @@ describe('req-serve-live: watch', () => {
       a.close();
       b.close();
       await server.close();
+    }
+  });
+
+  it('keeps the watcher of each target that stays in the list when the list changes, and a save right after gives an event', async () => {
+    const dir = tmp();
+    mkdirSync(join(dir, 'a'));
+    mkdirSync(join(dir, 'b'));
+    const kept = join(dir, 'a/kept.yaml');
+    writeFileSync(kept, 'x: 1\n');
+    const list = [kept];
+    let changes = 0;
+    const watcher = watchFiles(() => list, () => changes++, 20);
+    try {
+      // Write until the first watcher gives an event, so the test starts with an armed watcher.
+      for (let waited = 0; changes === 0 && waited < 5000; waited += 100) {
+        writeFileSync(kept, `x: ${waited}\n`);
+        await sleep(100);
+      }
+      expect(changes).toBeGreaterThan(0);
+      await sleep(100);
+      const before = vi.mocked(watch).mock.calls.length;
+      const seen = changes;
+      list.push(join(dir, 'b/new.yaml'));
+      watcher.rewatch();
+      // Only the new target opens a watcher.
+      expect(vi.mocked(watch).mock.calls.length - before).toBe(1);
+      // No wait before the first write: the watcher of the kept file is armed already. A later write only covers a delayed event under load.
+      for (let waited = 0; changes === seen && waited < 5000; waited += 100) {
+        writeFileSync(kept, `x: last ${waited}\n`);
+        await sleep(100);
+      }
+      expect(changes).toBeGreaterThan(seen);
+    } finally {
+      watcher.close();
+    }
+  });
+
+  it('opens a new watcher at the next read of the list after a watcher fails, and a save then gives an event', async () => {
+    const dir = tmp();
+    const file = join(dir, 'f.yaml');
+    writeFileSync(file, 'x: 1\n');
+    let changes = 0;
+    const watcher = watchFiles(() => [file], () => changes++, 20);
+    try {
+      const calls = vi.mocked(watch).mock.calls;
+      const before = calls.length;
+      const failed = vi.mocked(watch).mock.results[before - 1].value as FSWatcher;
+      failed.emit('error', new Error('failed'));
+      watcher.rewatch();
+      // Exactly 1 new watcher, for the same folder.
+      expect(calls.length - before).toBe(1);
+      expect(calls[before][0]).toBe(dir);
+      // The new watcher is not armed at once, so write until it gives an event.
+      for (let waited = 0; changes === 0 && waited < 5000; waited += 100) {
+        writeFileSync(file, `x: ${waited}\n`);
+        await sleep(100);
+      }
+      expect(changes).toBeGreaterThan(0);
+    } finally {
+      watcher.close();
+    }
+  });
+
+  it('opens no watcher for a file inside a folder with a recursive watch, and a new file in the folder changes no watcher', () => {
+    const dir = tmp();
+    const folder = join(dir, 'graph');
+    mkdirSync(join(folder, 'sub'), { recursive: true });
+    const one = join(folder, 'one.yaml');
+    const two = join(folder, 'sub/two.yaml');
+    writeFileSync(one, 'x: 1\n');
+    writeFileSync(two, 'x: 2\n');
+    const list = [folder, one, two];
+    const calls = vi.mocked(watch).mock.calls;
+    const before = calls.length;
+    const watcher = watchFiles(() => list, () => undefined, 20);
+    try {
+      expect(calls.length - before).toBe(1);
+      expect(calls[before][0]).toBe(folder);
+      expect(calls[before][1]).toEqual({ recursive: true });
+      const third = join(folder, 'three.yaml');
+      writeFileSync(third, 'x: 3\n');
+      list.push(third);
+      const after = calls.length;
+      watcher.rewatch();
+      expect(calls.length - after).toBe(0);
+    } finally {
+      watcher.close();
+    }
+  });
+
+  it('opens a watcher for a file outside the folder, and a folder whose name starts with the name of the watched folder is not inside it', () => {
+    const dir = tmp();
+    const folder = join(dir, 'graph');
+    const old = join(dir, 'graph-old');
+    const other = join(dir, 'other');
+    for (const d of [folder, old, other]) mkdirSync(d);
+    const inside = join(folder, 'a.yaml');
+    const sibling = join(old, 'b.yaml');
+    const outside = join(other, 'c.yaml');
+    for (const f of [inside, sibling, outside]) writeFileSync(f, 'x: 1\n');
+    const calls = vi.mocked(watch).mock.calls;
+    const before = calls.length;
+    const watcher = watchFiles(() => [folder, inside, sibling, outside], () => undefined, 20);
+    try {
+      expect(calls.slice(before).map((c) => c[0]).sort()).toEqual([folder, old, other].sort());
+    } finally {
+      watcher.close();
+    }
+  });
+
+  it('opens a watcher for a file below a link to a folder outside the watched folder', () => {
+    const dir = tmp();
+    const folder = join(dir, 'graph');
+    const outside = join(dir, 'elsewhere/sub');
+    mkdirSync(folder);
+    mkdirSync(outside, { recursive: true });
+    symlinkSync(join(dir, 'elsewhere'), join(folder, 'linked'));
+    const draft = join(folder, 'linked/sub/draft.yaml');
+    writeFileSync(draft, 'x: 1\n');
+    const calls = vi.mocked(watch).mock.calls;
+    const before = calls.length;
+    const watcher = watchFiles(() => [folder, draft], () => undefined, 20);
+    try {
+      expect(calls.slice(before).map((c) => c[0]).sort()).toEqual([folder, join(folder, 'linked/sub')].sort());
+    } finally {
+      watcher.close();
+    }
+  });
+
+  it('opens a watcher for each file inside a folder when the recursive watch of the folder fails', () => {
+    const dir = tmp();
+    const folder = join(dir, 'graph');
+    mkdirSync(join(folder, 'sub'), { recursive: true });
+    const one = join(folder, 'one.yaml');
+    const two = join(folder, 'sub/two.yaml');
+    writeFileSync(one, 'x: 1\n');
+    writeFileSync(two, 'x: 2\n');
+    const calls = vi.mocked(watch).mock.calls;
+    const before = calls.length;
+    // The first call is the recursive watch of the folder. The next calls use the real function.
+    vi.mocked(watch).mockImplementationOnce(() => {
+      throw new Error('no recursive watch');
+    });
+    const watcher = watchFiles(() => [folder, one, two], () => undefined, 20);
+    try {
+      const opened = calls.slice(before);
+      // The failed recursive call, the plain watch of the folder, and 1 watcher for each of the 2 folders of the files.
+      expect(opened.map((c) => [c[0], (c[1] as unknown as { recursive: boolean }).recursive])).toEqual([
+        [folder, true],
+        [folder, false],
+        [folder, false],
+        [join(folder, 'sub'), false],
+      ]);
+    } finally {
+      watcher.close();
     }
   });
 

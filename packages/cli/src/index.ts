@@ -220,6 +220,7 @@ async function serve(render: Render, paths: () => string[], port: number, host: 
     });
   };
   // The files of the nodes are watched too, because an origin file can lie outside the graph folder.
+  // A file inside a watched folder gets no watcher of its own. A change of the set of directory watchers can lose events on some platforms, so serve keeps that set stable.
   const watcher = watchFiles(() => [...paths(), ...[...last.files.graphs.values()].flatMap((m) => [...m.values()])], refresh);
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
