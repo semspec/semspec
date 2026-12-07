@@ -294,6 +294,10 @@ export interface SignoffGraphPayload {
   id: string;
   label: string;
   pending: SignoffPendingItem[];
+  // The git identity of the repository of this graph, or why there is none. They are set only when they differ from the
+  // `person` or the `personError` of the whole answer, as for a graph in another repository.
+  person?: { name: string; email: string };
+  personError?: string;
   // The ids of the nodes whose file has changes that git does not hold in HEAD.
   changed: string[];
   error?: string;
@@ -313,6 +317,8 @@ export interface SignoffDecideBody {
   node: string;
   action: SignoffAction;
   comment?: string;
+  // The fingerprint of the node as the page showed it. serve refuses the decision when the node has another fingerprint now.
+  fingerprint?: string;
 }
 
 // The body of `POST /api/signoff/withdraw`.

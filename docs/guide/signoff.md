@@ -157,8 +157,8 @@ The endpoints exist only when a graph of the server has the key `signoff`, the g
 
 | Endpoint | Input | Answer |
 |---|---|---|
-| `GET /api/signoff` | none | The person (`name`, `email`) or `personError`, and for each graph: the pending decisions with the node file and `clean`, and the ids of the nodes whose file has changes (`changed`). |
-| `POST /api/signoff/decide` | `{ "graph", "node", "action": "signoff" or "return", "comment" }` | The pending decision. A return needs a comment. A second decision of the same person for the same node replaces the first. |
+| `GET /api/signoff` | none | The person (`name`, `email`) or `personError` of the first repository, and for each graph: its own `person` or `personError` when its repository has another identity than the first one, and the pending decisions with the node file and `clean`, and the ids of the nodes whose file has changes (`changed`). |
+| `POST /api/signoff/decide` | `{ "graph", "node", "action": "signoff" or "return", "comment", "fingerprint" }` | The pending decision. A return needs a comment. A second decision of the same person for the same node replaces the first. The page sends the `fingerprint` that the card showed. `serve` refuses the decision with the status 409 when the node has another fingerprint now, and the page reads itself again. The field is required. A request with no fingerprint, or with a fingerprint that is not a text, is refused with the status 400 and nothing is saved. |
 | `POST /api/signoff/withdraw` | `{ "graph", "node" }` | The number of withdrawn decisions. |
 | `POST /api/signoff/commit` | `{}` | The commits that were made: the commit, the signed-off nodes, the returned nodes and warnings. |
 | `GET /api/signoff/patch` | none | The patch as text. |
@@ -181,7 +181,7 @@ A node whose file has staged or unstaged changes against HEAD, or is not in HEAD
 The commit holds the entries and no other change of the working tree. It works in this order, and it stops with no change at the first failure:
 
 1. It reads the committed version of each node file with `git cat-file`.
-2. It adds the entries to that text. It inserts the new lines and changes no other line, so the comments, the order of the keys, the quotes and the spacing stay. A sign-off of the same person replaces the earlier sign-off of that person: the lines of the earlier entry leave. A node with a flow list, such as `signoffs: []`, is the exception. The YAML library writes the whole file again. It keeps the comments and the order of the keys, and it can change the layout.
+2. It adds the entries to that text. It inserts the new lines and changes no other line, so the comments, the order of the keys, the quotes and the spacing stay. A sign-off of the same person replaces the earlier sign-off of that person: the lines of the earlier entry leave. After each edit, `serve` reads the text again and checks that it holds the same nodes with the expected entries. If not, it falls back to the whole-file write, and if that fails too, it writes nothing and gives an error. A node with a flow list, such as `signoffs: []`, is the exception. The YAML library writes the whole file again. It keeps the comments and the order of the keys, and it can change the layout.
 3. It writes each new text as a blob, fills a temporary index from HEAD, sets the blobs and writes the tree.
 4. It makes the commit with `git commit-tree -S`, with the signing setup of the person. The message names the signed-off and the returned nodes and ends with a `Signed-off-by:` line of the person.
 5. It moves the branch with `git update-ref`, which checks the old value. A commit that someone else made in between makes the update fail, and nothing is lost.

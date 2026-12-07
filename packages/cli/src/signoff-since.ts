@@ -4,7 +4,7 @@
 // The commit of an entry is the commit that added it, found as in the check of the sign-offs (see signoff-verify.ts).
 // The changes are those of the Changes mode: the graph at that commit against the graph of the working tree.
 // The lists of the sign-offs and of the returns are not part of the changes.
-import { graphDiff, nodeSignoff, signoffReturnField, takesSignoff, SIGNOFF_FILE_HASHES_KEY, type ConditionChange, type FieldChange, type SignoffSincePayload } from '@semspec/core';
+import { graphDiff, nodeKind, nodeSignoff, signoffReturnField, takesSignoff, SIGNOFF_FILE_HASHES_KEY, type ConditionChange, type FieldChange, type SignoffSincePayload } from '@semspec/core';
 import type { DecisionGraphRef } from './decisions-api';
 import { readGraphAtRevision } from './git-base';
 import { ReviewError, loadReviewGraph, type ReviewOptions } from './signoff-review';
@@ -18,7 +18,7 @@ export function signoffSince(ref: DecisionGraphRef, nodeId: string, options: Rev
   const g = loadReviewGraph(ref, options);
   const n = g.nodes.get(nodeId);
   if (!n) throw new ReviewError(404, `Unknown node "${nodeId}" in the graph "${ref.id}".`);
-  const kind = String(n.node[g.profile.source.kind]);
+  const kind = nodeKind(g.profile, n.node);
   if (!takesSignoff(g.profile, kind)) throw new ReviewError(400, `The kind "${kind}" of the node "${nodeId}" takes no sign-off.`);
   const state = nodeSignoff(g.profile, n.node, g.graph[SIGNOFF_FILE_HASHES_KEY] as Record<string, string> | undefined);
   const outdated = (state?.entries ?? []).filter((e) => e.state === 'outdated');

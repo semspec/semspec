@@ -33,7 +33,7 @@ export function signoffGraphs(graphs: DecisionGraphRef[], env?: NodeJS.ProcessEn
   });
 }
 
-const DECIDE_KEYS = ['graph', 'node', 'action', 'comment'];
+const DECIDE_KEYS = ['graph', 'node', 'action', 'comment', 'fingerprint'];
 const SINCE_KEYS = ['graph', 'node'];
 const WITHDRAW_KEYS = ['graph', 'node'];
 
@@ -86,8 +86,9 @@ export async function handleSignoff(req: IncomingMessage, res: ServerResponse, p
       const body = parseJsonObject(text, DECIDE_KEYS);
       for (const key of ['graph', 'node', 'action']) requireText(body, key);
       requireText(body, 'comment', true);
-      const { graph, node, action, comment } = body as unknown as SignoffDecideBody;
-      const decision = decide(refOf(refs, graph), { node, action, comment }, review);
+      requireText(body, 'fingerprint');
+      const { graph, node, action, comment, fingerprint } = body as unknown as SignoffDecideBody;
+      const decision = decide(refOf(refs, graph), { node, action, comment, fingerprint }, review);
       sendJson(res, 200, { graph, decision } satisfies SignoffDecideResult);
       return true;
     }

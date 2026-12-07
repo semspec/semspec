@@ -3,7 +3,7 @@
 // End to end: serve starts on a temporary git repository, the page data and the endpoints give a decision, the commit endpoint
 // makes a signed commit, the next page holds the sign-off, and `semspec check` verifies it. The git setup is isolated.
 import { describe, expect, it, vi } from 'vitest';
-import type { Model, SignoffPayload } from '@semspec/core';
+import { signoffFingerprint, type Model, type SignoffPayload } from '@semspec/core';
 import { TOKEN_HEADER } from '../packages/cli/src/api-guard';
 import { run, startServer } from '../packages/cli/src/index';
 import { useSigningSetup, writeProject } from './helpers/signoff-git';
@@ -30,8 +30,8 @@ describe('req-signoff-review: the review end to end', () => {
         expect(state(first.data, 'node-1')).toMatchObject({ signed: false, entries: [], returns: [] });
         const json = { 'content-type': 'application/json', [TOKEN_HEADER]: first.token };
         const post = (path: string, body: unknown) => fetch(new URL(path, server.url), { method: 'POST', headers: json, body: JSON.stringify(body) });
-        expect((await post('/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'signoff' })).status).toBe(200);
-        expect((await post('/api/signoff/decide', { graph: 'main', node: 'node-2', action: 'return', comment: 'The second node is too vague.' })).status).toBe(200);
+        expect((await post('/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'signoff', fingerprint: signoffFingerprint(v.profile, ownerNode(v)) })).status).toBe(200);
+        expect((await post('/api/signoff/decide', { graph: 'main', node: 'node-2', action: 'return', comment: 'The second node is too vague.', fingerprint: signoffFingerprint(v.profile, ownerNode(v, 'node-2', { [v.names.statement]: 'The second node states another record.' })) })).status).toBe(200);
         const listed = (await (await fetch(new URL('/api/signoff', server.url))).json()) as SignoffPayload;
         expect(listed.person).toEqual({ name: 'Alice Example', email: 'alice@example.org' });
         expect(listed.graphs[0].pending.map((d) => `${d.node}:${d.action}`)).toEqual(['node-1:signoff', 'node-2:return']);

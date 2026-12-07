@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, relative, sep } from 'node:path';
 import { readSignoffRecords, signoffPerson, type Model, type Profile, type SignoffRecord } from '@semspec/core';
-import { graphFromFiles } from './yaml';
+import { graphFromFiles, isMarkdownPath, parseInputText } from './yaml';
 
 export interface SignoffFinding {
   level: 'error' | 'warning';
@@ -113,10 +113,43 @@ function signatures(top: string, commits: string[], env: NodeJS.ProcessEnv): Map
   return out;
 }
 
-// The commits that touch a file, newest first.
-function historyOf(top: string, rel: string, env: NodeJS.ProcessEnv): string[] {
-  const r = git(top, ['log', '--format=%H', '--', rel], env);
-  return r.status === 0 ? r.stdout.toString('utf8').split('\n').filter(Boolean) : [];
+// The nodes of 1 version of a graph file, by id. A graph that is 1 file holds a mapping with the list of nodes. A file of a graph
+// folder holds 1 node or a list of nodes. The text is read with the same reader that loads that kind of input.
+// The result is null for a text that is not valid.
+function nodesOfText(text: string, name: string, profile: Profile): Map<string, Record<string, unknown>> | null {
+  const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+  try {
+    let list: Record<string, unknown>[];
+    if (isMarkdownPath(name)) list = graphFromFiles([{ rel: name, path: name, text: () => text }], profile).graph[profile.source.nodes] as Record<string, unknown>[];
+    else {
+      const data = parseInputText(text, name, 'graph file');
+      const inner = isMap(data) ? data[profile.source.nodes] : undefined;
+      if (isMap(data) && data[profile.source.id] === undefined && Array.isArray(inner)) list = inner.filter(isMap);
+      else list = isMap(data) ? [data] : Array.isArray(data) ? data.filter(isMap) : [];
+    }
+    return new Map(list.map((n) => [String(n[profile.source.id]), n]));
+  } catch {
+    return null;
+  }
+}
+
+// The parent commits of a commit. 1 call of git gives them for each commit that touches the file. Another commit asks git when it is needed.
+function parentsOf(top: string, rel: string, settings: NodeJS.ProcessEnv): (commit: string) => string[] {
+  const known = new Map<string, string[]>();
+  const log = git(top, ['log', '--format=%H%x00%P', '--', rel], settings);
+  for (const line of log.stdout.toString('utf8').split('\n')) {
+    const [sha, parents] = line.split('\u0000');
+    if (sha) known.set(sha, (parents ?? '').split(' ').filter(Boolean));
+  }
+  return (commit) => {
+    let found = known.get(commit);
+    if (!found) {
+      const r = git(top, ['rev-list', '--parents', '-n', '1', commit], settings);
+      found = r.status === 0 ? r.stdout.toString('utf8').trim().split(' ').slice(1) : [];
+      known.set(commit, found);
+    }
+    return found;
+  };
 }
 
 export interface Pending {
@@ -125,40 +158,39 @@ export interface Pending {
   commit?: string;
 }
 
-// Finds the commit that added each entry of the nodes of 1 file. The entry is in the version of the file at the newest commit,
-// and the commit that added it is the oldest commit of the run of versions that all have it. An entry that is not in the
-// newest version has no commit yet: it exists only in the working tree.
-export function addingCommits(top: string, rel: string, nodes: Map<string, Pending[]>, profile: Profile, env: NodeJS.ProcessEnv): void {
-  const history = historyOf(top, rel, env);
-  if (!history.length) return;
-  const blobs = readBlobs(top, history.map((sha) => `${sha}:${rel}`), env);
+// Finds the commit that added each entry of the nodes of 1 file. The entry is in the version of the file at HEAD. The commit that
+// added it is a commit whose version holds the entry and none of whose parents does. The search follows the parents from HEAD, and it
+// goes to the first parent that holds the entry. So a merge commit that only brings the entry from a branch is not the origin, and a
+// merge commit that adds the entry itself is. An entry that is not in HEAD has no commit yet: it exists only in the working tree.
+export function addingCommits(top: string, rel: string, nodes: Map<string, Pending[]>, profile: Profile, settings: NodeJS.ProcessEnv): void {
+  const head = git(top, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], settings);
+  if (head.status !== 0) return;
+  const parents = parentsOf(top, rel, settings);
   const name = basename(rel);
-  const parsed = new Map<number, Map<string, Record<string, unknown>> | null>();
-  const nodesAt = (i: number): Map<string, Record<string, unknown>> | null => {
-    if (parsed.has(i)) return parsed.get(i)!;
-    let found: Map<string, Record<string, unknown>> | null = null;
-    const text = blobs[i];
-    if (text !== null) {
-      try {
-        const list = graphFromFiles([{ rel: name, path: name, text: () => text }], profile).graph[profile.source.nodes] as Record<string, unknown>[];
-        found = new Map(list.map((n) => [String(n[profile.source.id]), n]));
-      } catch {
-        found = null;
-      }
-    }
-    parsed.set(i, found);
-    return found;
+  const versions = new Map<string, Map<string, Record<string, unknown>> | null>();
+  const load = (commits: string[]) => {
+    const missing = commits.filter((c) => !versions.has(c));
+    const blobs = missing.length ? readBlobs(top, missing.map((sha) => `${sha}:${rel}`), settings) : [];
+    missing.forEach((c, i) => versions.set(c, blobs[i] === null ? null : nodesOfText(blobs[i]!, name, profile)));
   };
-  const has = (i: number, id: string, entry: SignoffRecord): boolean => {
-    const node = nodesAt(i)?.get(id);
+  const has = (commit: string, id: string, entry: SignoffRecord): boolean => {
+    const node = versions.get(commit)?.get(id);
     return node !== undefined && readSignoffRecords(profile, node).some((r) => sameRecord(r, entry));
   };
+  const tip = head.stdout.toString('utf8').trim();
+  load([tip]);
   for (const [id, list] of nodes) {
     for (const p of list) {
-      if (!has(0, id, p.entry)) continue;
-      let i = 0;
-      while (i + 1 < history.length && has(i + 1, id, p.entry)) i++;
-      p.commit = history[i];
+      if (!has(tip, id, p.entry)) continue;
+      let at = tip;
+      for (;;) {
+        const before = parents(at);
+        load(before);
+        const next = before.find((c) => has(c, id, p.entry));
+        if (next === undefined) break;
+        at = next;
+      }
+      p.commit = at;
     }
   }
 }

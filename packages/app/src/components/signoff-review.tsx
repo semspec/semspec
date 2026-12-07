@@ -5,7 +5,7 @@
 // that serve reports. The page never sends a name.
 import { useMemo, useState, type ReactNode } from 'react';
 import { ClipboardCheck, Copy, Download, GitCommitHorizontal, TriangleAlert, Undo2 } from 'lucide-react';
-import { barLists, decisionBlock, graphPayload, pendingCount, pendingOf, queueCounts, reviewFieldChanges, reviewMarkers, reviewQueue, signoffBadge, signoffDay, type GraphDiff, type ReviewQueue, type SignoffPendingItem, type SignoffSinceEntry } from '@semspec/core';
+import { barLists, decisionBlock, graphPayload, graphPerson, pendingCount, pendingOf, queueCounts, reviewFieldChanges, reviewMarkers, reviewQueue, signoffBadge, signoffDay, type GraphDiff, type ReviewQueue, type SignoffPendingItem, type SignoffSinceEntry } from '@semspec/core';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -134,7 +134,7 @@ function Conditions({ v, node }: { v: Viewer; node: VNode }) {
 }
 
 // The buttons and the comment of a card. A node with a pending decision has the decision and the Withdraw button.
-function Decide({ graph, id, file }: { graph: string; id: string; file?: string }) {
+function Decide({ graph, id, file, fingerprint }: { graph: string; id: string; file?: string; fingerprint: string }) {
   const payload = useSignoffStore((s) => s.payload);
   const key = nodeKey(graph, id);
   const busy = useSignoffStore((s) => !!s.busy[key]);
@@ -175,10 +175,10 @@ function Decide({ graph, id, file }: { graph: string; id: string; file?: string 
           </Label>
           <Textarea id={`rc-${key}`} value={comment} disabled={busy} placeholder="What must change" onChange={(e) => setComment(graph, id, e.target.value)} />
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" className="max-md:h-10" disabled={busy} onClick={() => void decideNode(graph, id, 'signoff')}>
+            <Button size="sm" className="max-md:h-10" disabled={busy} onClick={() => void decideNode(graph, id, 'signoff', fingerprint)}>
               Sign off
             </Button>
-            <Button variant="outline" size="sm" className="max-md:h-10" disabled={busy || !comment.trim()} onClick={() => void decideNode(graph, id, 'return')}>
+            <Button variant="outline" size="sm" className="max-md:h-10" disabled={busy || !comment.trim()} onClick={() => void decideNode(graph, id, 'return', fingerprint)}>
               Return for revision
             </Button>
           </div>
@@ -233,7 +233,7 @@ function ReviewCard({ v, id, graph, diff }: { v: Viewer; id: string; graph: stri
           </div>
         )}
         {badge?.state === 'outdated' && <SinceBlock graph={graph} id={id} />}
-        <Decide graph={graph} id={id} file={v.model.files?.[id]} />
+        <Decide graph={graph} id={id} file={v.model.files?.[id]} fingerprint={node.signoff?.fingerprint ?? ''} />
       </CardContent>
     </Card>
   );
@@ -247,6 +247,7 @@ export function ReviewPanel({ v }: { v: Viewer }) {
   const graph = graphOfView(v.graph);
   const diff = useAppStore((s) => diffOfView(s.diff, v.graph));
   const payload = useSignoffStore((s) => s.payload);
+  const who = graphPerson(payload, graph);
   const queue = useMemo(() => reviewQueue(v.model, diff), [v.model, diff]);
   const counts = queueCounts(queue);
   const groups = GROUPS.filter((g) => g.key !== 'inferred' || reviewMarkers(v.model.profile).length > 0);
@@ -263,14 +264,14 @@ export function ReviewPanel({ v }: { v: Viewer }) {
   return (
     <div className="h-full min-h-0 overflow-y-auto overflow-x-hidden" data-testid="review-panel">
       <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3 p-4 max-md:p-3">
-        {payload?.person ? (
+        {who.person ? (
           <p className="text-xs break-words text-muted-foreground" data-testid="review-person">
-            You decide as {payload.person.name} &lt;{payload.person.email}&gt;. This is the git identity of the repository.
+            You decide as {who.person.name} &lt;{who.person.email}&gt;. This is the git identity of the repository.
           </p>
         ) : (
           <div role="alert" className="flex items-start gap-1.5 text-sm break-words text-destructive" data-testid="review-person">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-            {payload?.personError ?? 'Git has no identity for this repository. Run "git config user.name <your name>" and "git config user.email <your email>".'}
+            {who.personError ?? 'Git has no identity for this repository. Run "git config user.name <your name>" and "git config user.email <your email>".'}
           </div>
         )}
         <Tabs

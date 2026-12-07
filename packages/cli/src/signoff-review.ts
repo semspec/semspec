@@ -7,8 +7,10 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import {
   SIGNOFF_FILE_HASHES_KEY,
+  SIGNOFF_STALE_TEXT,
   addDecision,
   checkDecision,
+  nodeKind,
   parsePendingText,
   pendingText,
   signoffFingerprint,
@@ -169,7 +171,8 @@ export function changedNodes(g: ReviewGraph, changed: Set<string>): string[] {
 
 // Records the decision of the person for a node. A second decision of the same person for the same node replaces the first.
 // A node whose file has changes that git does not hold in HEAD takes no decision.
-export function decide(ref: DecisionGraphRef, input: { node: string; action: unknown; comment?: unknown }, options: ReviewOptions = {}): SignoffPendingItem {
+// `input.fingerprint` is the fingerprint of the node as the person saw it. A decision with another fingerprint is refused.
+export function decide(ref: DecisionGraphRef, input: { node: string; action: unknown; comment?: unknown; fingerprint?: string }, options: ReviewOptions = {}): SignoffPendingItem {
   const env = envOf(options);
   let checked;
   try {
@@ -180,7 +183,7 @@ export function decide(ref: DecisionGraphRef, input: { node: string; action: unk
   const g = loadReviewGraph(ref, options);
   const n = g.nodes.get(input.node);
   if (!n) throw new ReviewError(404, `Unknown node "${input.node}" in the graph "${ref.id}".`);
-  const kind = String(n.node[g.profile.source.kind]);
+  const kind = nodeKind(g.profile, n.node);
   if (!takesSignoff(g.profile, kind)) throw new ReviewError(400, `The kind "${kind}" of the node "${input.node}" takes no sign-off.`);
   let person;
   try {
@@ -191,6 +194,8 @@ export function decide(ref: DecisionGraphRef, input: { node: string; action: unk
   const changed = changedFiles(g.top, g.key, env);
   const problem = fileProblem(g, n, input.node, changed, env);
   if (problem) throw new ReviewError(409, problem);
+  const fingerprint = fingerprintOf(g, n);
+  if (input.fingerprint !== undefined && input.fingerprint !== fingerprint) throw new ReviewError(409, `${SIGNOFF_STALE_TEXT} The decision is not saved. Read the node again, and then decide.`);
   const decision: SignoffDecision = {
     graph: g.key,
     node: input.node,
@@ -198,7 +203,7 @@ export function decide(ref: DecisionGraphRef, input: { node: string; action: unk
     ...(checked.comment !== undefined ? { comment: checked.comment } : {}),
     ...person,
     time: signoffTimestamp((options.now ?? (() => new Date().toISOString()))()),
-    fingerprint: fingerprintOf(g, n),
+    fingerprint,
   };
   updatePending(g.top, env, (list) => ({ list: addDecision(list, decision), value: undefined }));
   return itemOf(decision, g, changed, env);
@@ -224,23 +229,32 @@ export function listReview(refs: DecisionGraphRef[], options: ReviewOptions = {}
   const graphs: SignoffGraphPayload[] = [];
   let person: SignoffPayload['person'];
   let personError: string | undefined;
-  const seen = new Set<string>();
+  // The identity of each repository, read once. The first graph that is read gives the identity of the whole answer.
+  type Who = { person?: { name: string; email: string }; personError?: string };
+  const identities = new Map<string, Who>();
+  let first: Who | undefined;
   for (const ref of refs) {
     try {
       const g = loadReviewGraph(ref, options);
-      if (!seen.has(g.top)) {
-        seen.add(g.top);
-        if (!person && !personError) {
-          try {
-            person = gitIdentity(g.top, env);
-          } catch (e) {
-            personError = (e as Error).message;
-          }
+      let who = identities.get(g.top);
+      if (!who) {
+        try {
+          who = { person: gitIdentity(g.top, env) };
+        } catch (e) {
+          who = { personError: (e as Error).message };
         }
+        identities.set(g.top, who);
+      }
+      if (!first) {
+        first = who;
+        person = who.person;
+        personError = who.personError;
       }
       const changed = changedFiles(g.top, g.key, env);
       const pending = readPending(g.top, env).filter((d) => d.graph === g.key).map((d) => itemOf(d, g, changed, env));
-      graphs.push({ id: ref.id, label: ref.label, pending, changed: changedNodes(g, changed) });
+      // A graph with another identity, or another error, than the first graph has its own.
+      const own = JSON.stringify(who) === JSON.stringify(first) ? {} : who;
+      graphs.push({ id: ref.id, label: ref.label, pending, ...own, changed: changedNodes(g, changed) });
     } catch (e) {
       // A graph with no key `signoff` has no review. It is no error.
       if (e instanceof ReviewError && e.status === 404) continue;

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { stringify } from 'yaml';
-import { buildSignoffEntry, type SignoffSincePayload } from '@semspec/core';
+import { buildSignoffEntry, signoffFingerprint, type SignoffSincePayload } from '@semspec/core';
 import { TOKEN_HEADER } from '../packages/cli/src/api-guard';
 import { startServer } from '../packages/cli/src/index';
 import { Repo, useSigningSetup, writeProject } from './helpers/signoff-git';
@@ -68,7 +68,7 @@ async function signOff(f: Fixture, url: string, token: string): Promise<string> 
   const u = new URL(url);
   const post = (path: string, body: unknown) =>
     fetch(new URL(path, u), { method: 'POST', headers, body: JSON.stringify(body) });
-  expect((await post('/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'signoff' })).status).toBe(200);
+  expect((await post('/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'signoff', fingerprint: signoffFingerprint(f.v.profile, ownerNode(f.v)) })).status).toBe(200);
   expect((await post('/api/signoff/commit', {})).status).toBe(200);
   return f.repo.head();
 }

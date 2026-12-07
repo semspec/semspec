@@ -4,7 +4,7 @@
 // the changes since a sign-off, the commit and the patch. The comments also live in the session storage, because a change of a
 // file reloads the page, and a person must not lose a typed comment. The page reads the list again after each request of its own.
 import { create } from 'zustand';
-import type { SignoffAction, SignoffCommitResult, SignoffPayload, SignoffSincePayload } from '@semspec/core';
+import { SIGNOFF_STALE_TEXT, type SignoffAction, SignoffCommitResult, SignoffPayload, SignoffSincePayload } from '@semspec/core';
 import { hasDecisionsToken } from './decisions-source';
 import { fetchPatch, fetchSignoff, fetchSince, sendCommit, sendDecision, sendWithdraw } from './signoff-source';
 
@@ -102,20 +102,29 @@ async function forNode(graph: string, node: string, run: () => Promise<unknown>,
     return true;
   } catch (e) {
     useSignoffStore.setState((s) => ({ busy: { ...s.busy, [key]: false }, failures: { ...s.failures, [key]: (e as Error).message } }));
+    if ((e as Error).message.startsWith(SIGNOFF_STALE_TEXT)) reader();
     // The state of the server can have changed, as when another person changed a file. Read it again.
     await loadSignoff();
     return false;
   }
 }
 
+// Reads the page again, so the card shows the node as it is now. A test replaces it.
+let reader: () => void = () => window.location.reload();
+export const setPageReader = (next: () => void): void => {
+  reader = next;
+};
+
 // Sign off a node, or return it for revision with the comment of the person. The page sends no name.
-export async function decideNode(graph: string, node: string, action: SignoffAction): Promise<boolean> {
+// `fingerprint` is the fingerprint of the node as the card showed it. serve refuses the decision when the node has another one now,
+// and the page then reads itself again, so the card shows the node as it is.
+export async function decideNode(graph: string, node: string, action: SignoffAction, fingerprint: string): Promise<boolean> {
   const comment = action === 'return' ? commentOf(useSignoffStore.getState(), graph, node).trim() : undefined;
   if (action === 'return' && !comment) return false;
   return forNode(
     graph,
     node,
-    () => sendDecision({ graph, node, action, ...(comment !== undefined ? { comment } : {}) }),
+    () => sendDecision({ graph, node, action, fingerprint, ...(comment !== undefined ? { comment } : {}) }),
     () => {
       if (action === 'return') setComment(graph, node, '');
     },

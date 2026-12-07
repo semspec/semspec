@@ -76,7 +76,7 @@ acceptance:
         file: test/signoff-page.test.ts
         name: "queue: a change of the sign-off entries alone is no change, and a removed node and a kind with no sign-off are never in the queue"
   - id: decide
-    text: "A person signs off a node, or returns it for revision with a comment. Each decision is pending until the commit that req-signoff-commit states."
+    text: "A person signs off a node, or returns it for revision with a comment. Each decision is pending until the commit that req-signoff-commit states. A decision carries the fingerprint of the node as the card showed it, a request with no fingerprint is refused, and serve refuses it when the node has another fingerprint now. A node with no kind field has the default kind of the profile. Each graph has the git identity of its own repository."
     status: verified
     tests:
       - type: unit
@@ -109,6 +109,27 @@ acceptance:
       - type: unit
         file: test/signoff-review-e2e.test.ts
         name: "e2e: serve gives the page data and the token, takes a sign-off and a return, makes 1 signed commit, shows the sign-off on the next page, and the check verifies it"
+      - type: unit
+        file: test/signoff-fixes.test.ts
+        name: "decide: refuses a decision whose fingerprint differs from the node now, with the status 409, and saves nothing"
+      - type: unit
+        file: test/signoff-fixes.test.ts
+        name: "decide: the endpoint takes the field fingerprint, and answers 409 with the message when it is not the current one"
+      - type: unit
+        file: test/signoff-fixes.test.ts
+        name: "decide: the endpoint needs the field fingerprint as a text, and refuses a request with none or with another type, with the status 400 and nothing saved"
+      - type: unit
+        file: test/signoff-fixes.test.ts
+        name: "decide: a node with no kind field takes the default kind of the profile in the fingerprint, the decision, the commit and the check"
+      - type: unit
+        file: test/signoff-fixes.test.ts
+        name: "decide: gives the identity of the repository of each graph, or its error, and the page uses the identity of the graph of the card"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "refuses a decision for a node that changed after the card showed it, and reads the page again so the card shows the node as it is"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "shows the identity of the graph of the view when the graph has its own, and no decision when that graph has none"
   - id: read-only
     text: "A page built as 1 HTML file shows the sign-off state of each node and has no Review actions, because it cannot write a file."
     status: verified

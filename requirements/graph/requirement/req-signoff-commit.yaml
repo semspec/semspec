@@ -92,7 +92,7 @@ acceptance:
         file: test/signoff-review.test.ts
         name: "clean-node: a node that changes after the decision stops the commit, because its fingerprint differs from the one that the person saw"
   - id: commit
-    text: "serve builds the commit from HEAD with a temporary index: it adds the decisions to the committed version of each node file, keeps the other content, the order of the keys and the comments, and commits with the signature and the Signed-off-by line of the git identity of the person, with a message that names the signed-off and the returned nodes. No other staged or unstaged change goes into the commit. A failed commit keeps the pending decisions and returns the error of git."
+    text: "serve builds the commit from HEAD with a temporary index: it adds the decisions to the committed version of each node file, keeps the other content, the order of the keys and the comments, and commits with the signature and the Signed-off-by line of the git identity of the person, with a message that names the signed-off and the returned nodes. No other staged or unstaged change goes into the commit. A failed commit keeps the pending decisions and returns the error of git. After each edit, serve reads the file again, and it writes nothing when the file does not hold the same nodes with the expected entries."
     status: verified
     tests:
       - type: unit
@@ -119,6 +119,12 @@ acceptance:
       - type: unit
         file: test/signoff-review.test.ts
         name: "commit: a file with a list of 2 nodes takes the entries of both nodes with the indent of the list, and a flow list is written by the library with the comments kept"
+      - type: unit
+        file: test/signoff-fixes.test.ts
+        name: "commit: an earlier entry whose mapping starts on the line after its marker, with a comment that holds a hyphen, leaves no empty list item"
+      - type: unit
+        file: test/signoff-fixes.test.ts
+        name: "commit: the result holds the same nodes with the expected entries, and the other lines of the file stay"
   - id: working-tree
     text: "After the commit, serve writes the same entries into the node files of the working tree, and the pending file is empty."
     status: verified
@@ -156,7 +162,7 @@ acceptance:
         file: test/signoff-review.test.ts
         name: "commit: a node file that a person formatted by hand keeps each old line, so the commit and the patch delete no line"
   - id: verify
-    text: "The check finds, for each sign-off entry, the commit that added it, and verifies it with git verify-commit and the allowed signers that the repository sets. An entry whose commit is not signed, or is signed by another person than the entry names, is an error."
+    text: "The check finds, for each sign-off entry, the commit that added it, and verifies it with git verify-commit and the allowed signers that the repository sets. An entry whose commit is not signed, or is signed by another person than the entry names, is an error. The check reads a graph that is 1 file, and it follows the parents of each commit, so a merge commit is the origin of an entry only when it adds the entry itself."
     status: verified
     tests:
       - type: unit
@@ -171,6 +177,15 @@ acceptance:
       - type: unit
         file: test/signoff-check.test.ts
         name: "verify: starts no git process for a graph with no entry, and runs each git call with an argument list without the repository variables"
+      - type: unit
+        file: test/signoff-fixes.test.ts
+        name: "verify: a graph that is 1 JSON file or 1 YAML file with a list of nodes has its committed sign-off verified"
+      - type: unit
+        file: test/signoff-fixes.test.ts
+        name: "verify: the commit of an entry follows the parents, so an unsigned merge that only brings a signed sign-off from a branch is no origin"
+      - type: unit
+        file: test/signoff-fixes.test.ts
+        name: "verify: an entry that a merge commit adds by itself is checked against the merge commit"
   - id: local-only
     text: "serve takes a decision only from a page on the same machine in the live mode. A built page and the MCP server read the sign-offs and write none. The command line takes no decision: semspec signoff only commits or exports the decisions that serve took."
     status: verified

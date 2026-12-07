@@ -100,14 +100,18 @@ function editsFor(text: string, doc: Document, op: EntryOp, nl: string): Edit[] 
   const contentColumn = firstAt - first;
   const edits: Edit[] = [];
   if (op.replace) {
-    for (const item of items) {
+    for (const [i, item] of items.entries()) {
       if (!isMap(item)) continue;
       const earlier = { name: String(item.get(op.names.name) ?? ''), email: String(item.get(op.names.email) ?? '') };
       const at = range(item);
       if (!samePerson(earlier, op.replace)) continue;
       if (!at) return undefined;
-      const start = lineStart(text, text.lastIndexOf('-', at[0] - 1));
-      edits.push({ start, end: lineEnd(text, at[1]).at, insert: '' });
+      // The marker of the item is the first dash at the start of a line after the end of the item before it.
+      // A dash in a comment between the marker and the mapping is not the marker.
+      const from = i === 0 ? lineStart(text, range(list)![0]) : lineEnd(text, range(items[i - 1])![1]).at;
+      const marker = /^[ \t]*-(?=[ \t\r\n])/m.exec(text.slice(from));
+      if (!marker || from + marker.index >= at[0]) return undefined;
+      edits.push({ start: from + marker.index, end: lineEnd(text, at[1]).at, insert: '' });
     }
   }
   const body = lines.map((l, i) => (i === 0 ? `- ${l}` : `${' '.repeat(contentColumn - dashColumn)}${l}`));
@@ -146,16 +150,52 @@ function reserialize(doc: Document, ops: EntryOp[]): string {
   return doc.toString({ lineWidth: 0 });
 }
 
+// The value with the keys of each mapping in order, as text. 2 values with the same content give the same text.
+const canonical = (v: unknown): string =>
+  JSON.stringify(v, (_k, x) => (isObject(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
+
+// The parsed content that the text must have after the operations: the old content, the replaced entries removed and the new entries added.
+function expectedContent(text: string, ops: EntryOp[]): string {
+  const root = parse(text) as unknown;
+  for (const op of ops) {
+    const node = valueAt(root, op.path);
+    const list = Array.isArray(node[op.field]) ? (node[op.field] as unknown[]) : [];
+    const kept = op.replace ? list.filter((x) => !(isObject(x) && samePerson({ name: String(x[op.names.name] ?? ''), email: String(x[op.names.email] ?? '') }, op.replace!))) : list;
+    node[op.field] = [...kept, op.entry];
+  }
+  return canonical(root);
+}
+
 // Adds the entries to the text of a node file. It throws a message when the text is not valid YAML.
+// The result must hold the same nodes with the expected entries. The function checks it by reading the result again.
+// A splice that fails the check falls back to the writer of the library. When that fails too, the function throws and the caller writes nothing.
 export function applyEntryOps(text: string, ops: EntryOp[], rel: string): string {
   const doc = parseDocument(text);
   if (doc.errors.length) throw new Error(`The committed file "${rel}" is not valid YAML: ${doc.errors[0].message}`);
+  const expected = expectedContent(text, ops);
+  const holds = (out: string): boolean => {
+    try {
+      return canonical(parse(out)) === expected;
+    } catch {
+      return false;
+    }
+  };
   const nl = text.includes('\r\n') ? '\r\n' : '\n';
   const all: { edit: Edit; order: number }[] = [];
+  let spliced = true;
   for (const [order, op] of ops.entries()) {
     const edits = editsFor(text, doc, op, nl);
-    if (!edits) return reserialize(doc, ops);
+    if (!edits) {
+      spliced = false;
+      break;
+    }
     edits.forEach((edit) => all.push({ edit, order }));
   }
-  return applyEdits(text, all);
+  if (spliced) {
+    const out = applyEdits(text, all);
+    if (holds(out)) return out;
+  }
+  const out = reserialize(parseDocument(text), ops);
+  if (!holds(out)) throw new Error(`The entries cannot be written into "${rel}" without a change of its other content, so Semspec writes nothing. Add the entries by hand.`);
+  return out;
 }

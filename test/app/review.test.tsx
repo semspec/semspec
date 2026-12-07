@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { App } from '@/App';
 import { setDecisionsToken } from '@/lib/decisions-source';
 import { resetLiveError, startLive } from '@/lib/live';
-import { resetSignoff, useSignoffStore } from '@/lib/signoff-store';
+import { resetSignoff, setPageReader, useSignoffStore } from '@/lib/signoff-store';
 import { patchGraph, useAppStore } from '@/lib/store';
 import { setSourceHost } from '@/lib/source';
 import { NEW_TEXT, OLD_TEXT, freshServer, mockSignoff, pending, reviewFixture, reviewVariants, type MockServer, type ReviewFixture } from '../helpers/review-app';
@@ -64,6 +64,8 @@ async function showCards() {
   await settle();
 }
 
+// The fingerprint of a node as the card shows it.
+const shown = (f: ReviewFixture, id: string): string => f.data.graphs[0].model.nodes.find((n) => n.id === id)!.signoff!.fingerprint;
 const cards = () => screen.queryAllByTestId('review-card');
 const card = (id: string) => cards().find((c) => c.getAttribute('data-node') === id)!;
 const tab = (name: RegExp) => screen.getByRole('tab', { name });
@@ -273,7 +275,7 @@ describe.each(reviewVariants())('req-signoff-review: the decisions ($label)', (v
     expect(server.posts).toHaveLength(1);
     expect(server.posts[0].path).toBe('/api/signoff/decide');
     expect(server.posts[0].headers['x-semspec-token']).toBe('tok');
-    expect(server.posts[0].body).toEqual({ graph: 'main', node: 'n-new', action: 'signoff' });
+    expect(server.posts[0].body).toEqual({ graph: 'main', node: 'n-new', action: 'signoff', fingerprint: shown(f, 'n-new') });
     expect(server.gets).toContain('/api/signoff');
     const decision = within(card('n-new')).getByTestId('pending-decision');
     expect(decision.textContent).toContain('Pending sign-off');
@@ -303,7 +305,7 @@ describe.each(reviewVariants())('req-signoff-review: the decisions ($label)', (v
     delete server.fail['/api/signoff/decide'];
     await user.click(ret());
     await settle();
-    expect(server.posts.at(-1)!.body).toEqual({ graph: 'main', node: 'n-new', action: 'return', comment: 'The condition is vague.' });
+    expect(server.posts.at(-1)!.body).toEqual({ graph: 'main', node: 'n-new', action: 'return', comment: 'The condition is vague.', fingerprint: shown(f, 'n-new') });
     expect(within(c()).getByTestId('pending-decision').textContent).toContain('Pending return for revision');
     expect(c().textContent).toContain('The condition is vague.');
   });
@@ -335,6 +337,38 @@ describe.each(reviewVariants())('req-signoff-review: the decisions ($label)', (v
     await userEvent.setup().click(within(card('n-new')).getByRole('button', { name: 'Sign off' }));
     await settle();
     expect(within(card('n-new')).getByTestId('decision-error').textContent).toContain('graph/n-new.yaml');
+  });
+
+  it('refuses a decision for a node that changed after the card showed it, and reads the page again so the card shows the node as it is', async () => {
+    const f = reviewFixture(v);
+    const reader = vi.fn();
+    setPageReader(reader);
+    const { user } = await open(f, { review: true });
+    server.fail['/api/signoff/decide'] = { status: 409, error: 'The node changed after the page showed it. The decision is not saved. Read the node again, and then decide.' };
+    await sign(user, 'n-new');
+    expect(server.posts[0].body.fingerprint).toBe(shown(f, 'n-new'));
+    expect(within(card('n-new')).getByTestId('decision-error').textContent).toContain('The node changed after the page showed it.');
+    expect(reader).toHaveBeenCalledTimes(1);
+    expect(within(card('n-new')).queryByTestId('pending-decision')).toBeNull();
+    // Another error does not read the page again.
+    server.fail['/api/signoff/decide'] = { status: 409, error: 'The file "graph/n-new.yaml" has changes.' };
+    await sign(user, 'n-new');
+    expect(reader).toHaveBeenCalledTimes(1);
+    setPageReader(() => window.location.reload());
+  });
+
+  it('shows the identity of the graph of the view when the graph has its own, and no decision when that graph has none', async () => {
+    const f = reviewFixture(v);
+    server.payload.graphs[0] = { ...server.payload.graphs[0], person: { name: 'Bob Example', email: 'bob@example.org' } };
+    await open(f, { review: true });
+    expect(screen.getByTestId('review-person').textContent).toContain('You decide as Bob Example <bob@example.org>');
+    expect(within(card('n-new')).getByRole('button', { name: 'Sign off' })).toBeTruthy();
+    // The identity of the whole answer is fine, but this graph has an error of its own: its cards offer no decision.
+    server.payload.graphs[0] = { id: 'main', label: 'Invented', pending: [], changed: [], personError: 'Git has no identity for this repository: user.email is not set.' };
+    useSignoffStore.setState({ payload: JSON.parse(JSON.stringify(server.payload)) });
+    await settle();
+    expect(screen.getByTestId('review-person').textContent).toContain('user.email is not set');
+    expect(screen.queryByRole('button', { name: 'Sign off' })).toBeNull();
   });
 
   it('says what to set in git and offers no decision when serve has no identity', async () => {

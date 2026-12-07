@@ -154,14 +154,25 @@ export const pendingCount = (payload: SignoffPayload | null | undefined): number
 // True when the server gives sign-off data for the graph, so the page can show decisions.
 export const hasSignoffGraph = (payload: SignoffPayload | null | undefined, graph: string): boolean => graphPayload(payload, graph) !== undefined;
 
+// The start of the message that serve gives when a node changed after the page showed it.
+export const SIGNOFF_STALE_TEXT = 'The node changed after the page showed it.';
+
+// The git identity for a graph: the identity of the graph when it has its own, else the identity of the whole answer.
+export function graphPerson(payload: SignoffPayload | null | undefined, graph: string): { person?: { name: string; email: string }; personError?: string } {
+  const g = graphPayload(payload, graph);
+  if (g && (g.person || g.personError)) return { person: g.person, personError: g.personError };
+  return { person: payload?.person, personError: payload?.personError };
+}
+
 // Why a node takes no decision now, or undefined when it takes one. The reasons are in this order:
 // no git identity, a graph with an error, a node file with changes that git does not hold in HEAD.
 // `file` names the file of the node, when the page knows it.
 export function decisionBlock(payload: SignoffPayload | null | undefined, graph: string, node: string, file?: string): string | undefined {
   if (!payload) return 'The server gave no sign-off data.';
-  if (!payload.person) return payload.personError ?? 'Git has no identity for this repository. Run "git config user.name <your name>" and "git config user.email <your email>".';
   const g = graphPayload(payload, graph);
   if (!g) return 'The server gives no sign-off for this graph.';
+  const who = graphPerson(payload, graph);
+  if (!who.person) return who.personError ?? 'Git has no identity for this repository. Run "git config user.name <your name>" and "git config user.email <your email>".';
   if (g.error) return g.error;
   const pending = g.pending.find((d) => d.node === node);
   if (pending && !pending.clean && pending.problem) return pending.problem;

@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { stringify } from 'yaml';
 import { TOOLS } from '@semspec/mcp';
-import type { SignoffPayload } from '@semspec/core';
+import { signoffFingerprint, type SignoffPayload } from '@semspec/core';
 import { MAX_BODY, TOKEN_HEADER } from '../packages/cli/src/api-guard';
 import { pageFor, startServer, startWorkspaceServer } from '../packages/cli/src/index';
 import { Repo, useSigningSetup, writeProject } from './helpers/signoff-git';
@@ -19,6 +19,8 @@ const setup = useSigningSetup();
 const GIT = 120_000;
 const NOW = '2026-03-01T10:00:00Z';
 const variants = signoffVariants();
+// The fingerprint of node-1 or node-2 of the fixture, as the page shows it. A decision carries it.
+const fp = (v: SignoffVariant, id: string): string => signoffFingerprint(v.profile, id === 'node-1' ? ownerNode(v) : ownerNode(v, 'node-2', { [v.names.statement]: 'The second node states another record.' }));
 
 interface Fixture {
   v: SignoffVariant;
@@ -85,10 +87,10 @@ describe('the sign-off endpoints of serve', () => {
       try {
         const empty = await list(url);
         expect(empty).toEqual({ person: { name: 'Alice Example', email: 'alice@example.org' }, graphs: [{ id: 'main', label: v.input.project, pending: [], changed: [] }] });
-        const signed = await post(url, token, '/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'signoff' });
+        const signed = await post(url, token, '/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'signoff', fingerprint: fp(v, 'node-1') });
         expect(signed.status).toBe(200);
         expect(signed.json).toEqual({ graph: 'main', decision: { node: 'node-1', action: 'signoff', name: 'Alice Example', email: 'alice@example.org', time: NOW, fingerprint: expect.any(String), file: f.file('node-1'), clean: true } });
-        const returned = await post(url, token, '/api/signoff/decide', { graph: 'main', node: 'node-2', action: 'return', comment: 'The second node is vague.' });
+        const returned = await post(url, token, '/api/signoff/decide', { graph: 'main', node: 'node-2', action: 'return', comment: 'The second node is vague.', fingerprint: fp(v, 'node-2') });
         expect(returned.status).toBe(200);
         expect(returned.json.decision).toMatchObject({ node: 'node-2', action: 'return', comment: 'The second node is vague.', clean: true });
         // The page reads the list again after its own POST request.
@@ -98,10 +100,10 @@ describe('the sign-off endpoints of serve', () => {
         const gone = await post(url, token, '/api/signoff/withdraw', { graph: 'main', node: 'node-2' });
         expect(gone).toMatchObject({ status: 200, json: { graph: 'main', node: 'node-2', withdrawn: 1 } });
         expect((await list(url)).graphs[0].pending.map((p) => p.node)).toEqual(['node-1']);
-        await post(url, token, '/api/signoff/decide', { graph: 'main', node: 'node-2', action: 'return', comment: 'Again, vague.' });
+        await post(url, token, '/api/signoff/decide', { graph: 'main', node: 'node-2', action: 'return', comment: 'Again, vague.', fingerprint: fp(v, 'node-2') });
         // A node with a changed file takes no decision. The list names the node as changed.
         f.repo.write(f.file('node-2'), `${f.repo.read(f.file('node-2'))}# a change\n`);
-        const refused = await post(url, token, '/api/signoff/decide', { graph: 'main', node: 'node-2', action: 'signoff' });
+        const refused = await post(url, token, '/api/signoff/decide', { graph: 'main', node: 'node-2', action: 'signoff', fingerprint: fp(v, 'node-2') });
         expect(refused.status).toBe(409);
         expect(refused.json.error).toContain(`The file "${f.file('node-2')}" of the node "node-2" has changes that are not committed`);
         const state = (await list(url)).graphs[0];
@@ -140,12 +142,12 @@ describe('the sign-off endpoints of serve', () => {
     try {
       const before = snapshot(f);
       const cases: [string, unknown, number, string][] = [
-        ['/api/signoff/decide', { graph: 'other', node: 'node-1', action: 'signoff' }, 404, 'Unknown graph "other"'],
-        ['/api/signoff/decide', { graph: 'main', node: 'none', action: 'signoff' }, 404, 'Unknown node "none"'],
-        ['/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'approve' }, 400, '"signoff" or "return"'],
-        ['/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'return' }, 400, 'needs a comment'],
-        ['/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'return', comment: '   ' }, 400, 'needs a comment'],
-        ['/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'signoff', comment: 5 }, 400, 'The field "comment" must be a text'],
+        ['/api/signoff/decide', { graph: 'other', node: 'node-1', action: 'signoff', fingerprint: 'x' }, 404, 'Unknown graph "other"'],
+        ['/api/signoff/decide', { graph: 'main', node: 'none', action: 'signoff', fingerprint: 'x' }, 404, 'Unknown node "none"'],
+        ['/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'approve', fingerprint: 'x' }, 400, '"signoff" or "return"'],
+        ['/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'return', fingerprint: 'x' }, 400, 'needs a comment'],
+        ['/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'return', comment: '   ', fingerprint: 'x' }, 400, 'needs a comment'],
+        ['/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'signoff', comment: 5, fingerprint: 'x' }, 400, 'The field "comment" must be a text'],
         ['/api/signoff/withdraw', { graph: 'main', node: 'node-1' }, 404, 'has no pending decision'],
         ['/api/signoff/withdraw', { graph: 'other', node: 'node-1' }, 404, 'Unknown graph'],
         ['/api/signoff/commit', {}, 404, 'There is no pending decision.'],
@@ -161,7 +163,7 @@ describe('the sign-off endpoints of serve', () => {
       const state = await list(url);
       expect(state.person).toBeUndefined();
       expect(state.personError).toContain('user.email is not set. Run "git config user.name <your name>" and "git config user.email <your email>"');
-      const r = await post(url, token, '/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'signoff' });
+      const r = await post(url, token, '/api/signoff/decide', { graph: 'main', node: 'node-1', action: 'signoff', fingerprint: fp(v, 'node-1') });
       expect(r.status).toBe(409);
       expect(r.json.error).toContain('user.email is not set');
       expect(snapshot(f)).toBe(before);
@@ -175,9 +177,9 @@ describe('the sign-off endpoints of serve', () => {
       const f = fixture(v);
       const { server, url, token } = await serve(f);
       try {
-        const good = { graph: 'main', node: 'node-1', action: 'signoff' };
+        const good = { graph: 'main', node: 'node-1', action: 'signoff', fingerprint: fp(v, 'node-1') };
         // 1 decision is pending, so a refused withdraw and a refused commit would show as a change.
-        await post(url, token, '/api/signoff/decide', { graph: 'main', node: 'node-2', action: 'return', comment: 'Unclear.' });
+        await post(url, token, '/api/signoff/decide', { graph: 'main', node: 'node-2', action: 'return', comment: 'Unclear.', fingerprint: fp(v, 'node-2') });
         const before = snapshot(f);
         const bodies: Record<string, unknown> = { '/api/signoff/decide': good, '/api/signoff/withdraw': { graph: 'main', node: 'node-2' }, '/api/signoff/commit': {} };
         const port = new URL(url).port;
@@ -260,8 +262,8 @@ describe('the sign-off endpoints of serve', () => {
     try {
       const html = await (await fetch(server.url)).text();
       const token = /id="serve-data">\{"token":"([0-9a-f]+)"\}/.exec(html)![1];
-      await post(server.url, token, '/api/signoff/decide', { graph: 'g0', node: 'node-1', action: 'signoff' });
-      await post(server.url, token, '/api/signoff/decide', { graph: 'g1', node: 'node-2', action: 'return', comment: 'Unclear.' });
+      await post(server.url, token, '/api/signoff/decide', { graph: 'g0', node: 'node-1', action: 'signoff', fingerprint: fp(alpha.v, 'node-1') });
+      await post(server.url, token, '/api/signoff/decide', { graph: 'g1', node: 'node-2', action: 'return', comment: 'Unclear.', fingerprint: fp(beta.v, 'node-2') });
       expect((await list(server.url)).graphs.map((g) => [g.id, g.pending.map((p) => p.node)])).toEqual([['g0', ['node-1']], ['g1', ['node-2']]]);
       const done = await post(server.url, token, '/api/signoff/commit', {});
       expect(done.status).toBe(200);

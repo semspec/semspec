@@ -30,6 +30,12 @@ export const signoffReturnField = (spec: SignoffSpec): string => spec.returnFiel
 // The node fields that go into the fingerprint. The default is the statement fields of the profile.
 export const signoffFingerprintFields = (p: Profile, spec: SignoffSpec): string[] => spec.fingerprint?.fields ?? p.fields.statement;
 
+// The kind of a node as the model has it: the value of the kind field, or the default kind of the profile.
+export const nodeKind = (p: Profile, node: Record<string, unknown>): string => {
+  const v = node[p.source.kind];
+  return v === undefined || v === null || v === '' ? String(p.source.defaultKind ?? v) : String(v);
+};
+
 // True when the profile has the key `signoff` and the kind takes a sign-off.
 export const takesSignoff = (p: Profile, kind: string): boolean => p.signoff?.kinds.includes(kind) === true;
 
@@ -112,7 +118,7 @@ export function profileSignoffProblems(p: Profile): string[] {
 // The problems of the sign-off data of 1 node of the graph. Each text starts with `has`. A node of a kind that takes no sign-off has none.
 export function signoffNodeProblems(p: Profile, node: Record<string, unknown>): string[] {
   const s = p.signoff;
-  if (!s || !takesSignoff(p, String(node[p.source.kind]))) return [];
+  if (!s || !takesSignoff(p, nodeKind(p, node))) return [];
   const out: string[] = [];
   for (const f of signoffFingerprintFields(p, s)) {
     const v = node[f];
@@ -161,9 +167,9 @@ function testFileField(p: Profile, type: string): string | undefined {
 // The test files of the checks of 1 node, as the checks write them. Used to ask the cli for the hash of each file.
 export function signoffTestFiles(p: Profile, node: Record<string, unknown>): string[] {
   const found = new Set<string>();
-  if (!p.checks || !takesSignoff(p, String(node[p.source.kind]))) return [];
+  if (!p.checks || !takesSignoff(p, nodeKind(p, node))) return [];
   for (const part of p.parts ?? []) {
-    if (part.owner !== node[p.source.kind]) continue;
+    if (part.owner !== nodeKind(p, node)) continue;
     for (const item of Array.isArray(node[part.field]) ? (node[part.field] as unknown[]) : []) {
       for (const check of Array.isArray((item as Record<string, unknown>)?.[p.checks.field]) ? ((item as Record<string, unknown[]>)[p.checks.field]) : []) {
         const field = testFileField(p, String(getPath(check, p.checks.typeField)));
@@ -207,7 +213,7 @@ export function signoffFingerprint(p: Profile, node: Record<string, unknown>, fi
   const parts: unknown[] = [];
   if (s.fingerprint?.parts !== false) {
     for (const part of p.parts ?? []) {
-      if (part.owner !== node[p.source.kind]) continue;
+      if (part.owner !== nodeKind(p, node)) continue;
       const items = Array.isArray(node[part.field]) ? (node[part.field] as Record<string, unknown>[]) : [];
       parts.push(
         ...items.map((item) => {
@@ -273,7 +279,7 @@ export function readReturnRecords(p: Profile, node: Record<string, unknown>): Re
 // An entry is current when its fingerprint equals the fingerprint of the node, and outdated when not.
 // The node is signed off when at least 1 entry is current.
 export function nodeSignoff(p: Profile, node: Record<string, unknown>, fileHashes?: Record<string, string>): NodeSignoff | undefined {
-  if (!p.signoff || !takesSignoff(p, String(node[p.source.kind]))) return undefined;
+  if (!p.signoff || !takesSignoff(p, nodeKind(p, node))) return undefined;
   const fingerprint = signoffFingerprint(p, node, fileHashes);
   const entries: SignoffEntryState[] = readSignoffRecords(p, node).map((r) => ({ ...r, state: r.fingerprint === fingerprint ? 'current' : 'outdated' }));
   const returns: ReturnEntryState[] = readReturnRecords(p, node).map((r) => ({ ...r, state: r.fingerprint === fingerprint ? 'open' : 'answered' }));
@@ -285,7 +291,7 @@ export function nodeSignoff(p: Profile, node: Record<string, unknown>, fileHashe
 export function buildSignoffEntry(p: Profile, node: Record<string, unknown>, person: { name: string; email: string }, date: Date | string, fileHashes?: Record<string, string>): Record<string, string> {
   const s = p.signoff;
   if (!s) throw new Error('The profile has no key "signoff".');
-  if (!takesSignoff(p, String(node[p.source.kind]))) throw new Error(`The kind "${String(node[p.source.kind])}" takes no sign-off.`);
+  if (!takesSignoff(p, nodeKind(p, node))) throw new Error(`The kind "${nodeKind(p, node)}" takes no sign-off.`);
   if (!person.name.trim() || !person.email.trim()) throw new Error('A sign-off needs the name and the email of the person.');
   const names = signoffEntryFields(s);
   return {
