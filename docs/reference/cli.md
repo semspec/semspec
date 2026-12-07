@@ -35,7 +35,7 @@ semspec check --graph <graph> --profile <profile> [--exclude <pattern>]... [--ch
 semspec check --workspace <file> [--changed <file>...] [--json] [--strict] [--baseline <file> | --write-baseline <file>]
 semspec signoff --graph <graph> --profile <profile> (--commit | --patch [--out <file>] | --list) [--exclude <pattern>]...
 semspec signoff --workspace <file> (--commit | --patch [--out <file>] | --list)
-semspec init [--dir <folder>]
+semspec init [--dir <folder>] [--starter requirements|domain-model]
 semspec schema --profile <profile> --out <dir>
 semspec export --graph <graph> --profile <profile> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
 semspec export --workspace <file> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
@@ -131,13 +131,15 @@ Use exactly 1 of `--commit`, `--patch` and `--list`. The commit uses the git ide
 
 ## Init
 
-`semspec init [--dir <folder>]` writes a starter into the folder `--dir`. The default is the current folder.
+`semspec init [--dir <folder>] [--starter requirements|domain-model]` writes a starter into the folder `--dir`. The default is the current folder. The option `--starter` picks the starter. The default is `requirements`.
 
 | File | Content |
 | --- | --- |
 | `requirements/profile.yaml` | The starter profile of a requirements graph. |
 | `requirements/graph/<kind>/<id>.yaml` | 1 example node for each kind of the profile that has files: a product, a feature, a capability, a requirement and a decision. The requirement holds acceptance conditions, and each condition holds its tests. |
 | `requirements/schemas/<kind>.schema.json` | The JSON Schema of each kind, as `semspec schema` writes it. |
+
+The starter `domain-model` writes the example `examples/domain-model` instead: `workspace.yaml`, the profile and the graph folder of the requirements in `requirements/`, the profile and the graph folder of the domain model in `model/`, and the schemas of both profiles in the folders `schemas` next to the profiles. The files pass `semspec check --workspace workspace.yaml --strict` at once. See [Model views](../guide/model-views.md).
 
 The command lists each file that it writes. It writes no file that exists already: it stops, names each file that exists, and writes nothing. The files pass `semspec check` at once. The command exits with 0, with 1 when a file exists or cannot be written, and with 2 for a wrong use. See [Getting started](../guide/getting-started.md#start-a-new-graph).
 

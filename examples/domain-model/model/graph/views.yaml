@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- id: rm-open-orders
+  kind: read-model
+  title: Open orders
+  projectsFrom: [ev-order-placed, ev-order-paid, ev-order-shipped, ev-order-cancelled]
+  attributeFields:
+    - { fieldName: orderId, valueType: vt-uuid }
+    - { fieldName: customerId, valueType: vt-uuid }
+    - { fieldName: total, valueType: vt-money }
+- id: rm-order-status
+  kind: read-model
+  title: Order status
+  projectsFrom: [ev-order-placed, ev-order-paid, ev-items-packed, ev-order-shipped, ev-order-cancelled]
+  attributeFields:
+    - { fieldName: orderId, valueType: vt-uuid }
+    - { fieldName: status, valueType: vt-text }
+    - { fieldName: total, valueType: vt-money }

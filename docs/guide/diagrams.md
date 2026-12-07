@@ -4,7 +4,7 @@ kind: guide
 title: Diagrams
 description: Declare a state diagram or an event model of a part of the graph in the profile, see it in the details panel and the Graph view, and put the same text in a Markdown spec.
 order: 19
-related: [profile, specs, mcp, gates]
+related: [profile, specs, mcp, gates, model-views]
 documents: [cap-views, req-mermaid-views, req-state-diagram, req-event-model, dec-mermaid-renderer]
 ---
 Some parts of a model read best as a diagram. A state machine is a drawing of states and transitions. An event model is a timeline of screens, commands, events and views.
@@ -203,3 +203,5 @@ The section holds the Mermaid text in a fenced `mermaid` block. A code host draw
 The tool `get` of a node that owns a diagram lists its diagrams in the answer. Each entry has `id`, `label`, `type` and `mermaid`, the Mermaid text. An entry with a problem also has `problems`. See [MCP server](../reference/mcp.md).
 
 The page, the spec section and the MCP server use the same function of the core, so they show the same text.
+
+See [Model views](model-views.md) for a domain model with a state diagram for each owner and an event model for each flow.

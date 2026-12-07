@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+# A workspace of 2 graphs about 1 small shop: its requirements and its domain model.
+# The domain model has its own view next to the requirements.
+title: Shop workspace
+graphs:
+  - { id: req, label: Requirements, graph: requirements/graph, profile: requirements/profile.yaml }
+  - { id: model, label: Domain model, graph: model/graph, profile: model/profile.yaml }
+views:
+  - { id: req, label: Requirements, graph: req }
+  - id: model
+    label: Domain model
+    graph: model
+    layout: { default: layered }

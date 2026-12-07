@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- id: cmd-place-order
+  kind: domain-command
+  title: Place order
+  summary: "The customer sends the cart as an order."
+  ofAggregate: [agg-order]
+  payloadFields:
+    - { fieldName: orderId, valueType: vt-uuid }
+    - { fieldName: customerId, valueType: vt-uuid }
+    - { fieldName: lines, valueType: vt-order-line }
+    - { fieldName: total, valueType: vt-money }
+  metaFields:
+    - { fieldName: requestedAt, valueType: vt-timestamp }
+- id: cmd-mark-paid
+  kind: domain-command
+  title: Mark order paid
+  summary: "A rule of the shop sends this command when the payment is captured."
+  ofAggregate: [agg-order]
+  payloadFields:
+    - { fieldName: orderId, valueType: vt-uuid }
+    - { fieldName: paymentId, valueType: vt-uuid }
+  metaFields:
+    - { fieldName: requestedAt, valueType: vt-timestamp }
+- id: cmd-pack-items
+  kind: domain-command
+  title: Pack items
+  ofAggregate: [agg-order]
+  payloadFields:
+    - { fieldName: orderId, valueType: vt-uuid }
+  metaFields:
+    - { fieldName: requestedAt, valueType: vt-timestamp }
+- id: cmd-ship-order
+  kind: domain-command
+  title: Ship order
+  ofAggregate: [agg-order]
+  payloadFields:
+    - { fieldName: orderId, valueType: vt-uuid }
+    - { fieldName: trackingCode, valueType: vt-text }
+  metaFields:
+    - { fieldName: requestedAt, valueType: vt-timestamp }
+- id: cmd-cancel-order
+  kind: domain-command
+  title: Cancel order
+  ofAggregate: [agg-order]
+  payloadFields:
+    - { fieldName: orderId, valueType: vt-uuid }
+    - { fieldName: reason, valueType: vt-text }
+  metaFields:
+    - { fieldName: requestedAt, valueType: vt-timestamp }
+- id: cmd-capture-payment
+  kind: domain-command
+  title: Capture payment
+  ofAggregate: [agg-payment]
+  payloadFields:
+    - { fieldName: paymentId, valueType: vt-uuid }
+    - { fieldName: orderId, valueType: vt-uuid }
+    - { fieldName: amount, valueType: vt-money }
+  metaFields:
+    - { fieldName: requestedAt, valueType: vt-timestamp }
