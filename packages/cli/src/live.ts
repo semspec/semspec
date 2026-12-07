@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 // The live mode of serve: a watcher of the input files and a channel of Server-Sent Events to the open pages.
-import { existsSync, statSync, watch, type FSWatcher } from 'node:fs';
+import { existsSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs';
 import type { ServerResponse } from 'node:http';
-import { basename, dirname } from 'node:path';
+import { basename, dirname, sep } from 'node:path';
 
 // A burst of changes within this time gives 1 call of `onChange`.
 export const DEBOUNCE_MS = 100;
@@ -45,12 +45,27 @@ const keyOf = (t: Target) => {
   return `${t.dir}\0${t.recursive}\0${t.only ?? ''}\0${ino}`;
 };
 
+// The real path of a folder on the disk, or `undefined` when the folder does not exist.
+function realPath(dir: string): string | undefined {
+  try {
+    return realpathSync(dir);
+  } catch {
+    return undefined;
+  }
+}
+
+// True when `dir` is `root` or lies inside `root`. The check uses a separator boundary, so `graph-old` is not inside `graph`.
+const isInside = (dir: string, root: string) => dir === root || dir.startsWith(root.endsWith(sep) ? root : root + sep);
+
 // Watches the paths that `paths` returns, and calls `onChange` once after a burst of changes.
 // After a change, the function reads the list again, so a folder that a restage replaced is watched again.
 // `rewatch` reads the list on demand.
+// On macOS, all directory watchers of the process share 1 event stream. Each open or close of a directory watcher restarts that stream, and an event in the gap is lost for every watcher.
+// So the function keeps the set of directory watchers as stable as it can: a watcher that stays in the list stays open, and a file inside a folder with a recursive watch gets no watcher of its own.
+// A new target still opens a watcher. A save in the short gap after that can give no event.
 export function watchFiles(paths: () => string[], onChange: () => void, delay = DEBOUNCE_MS): { rewatch: () => void; close: () => void } {
-  // One watcher for each target, by key.
-  const watchers = new Map<string, FSWatcher>();
+  // One watcher for each target, by key. `recursive` tells if the watcher opened as a recursive watch.
+  const watchers = new Map<string, { w: FSWatcher; recursive: boolean }>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
 
@@ -64,6 +79,36 @@ export function watchFiles(paths: () => string[], onChange: () => void, delay = 
     }, delay);
   };
 
+  // Opens the watcher of a target, or does nothing when the target has one. A recursive watch that fails falls back to a plain watch of the top folder.
+  const ensure = (key: string, t: Target) => {
+    if (watchers.has(key)) return;
+    const open = (recursive: boolean) => watch(t.dir, { recursive }, trigger(t.only));
+    let w: FSWatcher;
+    let recursive = t.recursive;
+    try {
+      w = open(t.recursive);
+    } catch {
+      try {
+        // A platform with no recursive watch watches the top folder only.
+        recursive = false;
+        w = open(false);
+      } catch {
+        return;
+      }
+    }
+    w.on('error', () => {
+      // Node closes a failed watcher. The next `rebuild` opens a new one for this target.
+      w.close();
+      if (watchers.get(key)?.w === w) watchers.delete(key);
+    });
+    watchers.set(key, { w, recursive });
+  };
+
+  const drop = (key: string) => {
+    watchers.get(key)?.w.close();
+    watchers.delete(key);
+  };
+
   const rebuild = () => {
     const targets = new Map<string, Target>();
     for (const p of paths()) {
@@ -71,31 +116,21 @@ export function watchFiles(paths: () => string[], onChange: () => void, delay = 
       targets.set(keyOf(t), t);
     }
     // A target that stays keeps its watcher. A new watcher is not armed at once on some platforms, so a save right after would be missed.
-    for (const [key, w] of watchers) {
-      if (targets.has(key)) continue;
-      w.close();
-      watchers.delete(key);
+    for (const key of [...watchers.keys()]) if (!targets.has(key)) drop(key);
+    // Folders first: a file inside a folder that is open as a recursive watch needs no watcher.
+    for (const [key, t] of targets) if (t.recursive) ensure(key, t);
+    const covering: string[] = [];
+    for (const [key, t] of targets) {
+      const real = t.recursive && watchers.get(key)?.recursive ? realPath(t.dir) : undefined;
+      if (real !== undefined) covering.push(real);
     }
     for (const [key, t] of targets) {
-      if (watchers.has(key)) continue;
-      const open = (recursive: boolean) => watch(t.dir, { recursive }, trigger(t.only));
-      let w: FSWatcher;
-      try {
-        w = open(t.recursive);
-      } catch {
-        try {
-          // A platform with no recursive watch watches the top folder only.
-          w = open(false);
-        } catch {
-          continue;
-        }
-      }
-      w.on('error', () => {
-        // Node closes a failed watcher. The next `rebuild` opens a new one for this target.
-        w.close();
-        if (watchers.get(key) === w) watchers.delete(key);
-      });
-      watchers.set(key, w);
+      if (t.recursive) continue;
+      // A folder that fell back to a plain watch covers no sub folder, so its files keep their watchers.
+      // The real path of the folder: a recursive watch does not report a change below a link to a folder outside its tree.
+      const real = realPath(t.dir);
+      if (real !== undefined && covering.some((root) => isInside(real, root))) drop(key);
+      else ensure(key, t);
     }
   };
 
@@ -108,7 +143,7 @@ export function watchFiles(paths: () => string[], onChange: () => void, delay = 
     close: () => {
       closed = true;
       clearTimeout(timer);
-      watchers.forEach((w) => w.close());
+      watchers.forEach(({ w }) => w.close());
       watchers.clear();
     },
   };
