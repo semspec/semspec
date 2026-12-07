@@ -61,3 +61,5 @@ questions:
   - { q: keep the reason of a choice next to the nodes it concerns, expect: [req-decision-record] }
   - { q: what does my pull request touch in the graph, expect: [cap-change-report, req-graph-diff] }
   - { q: colour what is new since the last release, expect: [req-graph-diff-view] }
+  - { q: serve watches the files and pushes a reload to each open page, expect: [req-serve-live] }
+  - { q: derive the verification of a condition from fresh test reports, expect: [req-test-record] }
