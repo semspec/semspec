@@ -39,6 +39,8 @@ GPL, LGPL, AGPL and EPL are not allowed anywhere. For an SPDX expression with OR
 
 Run `npm run licences` to check the installed packages. The check also runs in CI.
 
+`npm run build` writes `THIRD-PARTY-NOTICES.txt`. The file holds the licence text of each package that the build inlines into the CLI bundle or the page. The root package ships it. A package that ships no licence file takes its text from `scripts/licence-texts`. A published package other than the root holds only the notice of the project in its `NOTICE`.
+
 ## Checks
 
 Run `npm run typecheck` and `npm test` before you open a pull request.

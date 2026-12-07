@@ -113,15 +113,40 @@ acceptance:
         file: test/npm-release.test.ts
         name: "runs the publish jobs one after another in a group with a fixed name, and plans inside the job"
   - id: tarball
-    text: "The tarball of each public package holds LICENSE, NOTICE, README.md, package.json and the build output, and holds no source of the tests. The LICENSE and NOTICE files of each package are equal to the files of the repository."
+    text: "The tarball of each public package holds LICENSE, NOTICE, README.md, package.json and the build output, and holds no source of the tests. The LICENSE of each package is equal to the LICENSE of the repository. The NOTICE of each package holds the notice of the project and a notice for each third-party work that the package ships, and no other notice."
     status: verified
     tests:
       - type: unit
         file: test/npm-release.test.ts
-        name: "holds a LICENSE and a NOTICE that equal the files of the repository"
+        name: "holds the LICENSE of the repository and a NOTICE with the notice of the project and no third-party notice, in each package but the root"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "holds in the root package the NOTICE with the notice of the project and of shadcn/ui, and the file THIRD-PARTY-NOTICES.txt"
       - type: unit
         file: test/npm-release.test.ts
         name: "lists LICENSE, NOTICE, README.md, package.json and the build output, and no source of the tests"
+  - id: third-party
+    text: "The root package ships THIRD-PARTY-NOTICES.txt. The file has 1 entry for each third-party package that the build inlines into the command line tool or the page: its name, its version, its licence, the text of its licence file, and the text of its NOTICE file when it has one. A package that ships no licence file takes its licence text from a file of the repository that names the source of the text and the licence of the package. The build fails when a licence text is missing, and when such a file names a package that the build does not inline or that ships its own licence file. A test of the packed tarball fails when an inlined package has no entry."
+    status: verified
+    tests:
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "has an entry with the name, the version, the licence and the licence text of each package that the build inlines"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "finds an inlined package that has no entry"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "fails to write the file when an inlined package has no licence file, and names the package"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "writes an entry with the licence text and the NOTICE text of each inlined package, sorted by name"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "takes the licence text of a package that ships no licence file from the licence texts of the repository, and names the source"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "fails to write the file when the licence texts name a package that is not inlined, a package with its own licence file, another licence or a missing text file"
   - id: install
     text: "The packed public packages install from their tarballs into an empty project, with no link to the workspace, and the command semspec runs there and loads a plugin package."
     status: verified
