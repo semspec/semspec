@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- key: rec-submitted
+  type: review-record
+  label: Report submitted
+  ofDocClass: [dc-report]
+  producedBy: [act-submit]
+  carriedSlots:
+    - { slotName: docId, shapeRef: sh-doc-id }
+    - { slotName: author, shapeRef: sh-person-id }
+- key: rec-approved
+  type: review-record
+  label: Report approved
+  ofDocClass: [dc-report]
+  producedBy: [act-approve]
+  carriedSlots:
+    - { slotName: docId, shapeRef: sh-doc-id }
+    - { slotName: reviewer, shapeRef: sh-person-id }
+- key: rec-returned
+  type: review-record
+  label: Report returned
+  ofDocClass: [dc-report]
+  producedBy: [act-request-changes]
+  carriedSlots:
+    - { slotName: docId, shapeRef: sh-doc-id }
+    - { slotName: summary, shapeRef: sh-note }
+# A timer writes this record. No action produces it.
+- key: rec-overdue
+  type: review-record
+  label: Review overdue
+  about: "The review takes longer than the agreed time. A timer writes this record."
+  ofDocClass: [dc-report]
+  carriedSlots:
+    - { slotName: docId, shapeRef: sh-doc-id }
+    - { slotName: dueAt, shapeRef: sh-timestamp }

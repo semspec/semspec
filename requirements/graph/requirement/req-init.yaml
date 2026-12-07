@@ -1,8 +1,6 @@
 id: req-init
 kind: requirement
 title: Start a project with a starter profile
-state: draft
-priority: next
 statement: "The command semspec init writes a starter profile and a graph folder, so a new project starts with files that pass the check."
 capabilities:
   - cap-read-folder
@@ -25,8 +23,26 @@ acceptance:
         name: ships the starter files in the package
   - id: choose
     text: "A flag picks the starter: a requirements graph, or the domain model example of req-model-view-example."
-    status: partial
-    note: "The domain model example is not built yet."
+    status: verified
+    tests:
+      - type: unit
+        file: test/init.test.ts
+        name: writes the starter domain-model with the example workspace, both graphs and both profiles, and the schemas
+      - type: unit
+        file: test/init.test.ts
+        name: writes the starter domain-model so that the strict check of the workspace passes at once
+      - type: unit
+        file: test/init.test.ts
+        name: writes no file of the starter domain-model when a file exists already
+      - type: unit
+        file: test/init.test.ts
+        name: writes the starter requirements without --starter and with --starter requirements, and refuses another starter
+      - type: unit
+        file: test/init.test.ts
+        name: writes the starter domain-model with the built command line tool, from the folder examples of the package
+      - type: unit
+        file: test/init.test.ts
+        name: ships the examples in the package
   - id: safe
     text: "semspec init writes no file that exists already, and it lists each file that it writes."
     status: verified

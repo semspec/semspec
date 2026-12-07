@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- { id: vt-uuid, kind: value-type, title: UUID, summary: "The identity of an order, a customer or a payment.", representation: "text, 8-4-4-4-12 hexadecimal digits", definedBy: RFC 9562 }
+- { id: vt-timestamp, kind: value-type, title: Timestamp, representation: "text, date and time with offset", definedBy: ISO 8601 }
+- { id: vt-text, kind: value-type, title: Text, representation: "text, up to 500 characters" }
+- { id: vt-decimal, kind: value-type, title: Decimal, representation: "text, decimal number with 2 digits after the point" }
+- { id: vt-currency, kind: value-type, title: Currency code, representation: "code list: EUR, USD, GBP", definedBy: ISO 4217 }
+- { id: vt-sku, kind: value-type, title: SKU, representation: "text, 3 capital letters, a dash and 4 digits", definedBy: "Shop extension: the SKU scheme" }
+- { id: vt-quantity, kind: value-type, title: Quantity, representation: "whole number from 1 to 99" }
+- id: vt-money
+  kind: value-type
+  title: Money
+  summary: "An amount in 1 currency."
+  memberFields:
+    - { fieldName: amount, valueType: vt-decimal }
+    - { fieldName: currency, valueType: vt-currency }
+- id: vt-order-line
+  kind: value-type
+  title: Order line
+  memberFields:
+    - { fieldName: sku, valueType: vt-sku }
+    - { fieldName: quantity, valueType: vt-quantity }
+    - { fieldName: price, valueType: vt-money }

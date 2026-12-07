@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+# The profile of the requirements of a small shop. This example is invented.
+# A requirement names the nodes of the domain model that it concerns in the field touchesModel.
+project: Shop requirements
+source: { nodes: nodes, id: id, kind: kind }
+fields:
+  title: [title]
+  statement: [statement]
+  idPrefixPattern: "^[a-z]+-"
+lifecycle: { field: maturity, fallback: stable }
+kinds:
+  - { id: feature, label: Feature, plural: features, prefix: feat-, role: hierarchy, color: { light: "#1971c2", dark: "#74c0fc" }, chips: [members] }
+  - { id: requirement, label: Requirement, plural: requirements, prefix: req-, role: hierarchy, diagramPrefix: false, parents: [[inFeature]], color: { light: "#d9480f", dark: "#ffa94d" }, chips: [coverage] }
+  - { id: condition, label: Condition, plural: conditions, role: part, color: { light: "#c2255c", dark: "#f783ac" }, chips: [] }
+edges:
+  inFeature: { labels: [In feature, Contains], down: true }
+  condition: { labels: [Condition of, Has condition], down: true }
+parts:
+  - { kind: condition, owner: requirement, field: acceptance, id: id, text: text, edge: condition, sectionTitle: Acceptance }
+# A cross link is not an edge. The field names nodes of the graph model of the workspace.
+crossLinks:
+  - { field: touchesModel, graph: model, label: Concerns in the domain model }
+gates:
+  fail: [unresolved-link, broken-cross-link]
+facets: { groupKind: feature, groupLabel: Feature }
+entry: { kind: feature, childKind: requirement, title: Pick a feature, countLabel: requirements }
+groups: { hierarchy: Requirement tree }
+details:
+  statementTitle: { condition: Acceptance condition, default: Statement }

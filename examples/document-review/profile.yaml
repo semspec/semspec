@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+# The profile of the life of a document in a review process. This example is invented.
+# It checks the same things as the profile of the shop example, with other kinds, fields, edges and properties.
+project: Document review
+source: { nodes: items, id: key, kind: type }
+fields:
+  title: [label]
+  statement: [about]
+  idPrefixPattern: "^[a-z]+-"
+lifecycle: { field: lastChanged, fallback: current }
+kinds:
+  # The owner of a state machine. The stages, the actions and the records sit below it.
+  - { id: doc-class, label: Document class, plural: document classes, prefix: dc-, role: hierarchy, shape: subroutine, color: { light: "#2b8a3e", dark: "#69db7c" }, chips: [members] }
+  - { id: review-stage, label: Stage, plural: stages, prefix: sg-, role: hierarchy, shape: rounded, parents: [[ofDocClass]], color: { light: "#1c7ed6", dark: "#74c0fc" }, chips: [] }
+  - { id: review-action, label: Action, plural: actions, prefix: act-, role: hierarchy, parents: [[ofDocClass]], color: { light: "#5f3dc4", dark: "#b197fc" }, chips: [] }
+  - { id: review-record, label: Record, plural: records, prefix: rec-, role: hierarchy, shape: stadium, parents: [[ofDocClass]], color: { light: "#e8590c", dark: "#ffa94d" }, chips: [] }
+  - { id: reviewer-screen, label: Reviewer screen, plural: reviewer screens, prefix: rv-, role: linked, shape: parallelogram, color: { light: "#0b7285", dark: "#66d9e8" }, chips: [] }
+  - { id: review-scenario, label: Scenario, plural: scenarios, prefix: sc-, role: hierarchy, shape: hexagon, color: { light: "#c2255c", dark: "#f783ac" }, chips: [] }
+  - { id: data-shape, label: Data shape, plural: data shapes, prefix: sh-, role: linked, shape: box, color: { light: "#495057", dark: "#adb5bd" }, chips: [] }
+edges:
+  ofDocClass: { labels: [Part of, Has part], down: true }
+  # A move between 2 stages. The property byAction names the action that causes the move.
+  movesTo:
+    labels: [Moves to, Entered from]
+    properties: { byAction: { type: string, required: true } }
+  insideStage: { labels: [Inside stage, Has inner stage] }
+  producedBy: { labels: [Produced by, Produces] }
+  offersAction: { labels: [Offers, Offered on] }
+  # Each slot of an action, of a record and of a composite shape names a shape. The note of the edge is the slot name.
+  carriedSlots: { labels: [Slot shape, Used in slots] }
+  memberSlots: { labels: [Member shape, Used as member] }
+links: [insideStage, producedBy, offersAction]
+refs:
+  - { field: movesTo, target: toStage, note: moveNote }
+  - { field: carriedSlots, target: shapeRef, note: slotName }
+  - { field: memberSlots, target: shapeRef, note: slotName }
+rules:
+  - id: one-opening
+    type: count
+    select: { kind: review-stage, owner: doc-class }
+    where: { name: isOpening, value: "yes" }
+    exactly: 1
+    message: Mark exactly 1 stage of a document class as opening.
+  - id: all-reachable
+    type: reachable
+    select: { kind: review-stage, owner: doc-class }
+    start: { name: isOpening, value: "yes" }
+    edges: [movesTo, insideStage]
+    message: Add a move into the stage, or into 1 of its inner stages.
+  - id: closing-ends
+    type: no-out
+    select: { kind: review-stage, owner: doc-class }
+    where: { name: isClosing, value: "yes" }
+    edges: [movesTo]
+    message: A closing stage has no move.
+  - id: move-owner
+    type: same-owner
+    select: { kind: review-stage, owner: doc-class }
+    edge: movesTo
+    property: byAction
+    message: Use a target stage and an action of the same document class.
+  - id: inside-owner
+    type: same-owner
+    select: { kind: review-stage, owner: doc-class }
+    edge: insideStage
+    message: Put a stage inside a stage of the same document class.
+  - id: record-matches-action
+    type: equal
+    select: { kind: review-record }
+    edge: producedBy
+    field: carriedSlots
+    key: slotName
+    message: Give the record the same slots as the action that produces it.
+  - id: action-slot-shape
+    type: target-kind
+    select: { kind: review-action }
+    field: carriedSlots
+    key: shapeRef
+    targetKind: data-shape
+  - id: record-slot-shape
+    type: target-kind
+    select: { kind: review-record }
+    field: carriedSlots
+    key: shapeRef
+    targetKind: data-shape
+  - id: member-shape
+    type: target-kind
+    select: { kind: data-shape }
+    field: memberSlots
+    key: shapeRef
+    targetKind: data-shape
+  - id: shape-form
+    type: one-of
+    select: { kind: data-shape }
+    fields: [memberSlots, valueForm]
+    message: Give a shape either memberSlots or a valueForm, not both and not none.
+diagrams:
+  - id: class-stages
+    label: Stages of a document
+    type: state
+    owner: doc-class
+    state: { kind: review-stage, edge: movesTo, label: byAction, start: isOpening, end: isClosing, parent: insideStage }
+  - id: scenario-beats
+    label: Review scenario
+    type: eventmodeling
+    owner: review-scenario
+    eventmodeling:
+      steps: beats
+      node: beatNode
+      data: exampleBody
+      lanes: { reviewer-screen: ui, review-action: command, review-record: event }
+      fields: { list: carriedSlots, name: slotName, type: shapeRef }
+gates:
+  fail:
+    - unresolved-link
+    - bad-step
+    - one-opening
+    - all-reachable
+    - closing-ends
+    - move-owner
+    - inside-owner
+    - record-matches-action
+    - action-slot-shape
+    - record-slot-shape
+    - member-shape
+    - shape-form
+facets: { groupKind: doc-class, groupLabel: Document class }
+entry: { kind: doc-class, childKind: review-stage, title: Pick a document class, countLabel: stages }
+groups: { hierarchy: Review tree }
+details:
+  properties:
+    - { label: Opening stage, field: isOpening }
+    - { label: Closing stage, field: isClosing }
+    - { label: Value form, field: valueForm }
+    - { label: Standard, field: standardName }
+  statementTitle: { default: Description }

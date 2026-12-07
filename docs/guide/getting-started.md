@@ -20,7 +20,7 @@ The install builds the tool. The lockfile keeps the commit. It needs Node 22.23.
 ## Start a new graph
 
 ```
-semspec init [--dir <folder>]
+semspec init [--dir <folder>] [--starter requirements|domain-model]
 ```
 
 The command writes a starter profile, a graph folder with 1 example node of each kind, and the JSON Schema of each kind into `requirements/` of the folder. The default folder is the current folder. It lists each file that it writes. It writes no file that exists already: it names the file that exists, and it writes nothing.
@@ -32,6 +32,8 @@ semspec check --graph requirements/graph --profile requirements/profile.yaml
 ```
 
 Change the names, the colours and the example nodes to fit your project. The schemas let an editor check the YAML files. Each example file names its schema in its first line.
+
+The option `--starter domain-model` writes a workspace with a requirements graph and a domain model with its own view, rules and diagrams. See [Model views](model-views.md).
 
 ## First use
 

@@ -30,7 +30,7 @@
 //   semspec --version | -v
 //   semspec version --json
 //   semspec schema --profile <file> --out <dir>
-//   semspec init [--dir <folder>]
+//   semspec init [--dir <folder>] [--starter requirements|domain-model]
 //   semspec export --graph <file> --profile <file> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
 //   semspec export --workspace <file> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
 // A graph is a JSON file, a YAML file, or a folder of YAML files. A profile is a JSON or YAML file.
@@ -109,7 +109,7 @@ Usage:
   semspec test-record --profile <file> --phase begin [--junit <report-path>]...
   semspec test-record --profile <file> --phase collect
   semspec schema --profile <file> --out <dir>
-  semspec init [--dir <folder>]
+  semspec init [--dir <folder>] [--starter requirements|domain-model]
   semspec --version | -v
   semspec version --json
   semspec export --graph <file> --profile <file> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
@@ -137,7 +137,7 @@ The diff command reports the nodes and conditions that the graph adds, changes o
 The spec command fills the marked sections of Markdown templates from the graph. See docs/guide/specs.md.
 The signoff command commits the pending decisions of a review as 1 signed git commit, writes them as a patch, or lists them. It makes no decision. See docs/guide/signoff.md.
 The schema command writes 1 JSON Schema for each kind of the profile. See docs/reference/schemas.md.
-The init command writes a starter profile, a graph folder with 1 example node of each kind and the JSON Schema of each kind. It writes no file that exists already. See docs/guide/getting-started.md.
+The init command writes a starter profile, a graph folder with 1 example node of each kind and the JSON Schema of each kind. With --starter domain-model it writes a workspace with a requirements graph and a domain model. It writes no file that exists already. See docs/guide/getting-started.md.
 The export command writes the graph as RDF (turtle, jsonld), as SHACL shapes (shacl) or as a Cypher script (cypher).
 With --workspace, it writes all graphs into 1 file. See docs/reference/export.md.`;
 

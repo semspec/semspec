@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- { id: scr-cart, kind: ui-screen, title: Cart, summary: "The customer reviews the lines and places the order.", sendsCommand: [cmd-place-order] }
+- { id: scr-order-status, kind: ui-screen, title: Order status page, showsModel: [rm-order-status], sendsCommand: [cmd-cancel-order] }
+- { id: scr-packing-list, kind: ui-screen, title: Packing list, showsModel: [rm-open-orders], sendsCommand: [cmd-pack-items, cmd-ship-order] }

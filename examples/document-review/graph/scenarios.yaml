@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- key: sc-first-review
+  type: review-scenario
+  label: A report passes its first review
+  about: "An author submits a report. A reviewer approves it."
+  beats:
+    - { beatNode: rv-submit-form }
+    - beatNode: act-submit
+      exampleBody: { docId: "2026-0042", author: "p-017" }
+    - { beatNode: rec-submitted }
+    - { beatNode: rv-review-desk }
+    - beatNode: act-approve
+      exampleBody: { docId: "2026-0042", reviewer: "p-002" }
+    - { beatNode: rec-approved }

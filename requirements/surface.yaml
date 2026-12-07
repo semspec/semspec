@@ -41,6 +41,7 @@ cli-flag:
   "--check": req-spec-check
   "--changed": req-gate-check
   "--strict": req-gate-check
+  "--starter": req-init
   "--baseline": req-check-baseline
   "--write-baseline": req-check-baseline
   "--dir": req-init

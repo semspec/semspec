@@ -22,6 +22,7 @@
     "packages/app/dist",
     "packages/cli/dist",
     "packages/cli/starter",
+    "examples",
     "schema",
     "LICENSE",
     "NOTICE",
