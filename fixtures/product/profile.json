@@ -170,6 +170,24 @@
     "statementTitle": { "standard": "Quoted clause", "scenario": "Scenario", "default": "Summary" },
     "textSections": [{ "title": "Rationale", "field": "rationale" }],
     "taggedLists": [{ "title": "Basis", "field": "basis", "labels": { "law.region": "Region", "contract": "Contract" } }],
+    "optionSections": [
+      {
+        "title": "Rules",
+        "field": "rules",
+        "primary": "name",
+        "secondary": "statement",
+        "rows": [
+          { "label": "Team", "path": "owner.team" },
+          { "label": "Active", "path": "active" },
+          { "label": "Regions", "path": "regions" },
+          { "label": "Maximum", "path": "max" },
+          { "label": "Standard", "path": "basis.std" },
+          { "label": "Related", "path": "ref.other" },
+          { "label": "Limits", "path": "limits" },
+          { "label": "Missing", "path": "no.such.path" }
+        ]
+      }
+    ],
     "citations": [
       {
         "kind": "standard",

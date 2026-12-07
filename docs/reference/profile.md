@@ -41,6 +41,65 @@ The profile is a JSON or YAML object. See [`schema/profile.schema.json`](../../s
 
 A profile can also read a node from a Markdown page. See [Markdown pages as nodes](../guide/markdown-folder.md).
 
+## Option sections
+
+The key `details.optionSections` lists option sections. An option section shows a list field of a node as cards. Each object of the list is one card.
+
+| Key | Meaning |
+| --- | --- |
+| `title` | The title of the section. |
+| `field` | The field of the node that holds the list of objects. |
+| `primary` | The key of the object that gives the heading of the card. |
+| `secondary` | The key of the object that gives the text below the heading. An object with no value at this key gives no text line. |
+| `secondaryPrefix` | Optional. The text that comes before the secondary value. |
+| `kinds` | Optional. The kinds of node that show the section. Without `kinds`, the section shows for each node that has the list field. |
+| `rows` | Optional. The lines below the text. Each row has a `label` and a `path`. |
+
+A row reads a dotted path in the object, for example `owner.team`. A card shows 1 line for each row with a value, in the order of the rows: the label, then the value. A row with no value gives no line.
+
+The value of a row shows by its type:
+
+- A text or a number shows as it is.
+- A boolean shows Yes or No.
+- A list of texts shows its items, separated by a comma and a space.
+- Any other value shows as compact JSON.
+
+When a node of any graph of the workspace has the row value as its id, the line shows the title of that node and links to it. The active graph is searched first. A click selects a node of the same graph. A click on a node of another graph jumps to that graph.
+
+```yaml
+details:
+  optionSections:
+    - title: Steps
+      field: steps
+      primary: title
+      secondary: note
+      secondaryPrefix: "Note: "
+      kinds: [task]
+      rows:
+        - label: Owner
+          path: assigned.team
+        - label: Blocked
+          path: state.blocked
+        - label: Depends on
+          path: needs.task
+```
+
+With this profile, a `task` node can hold this list:
+
+```yaml
+steps:
+  - title: Review the draft
+    note: Read it twice.
+    assigned:
+      team: docs
+    state:
+      blocked: false
+    needs:
+      task: task-outline
+```
+
+The card shows the heading "Review the draft", the text "Note: Read it twice.", the line "Owner: docs" and the line "Blocked: No". When the node `task-outline` exists, the line "Depends on" shows its title as a link.
+
 ## External links
 
 The key `externalLinks` lists link specs. A spec turns fields of a node or of a check into a link to an outside tool, for example a story in a story tool or a run in CI.

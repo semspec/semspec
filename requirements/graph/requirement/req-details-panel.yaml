@@ -17,3 +17,108 @@ acceptance:
       - type: unit
         file: test/app/panels.test.tsx
         name: shows no section that the node lacks
+  - id: option-cards
+    text: "An option section shows each object of its list field as a card. The value of the primary key is the heading, and the value of the secondary key is the text below it. An object with no value at the secondary key gives no text line."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/option-sections.test.tsx
+        name: "shows each object of the list field as a card with the primary value as the heading"
+      - type: unit
+        file: test/app/option-sections.test.tsx
+        name: "shows the secondary value with its prefix and no text line for an object with no secondary value"
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "shows the primary value as the heading and the secondary value as the text"
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "gives no text line when the object has no secondary value"
+  - id: option-rows
+    text: "An option section can name rows. A row has a label and a dotted path in the object. A card shows 1 line for each row with a value, in the order of the rows: the label, then the value. A row with no value in the object gives no line."
+    status: verified
+    tests:
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "gives 1 line for each row with a value, in the order of the rows"
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "reads the value of a row at a dotted path and gives no line for a path with no value"
+      - type: unit
+        file: test/app/option-sections.test.tsx
+        name: "shows 1 line for each row with a value, in the order of the rows, and none for a row with no value"
+      - type: unit
+        file: test/app/option-sections.test.tsx
+        name: "shows the rows of the other fixture with its own keys"
+  - id: option-values
+    text: "A row value that is a text or a number shows as it is. A boolean shows Yes or No. A list of texts shows its items, separated by commas. Any other value shows as compact JSON."
+    status: verified
+    tests:
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "shows a text or a number as it is"
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "shows a boolean as Yes or No"
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "joins a list of texts with a comma and a space"
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "shows any other value as compact JSON"
+      - type: unit
+        file: test/app/option-sections.test.tsx
+        name: "shows a boolean as No and a list of texts joined with a comma"
+  - id: option-node-link
+    text: "When a node of any graph of the workspace has a row value as its id, the line shows the title of that node and links to it. A click selects a node of the same graph and jumps to a node of another graph."
+    status: verified
+    tests:
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "gives the node with its title when a node has the row value as its id"
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "gives the text as it is when no node has the row value as its id"
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "resolves no id for a value that is not a text or a number"
+      - type: unit
+        file: test/app/option-sections.test.tsx
+        name: "shows the title of a node of the same graph and selects the node"
+      - type: unit
+        file: test/app/option-sections.test.tsx
+        name: "shows the title of a node of another graph and jumps to the node"
+      - type: unit
+        file: test/app/option-sections.test.tsx
+        name: "shows the text as it is when no node of the workspace has it as its id"
+  - id: option-kinds
+    text: "An option section with a list of kinds shows only for a node of these kinds. An option section with no list of kinds shows for each node that has the list field."
+    status: verified
+    tests:
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "keeps a section with a list of kinds only for a node of these kinds"
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "keeps a section with no list of kinds for each node that has the list field"
+      - type: unit
+        file: test/app/option-sections.test.tsx
+        name: "shows a section with no list of kinds for each node that has the list field"
+      - type: unit
+        file: test/app/option-sections.test.tsx
+        name: "shows a section with a list of kinds only for a node of these kinds"
+  - id: option-schema
+    text: "The profile schema checks each key of an option section and its rows, and rejects an unknown key."
+    status: verified
+    tests:
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "accepts the option sections of the fixture profiles"
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "accepts kinds and rows with a label and a path"
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "rejects an unknown key inside an optionSections entry and inside a row"
+      - type: unit
+        file: test/option-sections.test.ts
+        name: "rejects a row with no path and a kinds value that is not a list of texts"
