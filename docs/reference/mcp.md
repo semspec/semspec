@@ -353,7 +353,7 @@ Checks 1 new node as if it were added to the graph. The tool writes nothing.
 | `node` | Required. The node as YAML or JSON text. |
 | `graph` | As above. |
 
-The tool checks the node against the JSON Schema of its kind. It also checks the graph rules: unknown kind, duplicate id, link fields, vocabulary codes, edge constraints, edge properties and provenance rules. It reports only what the new node adds. The edge and provenance rules apply once the structure of the node is right. An unknown link target and an unknown status value are warnings. The tool also reports each finding of a rule of the profile that the new node adds. The finding is an error when `gates.fail` lists the rule id, and a warning if not. See [Rules](../guide/rules.md).
+The tool checks the node against the JSON Schema of its kind. It also checks the graph rules: unknown kind, duplicate id, link fields, vocabulary codes, edge constraints, edge properties and provenance rules. It reports only what the new node adds. The edge and provenance rules apply once the structure of the node is right. An unknown link target and an unknown status value are warnings. The tool also reports each finding of a rule of the profile that the new node adds. The finding is an error when `gates.fail` lists the rule id, and a warning if not. See [Rules](../guide/rules.md). A step of an event model that the new node adds, and that cannot be drawn, is an error when `gates.fail` lists `bad-step`, and a warning if not. See [Diagrams](../guide/diagrams.md).
 
 ```json
 {"graph":"req","valid":false,"errors":["The node/epics must be array"],"warnings":[]}

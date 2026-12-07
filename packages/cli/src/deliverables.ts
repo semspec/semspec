@@ -56,5 +56,10 @@ export function formatDeliverables(result: DeliverableReport, withGraph: boolean
     lines.push(...rules.map((f) => `${name(f.graph, f.node)}: ${f.message}`));
     lines.push(`${rules.length} finding(s) of rules.`);
   }
+  const steps = result.steps ?? [];
+  if (steps.length) {
+    lines.push(...steps.map((f) => `${name(f.graph, f.node)}: ${f.message}`));
+    lines.push(`${steps.length} step(s) of event models that cannot be drawn.`);
+  }
   return lines.join('\n');
 }

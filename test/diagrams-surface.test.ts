@@ -57,7 +57,7 @@ describe('req-mermaid-views: spec', () => {
   it('fills a section that names a diagram and a node with the Mermaid text in a fenced block, for 2 profiles and 2 diagram types', () => {
     for (const c of CASES) {
       const i = index(c.fixture);
-      const result = fill(i, section(`diagram=${c.diagram} node=${c.node}`));
+      const result = fill(i, section(`shape=diagram diagram=${c.diagram} node=${c.node}`));
       expect(result.findings.filter((f) => f.code === 'error')).toEqual([]);
       const text = result.files[0].text;
       const expected = diagramFence(diagramText(i, i.profile.diagrams!.find((d) => d.id === c.diagram)!, c.node)!);
@@ -72,7 +72,7 @@ describe('req-mermaid-views: spec', () => {
 
   it('closes the fence once, so the end marker stays a marker', () => {
     const i = index('orders', (g) => (g.items.find((n: any) => n.key === 'ph-new').label = '```\n<!-- semspec:end -->'));
-    const text = fill(i, section('diagram=order-states node=proc-order')).files[0].text;
+    const text = fill(i, section('shape=diagram diagram=order-states node=proc-order')).files[0].text;
     expect(text.match(/<!-- semspec:end -->/g)).toHaveLength(1);
     expect(text.match(/^```/gm)).toHaveLength(2);
     expect(fill(i, text).findings).toEqual([]);
@@ -80,13 +80,13 @@ describe('req-mermaid-views: spec', () => {
 
   it('refuses an unknown diagram, an unknown node, a node of another kind and a missing option', () => {
     const i = index('orders');
-    expect(errors(i, section('diagram=nothing node=proc-order'))[0]).toContain('Unknown diagram "nothing" in the graph "g". The diagrams are: order-states, checkout-events.');
-    expect(errors(i, section('diagram=order-states node=nothing'))[0]).toContain('Unknown node id "nothing"');
-    expect(errors(i, section('diagram=order-states node=flow-checkout'))[0]).toBe('The node "flow-checkout" has the kind "flow". The diagram "order-states" is for the kind "process".');
-    expect(errors(i, section('diagram=order-states'))).toEqual(['A section with the option diagram needs the option node.']);
-    expect(errors(i, section('node=proc-order'))).toEqual(['A section with the option node needs the option diagram.']);
-    expect(errors(i, section('diagram=order-states node=proc-order shape=tree'))[0]).toContain('The option "shape" has no effect in a section with the option diagram.');
-    expect(errors(i, section('diagram=order-states node=proc-order graph=zzz'))[0]).toContain('Unknown graph "zzz"');
+    expect(errors(i, section('shape=diagram diagram=nothing node=proc-order'))[0]).toContain('Unknown diagram "nothing" in the graph "g". The diagrams are: order-states, checkout-events.');
+    expect(errors(i, section('shape=diagram diagram=order-states node=nothing'))[0]).toContain('Unknown node id "nothing"');
+    expect(errors(i, section('shape=diagram diagram=order-states node=flow-checkout'))[0]).toBe('The node "flow-checkout" has the kind "flow". The diagram "order-states" is for the kind "process".');
+    expect(errors(i, section('shape=diagram diagram=order-states'))).toEqual(['A section with shape=diagram needs the option node.']);
+    expect(errors(i, section('shape=diagram node=proc-order'))).toEqual(['A section with shape=diagram needs the option diagram.']);
+    expect(errors(i, section('shape=diagram diagram=order-states node=proc-order kinds=phase'))[0]).toContain('The option "kinds" has no effect in a section with shape=diagram.');
+    expect(errors(i, section('shape=diagram diagram=order-states node=proc-order graph=zzz'))[0]).toContain('Unknown graph "zzz"');
   });
 
   it('checks the section like any other generated section with the check option', async () => {
@@ -95,7 +95,7 @@ describe('req-mermaid-views: spec', () => {
     const copy = join(dir, 'graph.json');
     writeFileSync(copy, readFileSync(graph, 'utf8'));
     const md = join(dir, 'spec.md');
-    writeFileSync(md, section('diagram=order-states node=proc-order'));
+    writeFileSync(md, section('shape=diagram diagram=order-states node=proc-order'));
     const args = ['--graph', copy, '--profile', profile];
     expect((await cli(['spec', ...args, md, '--check'])).code).toBe(1);
     expect((await cli(['spec', ...args, md])).code).toBe(0);
@@ -107,7 +107,7 @@ describe('req-mermaid-views: spec', () => {
     writeFileSync(copy, JSON.stringify(changed));
     const stale = await cli(['spec', ...args, md, '--check']);
     expect(stale.code).toBe(1);
-    expect(stale.out).toContain(`${md}:5: The section diagram=order-states node=proc-order at line 5 differs from the graph.`);
+    expect(stale.out).toContain(`${md}:5: The section shape=diagram diagram=order-states node=proc-order at line 5 differs from the graph.`);
     // A change of the text by hand makes the section stale too.
     expect((await cli(['spec', ...args, md])).code).toBe(0);
     writeFileSync(md, readFileSync(md, 'utf8').replace('state "Closed"', 'state "Edited"'));
@@ -141,7 +141,7 @@ describe('req-mermaid-views: one-text', () => {
       expect(json.diagrams).toEqual([{ id: 'review-states', label: 'Review stages', type: 'state', mermaid: expected }]);
       const none = JSON.parse(((await client.callTool({ name: 'get', arguments: { id: 'st-draft' } })) as { content: { text: string }[] }).content[0].text);
       expect(none.diagrams).toBeUndefined();
-      const md = fill(i, section('diagram=review-states node=wf-review')).files[0].text;
+      const md = fill(i, section('shape=diagram diagram=review-states node=wf-review')).files[0].text;
       expect(md).toContain(json.diagrams[0].mermaid);
     } finally {
       await client.close();

@@ -60,10 +60,10 @@ The marker `semspec:node` inserts 1 node into the text of the author. It takes `
 <!-- semspec:end -->
 ```
 
-A section marker can also hold the Mermaid text of a diagram of the profile key `diagrams`. Name the diagram with `diagram` and its owner node with `node`. The section holds the text in a fenced `mermaid` block, so a code host draws it. The section takes no option other than `graph`. See [Diagrams](diagrams.md).
+A section marker with `shape=diagram` holds the Mermaid text of a diagram of the profile key `diagrams`. Name the diagram with `diagram` and its owner node with `node`. The section holds the text in a fenced `mermaid` block, so a code host draws it. The section takes no option other than `graph`, `diagram` and `node`. In every other section, `diagram` and `node` keep their old meaning: they are the names of field filters, when the profile has such filters. A preset cannot give `shape=diagram`. See [Diagrams](diagrams.md).
 
 ```md
-<!-- semspec:section diagram=order-states node=proc-order -->
+<!-- semspec:section shape=diagram diagram=order-states node=proc-order -->
 <!-- semspec:end -->
 ```
 

@@ -166,10 +166,10 @@ semspec deliverables --workspace <file> [--in <graph>] [--scope <id>] [--kind <k
 | `--scope <id>` | Keep only the node and the nodes in its scope. |
 | `--kind <kind>` | Keep only nodes of this kind. The option can repeat. A comma separates several kinds. |
 | `--in <graph>` | With `--workspace`: report 1 graph. The default is all graphs. With `--scope`, the default is the first graph. |
-| `--json` | Print `{ "nodes", "findings" }` as 1 line of JSON. A finding has `graph`, `node`, `kind`, `title`, `deliverable`, `item` and `message`. When a rule of the profile has a finding for the nodes of the report, the line also has `rules`: a list of findings with `graph`, `rule`, `node`, `message` and the optional `edge` and `field`. |
+| `--json` | Print `{ "nodes", "findings" }` as 1 line of JSON. A finding has `graph`, `node`, `kind`, `title`, `deliverable`, `item` and `message`. When a rule of the profile has a finding for the nodes of the report, the line also has `rules`: a list of findings with `graph`, `rule`, `node`, `message` and the optional `edge` and `field`. When a step of an event model cannot be drawn, the line also has `steps`: a list of findings with `graph`, `node`, `diagram`, `step`, `problem`, `target` and `message`. |
 | `--exclude <pattern>` | As for `build`. |
 
-Each finding takes 1 line, `<node id>: <message>`. A workspace finding has the graph id before the node id. The findings of the rules of the profile follow, in the same form, and the line `<n> finding(s) of rules.` follows them. A summary line ends the output. The command exits with 0, or with 1 and a message on stderr when an input or an option is not valid. A missing deliverable does not change the exit code. To fail on it, list `missing-deliverable` in `gates.fail` and run `semspec check`.
+Each finding takes 1 line, `<node id>: <message>`. A workspace finding has the graph id before the node id. The findings of the rules of the profile follow, in the same form, and the line `<n> finding(s) of rules.` follows them. The steps of event models that cannot be drawn follow in the same form, with the line `<n> step(s) of event models that cannot be drawn.` A summary line ends the output. The command exits with 0, or with 1 and a message on stderr when an input or an option is not valid. A missing deliverable does not change the exit code. To fail on it, list `missing-deliverable` in `gates.fail` and run `semspec check`.
 
 ## Slice
 

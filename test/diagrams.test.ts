@@ -398,9 +398,9 @@ describe('req-event-model: check', () => {
   it('reports a step that names a node that does not exist and a step whose node has a kind with no lane', () => {
     const index = load('orders');
     expect(diagramFindings(index)).toEqual([
-      { node: 'flow-broken', message: 'Step 2 of "flow-broken" names the node "act-missing", which is not in the graph.' },
-      { node: 'flow-broken', message: 'Step 3 of "flow-broken" names the node "sig-pay-ok" of the kind "signal", which has no lane in the diagram "checkout-events".' },
-      { node: 'flow-broken', message: 'Step 4 of "flow-broken" names no node in the key "ref".' },
+      { node: 'flow-broken', diagram: 'checkout-events', step: 2, problem: 'missing-node', target: 'act-missing', message: 'Step 2 of "flow-broken" names the node "act-missing", which is not in the graph.' },
+      { node: 'flow-broken', diagram: 'checkout-events', step: 3, problem: 'no-lane', target: 'sig-pay-ok', message: 'Step 3 of "flow-broken" names the node "sig-pay-ok" of the kind "signal", which has no lane in the diagram "checkout-events".' },
+      { node: 'flow-broken', diagram: 'checkout-events', step: 4, problem: 'no-node', target: '', message: 'Step 4 of "flow-broken" names no node in the key "ref".' },
     ]);
     expect(diagramFindings(load('reviews'))).toEqual([]);
   });

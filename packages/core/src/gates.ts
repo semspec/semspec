@@ -2,7 +2,7 @@
 // Copyright 2026 The Semspec Authors
 // The gates of the check command: the gaps of a graph that its profile marks as failing.
 import { gapLists, type GraphIndex } from './agent.js';
-import { diagramFindings } from './diagrams.js';
+import { diagramFindings, stepFindingDetail } from './diagrams.js';
 import { ruleFindings, type RuleFinding } from './rules.js';
 import { signoffPerson } from './signoff.js';
 
@@ -43,7 +43,7 @@ export function gateFindings(graphs: GraphIndex[]): GateFinding[] {
       // The person and the date tell 2 out-of-date entries of 1 node apart.
       for (const e of n.signoff.entries) if (e.state === 'outdated') add('outdated-signoff', n.id, `The sign-off of ${signoffPerson(e)} is out of date. The ${n.kind} "${n.title}" changed after the sign-off.`, [e.email, e.name, e.date]);
     }
-    if (fail.has('bad-step')) diagramFindings(g.index).forEach((d) => add('bad-step', d.node, d.message, [d.message]));
+    if (fail.has('bad-step')) diagramFindings(g.index).forEach((d) => add('bad-step', d.node, d.message, stepFindingDetail(d)));
     ruleFindings(g.index.model).forEach((f) => add(f.rule, f.node, f.message, ruleDetail(f)));
   }
   return found;

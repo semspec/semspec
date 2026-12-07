@@ -5,7 +5,7 @@
 // Each answer is plain data. A list that exceeds the limit is cut, and `truncated` says by how much.
 import { nodeLinks } from './external-links.js';
 import { deliverableFindings, isSkipped, type DeliverableFinding } from './deliverables.js';
-import { nodeDiagrams } from './diagrams.js';
+import { diagramFindings, nodeDiagrams, stepFindingDetail, type DiagramFinding } from './diagrams.js';
 import { ruleFindings, type RuleFinding } from './rules.js';
 import { computeScope, statusOf } from './explore.js';
 import { buildModel, buildIndex } from './model.js';
@@ -515,6 +515,8 @@ export interface DeliverableReport {
   findings: DeliverableFinding[];
   // The findings of the rules of the profile for the nodes of the report. The key is missing when there is no finding.
   rules?: (RuleFinding & { graph: string })[];
+  // The steps of the event models that cannot be drawn, for the nodes of the report. The key is missing when there is no such step.
+  steps?: (DiagramFinding & { graph: string })[];
 }
 
 export interface DeliverableOptions {
@@ -532,6 +534,7 @@ export function deliverableReport(input: Model | GraphIndex[], options: Delivera
   const chosen = options.graph !== undefined || options.scope !== undefined ? [graphById(graphs, options.graph)] : graphs;
   const findings: DeliverableFinding[] = [];
   const rules: (RuleFinding & { graph: string })[] = [];
+  const steps: (DiagramFinding & { graph: string })[] = [];
   let nodes = 0;
   for (const g of chosen) {
     if (options.scope !== undefined) nodeById(g, options.scope);
@@ -548,8 +551,12 @@ export function deliverableReport(input: Model | GraphIndex[], options: Delivera
       const kind = g.index.byId.get(f.node)?.kind;
       if (inReport.has(f.node) && (!options.kinds?.length || (kind !== undefined && options.kinds.includes(kind)))) rules.push({ graph: g.id, ...f });
     }
+    for (const f of diagramFindings(g.index)) {
+      const kind = g.index.byId.get(f.node)?.kind;
+      if (inReport.has(f.node) && (!options.kinds?.length || (kind !== undefined && options.kinds.includes(kind)))) steps.push({ graph: g.id, ...f });
+    }
   }
-  return { nodes, findings, ...(rules.length ? { rules } : {}) };
+  return { nodes, findings, ...(rules.length ? { rules } : {}), ...(steps.length ? { steps } : {}) };
 }
 
 // ---------- validate ----------
@@ -613,6 +620,19 @@ export function validateNode(graph: Graph, profile: Profile, node: Record<string
       for (const f of now.filter((x) => fresh.includes(x.message))) (fail.has(f.rule) ? errors : warnings).push(f.message);
     } catch {
       // A graph that has no model gives no rule finding. The other checks report its errors.
+    }
+  }
+  // A step of an event model that the new node adds. The gate `bad-step` in `gates.fail` makes it an error, else it is a warning.
+  if (profile.diagrams?.some((d) => d.type === 'eventmodeling')) {
+    try {
+      const fail = new Set(profile.gates?.fail ?? []);
+      const key = (f: DiagramFinding) => `${f.node}\u0000${stepFindingDetail(f)}`;
+      const have = diagramFindings(buildIndex(buildModel(graph, profile)));
+      const now = diagramFindings(buildIndex(buildModel(grown, profile)));
+      const fresh = added(now.map(key), have.map(key));
+      for (const f of now.filter((x) => fresh.includes(key(x)))) (fail.has('bad-step') ? errors : warnings).push(f.message);
+    } catch {
+      // A graph that has no model gives no step finding. The other checks report its errors.
     }
   }
   const value = profile.status ? node[profile.status.field] : undefined;

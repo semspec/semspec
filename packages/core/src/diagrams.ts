@@ -23,14 +23,30 @@ export interface DiagramText {
   labels: Record<string, string>;
   // The problems of the map and the owner. An event model lists a step that it cannot draw.
   problems: string[];
+  // The same problems with their parts. The owner node is in `owner`.
+  issues: Omit<DiagramFinding, 'node'>[];
 }
+
+// The kinds of problem of an event model: a step names a node that is not in the graph, a step has no node key,
+// a step names a node whose kind has no lane, or the diagram leaves out the steps after the limit.
+export type StepProblemKind = 'missing-node' | 'no-node' | 'no-lane' | 'cut';
 
 // A problem of a step of an event model, as the check reports it.
 export interface DiagramFinding {
   // The id of the owner node.
   node: string;
+  // The id of the diagram.
+  diagram: string;
+  // The number of the step in the list, from 1.
+  step: number;
+  problem: StepProblemKind;
+  // The id that the step names, or an empty text when the step names none.
+  target: string;
   message: string;
 }
+
+// What tells the findings of 1 owner node apart: the diagram, the step, the kind of problem and the node that the step names.
+export const stepFindingDetail = (f: DiagramFinding): string[] => [f.diagram, String(f.step), f.problem, f.target ?? ''];
 
 // The most steps of an event model. The frame number has 3 digits.
 export const MAX_STEPS = 999;
@@ -159,7 +175,7 @@ function stateDiagram(index: Index, spec: DiagramSpec, owner: VNode): DiagramTex
     for (const s of here) if (isTrue(s.d[m.end])) relation(indent, `${stateId(s.id)} --> [*]`);
   };
   block(undefined, '  ');
-  return { id: spec.id, label: spec.label, type: spec.type, owner: owner.id, mermaid: lines.join('\n'), boxes, labels, problems: [] };
+  return { id: spec.id, label: spec.label, type: spec.type, owner: owner.id, mermaid: lines.join('\n'), boxes, labels, problems: [], issues: [] };
 }
 
 // ---------- event model ----------
@@ -206,7 +222,7 @@ function eventModel(index: Index, spec: DiagramSpec, owner: VNode): DiagramText 
   const m = spec.eventmodeling!;
   const name = safeIds('');
   const boxes: Record<string, string> = {};
-  const problems: string[] = [];
+  const issues: Omit<DiagramFinding, 'node'>[] = [];
   const frames: string[] = [];
   const blocks: string[] = [];
   const nodeData = new Map<string, string>();
@@ -219,16 +235,17 @@ function eventModel(index: Index, spec: DiagramSpec, owner: VNode): DiagramText 
     const key = typeof item === 'string' ? item : item && typeof item === 'object' ? (item as Record<string, unknown>)[m.node] : undefined;
     const target = typeof key === 'string' ? index.byId.get(key) : undefined;
     if (!target) {
-      problems.push(`${step} names ${typeof key === 'string' && key ? `the node "${key}", which is not in the graph` : `no node in the key "${m.node}"`}.`);
+      const named = typeof key === 'string' ? key : '';
+      issues.push({ diagram: spec.id, step: i + 1, problem: named ? 'missing-node' : 'no-node', target: named, message: `${step} names ${named ? `the node "${named}", which is not in the graph` : `no node in the key "${m.node}"`}.` });
       return;
     }
     const lane = Object.prototype.hasOwnProperty.call(m.lanes, target.kind) ? m.lanes[target.kind] : undefined;
     if (!lane) {
-      problems.push(`${step} names the node "${target.id}" of the kind "${target.kind}", which has no lane in the diagram "${spec.id}".`);
+      issues.push({ diagram: spec.id, step: i + 1, problem: 'no-lane', target: target.id, message: `${step} names the node "${target.id}" of the kind "${target.kind}", which has no lane in the diagram "${spec.id}".` });
       return;
     }
     if (frames.length >= MAX_STEPS) {
-      if (!cut) problems.push(`The diagram draws the first ${MAX_STEPS} steps. Step ${i + 1} and the steps after it are left out.`);
+      if (!cut) issues.push({ diagram: spec.id, step: i + 1, problem: 'cut', target: '', message: `The diagram draws the first ${MAX_STEPS} steps. Step ${i + 1} and the steps after it are left out.` });
       cut = true;
       return;
     }
@@ -255,7 +272,7 @@ function eventModel(index: Index, spec: DiagramSpec, owner: VNode): DiagramText 
   });
   // The text has no indent: the closing brace of a data block must stand in column 0.
   const mermaid = ['eventmodeling', ...frames, ...blocks].join('\n');
-  return { id: spec.id, label: spec.label, type: spec.type, owner: owner.id, mermaid, boxes, labels: {}, problems };
+  return { id: spec.id, label: spec.label, type: spec.type, owner: owner.id, mermaid, boxes, labels: {}, problems: issues.map((x) => x.message), issues };
 }
 
 // ---------- entry points ----------
@@ -282,7 +299,7 @@ export function diagramFindings(index: Index): DiagramFinding[] {
   const found: DiagramFinding[] = [];
   for (const spec of (index.profile.diagrams ?? []).filter((d) => d.type === 'eventmodeling')) {
     for (const n of index.model.nodes.filter((x) => x.kind === spec.owner)) {
-      for (const message of diagramText(index, spec, n.id)?.problems ?? []) found.push({ node: n.id, message });
+      for (const issue of diagramText(index, spec, n.id)?.issues ?? []) found.push({ node: n.id, ...issue });
     }
   }
   return found;

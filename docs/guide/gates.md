@@ -58,7 +58,7 @@ gates:
 | a rule id | A finding of a rule of the profile key `rules`. The rule id is the gate kind. Without this gate, the finding is a warning. See [Rules](rules.md). |
 | `bad-step` | A step of an event model that names a node that is not in the graph, or a node whose kind has no lane. See [Diagrams](diagrams.md). |
 
-These are the same gaps as the MCP tool `gaps`, except the rule findings and `bad-step`, which the MCP tool `validate` and `semspec deliverables` show. `semspec deliverables` lists the missing deliverables and the rule findings with no gate. In a workspace, each graph uses the `gates` of its own profile.
+These are the same gaps as the MCP tool `gaps`, except the rule findings and `bad-step`, which the MCP tool `validate` and `semspec deliverables` show. `semspec deliverables` lists the missing deliverables, the rule findings and the steps that cannot be drawn, with no gate. The MCP tool `validate` reports a `bad-step` finding that a proposed node adds as an error when `gates.fail` lists `bad-step`, and as a warning if not. In a workspace, each graph uses the `gates` of its own profile.
 
 ## The baseline
 

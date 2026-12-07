@@ -165,7 +165,7 @@ gates:
   fail: [bad-step]
 ```
 
-See [Gates](gates.md).
+`semspec deliverables` lists these steps with no gate. The MCP tool `validate` reports a step that a proposed flow node adds as an error when `gates.fail` lists `bad-step`, and as a warning if not. See [Gates](gates.md).
 
 ## Escaping
 
@@ -187,14 +187,14 @@ pele takes its colours from CSS variables. The page maps them to the theme token
 
 ## A Markdown spec
 
-A section marker of a Markdown spec can name a diagram and a node:
+A section marker of a Markdown spec with `shape=diagram` names a diagram and a node:
 
 ```markdown
-<!-- semspec:section diagram=order-states node=proc-order -->
+<!-- semspec:section shape=diagram diagram=order-states node=proc-order -->
 <!-- semspec:end -->
 ```
 
-The section holds the Mermaid text in a fenced `mermaid` block. A code host draws the block with its own Mermaid. `semspec spec --check` treats the section like any other generated section. A section with `diagram` takes no option other than `graph`. See [Markdown specs](specs.md).
+The section holds the Mermaid text in a fenced `mermaid` block. A code host draws the block with its own Mermaid. `semspec spec --check` treats the section like any other generated section. A section with `shape=diagram` takes no option other than `graph`, `diagram` and `node`. In any other section, `diagram` and `node` are not options of their own: a profile can use them as names of field filters. See [Markdown specs](specs.md).
 
 ## The MCP server
 

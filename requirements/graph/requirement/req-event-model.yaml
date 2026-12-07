@@ -67,3 +67,15 @@ acceptance:
       - type: unit
         file: test/diagrams.test.ts
         name: "fails the check command for a bad step when the profile lists the gate"
+      - type: unit
+        file: test/diagrams-fixes.test.ts
+        name: "gives 2 event models of the same owner node 2 different keys for the same step problem"
+      - type: unit
+        file: test/diagrams-fixes.test.ts
+        name: "builds the detail of a bad step from the diagram, the step, the kind of problem and the node that the step names"
+      - type: unit
+        file: test/diagrams-fixes.test.ts
+        name: "reports a bad step of a proposed flow node as an error when gates.fail lists bad-step and as a warning if not"
+      - type: unit
+        file: test/diagrams-fixes.test.ts
+        name: "lists the bad steps in the deliverables report and in its lines, with no gate"

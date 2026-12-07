@@ -405,7 +405,7 @@ function SignoffSection({ node }: { node: VNode }) {
 
 // 1 section for each diagram that the kind of the node owns.
 function DiagramSections({ v, id }: { v: Viewer; id: string }) {
-  const diagrams = useMemo(() => Core.nodeDiagrams(v.index, id), [v.index, id]);
+  const diagrams = useMemo(() => Core.nodeDiagrams(v.diagramIndex, id), [v.diagramIndex, id]);
   return (
     <>
       {diagrams.map((d) => (

@@ -42,6 +42,9 @@ acceptance:
       - type: unit
         file: test/app/diagrams.test.tsx
         name: "draws the diagram of the selected node in a section of the details panel"
+      - type: unit
+        file: test/app/diagrams-changes.test.tsx
+        name: "draws the diagram of the current graph in the Changes mode, with no removed state and no removed transition"
   - id: page
     text: "The details panel of a node that owns a diagram draws the diagram, in the light and the dark theme. A box of the diagram opens its node."
     status: verified
@@ -98,6 +101,12 @@ acceptance:
       - type: unit
         file: test/app/diagrams-error.test.tsx
         name: "shows the error of pele in the Graph view when it cannot draw the diagram, and the switch still returns to the graph"
+      - type: unit
+        file: test/app/diagrams-changes.test.tsx
+        name: "returns the Graph view from the diagram to the graph when an action starts a walk"
+      - type: unit
+        file: test/app/diagrams-changes.test.tsx
+        name: "drops the choice of the diagram when the Show the changes action starts a walk"
   - id: spec
     text: "A section marker of a Markdown spec can name a diagram and a node, and the section holds the Mermaid text in a fenced block, so a code host draws it."
     status: verified
@@ -114,6 +123,12 @@ acceptance:
       - type: unit
         file: test/diagrams-surface.test.ts
         name: "checks the section like any other generated section with the check option"
+      - type: unit
+        file: test/diagrams-fixes.test.ts
+        name: "uses diagram and node as field filters in a normal section and in a preset, and as diagram options only with shape=diagram"
+      - type: unit
+        file: test/diagrams-fixes.test.ts
+        name: "refuses a preset with shape=diagram and a diagram section with a filter"
   - id: safe
     text: "Semspec escapes the text of each node and field in the Mermaid text, so a title cannot change the diagram or inject markup."
     status: verified

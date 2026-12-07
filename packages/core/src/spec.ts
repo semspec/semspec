@@ -179,6 +179,15 @@ function resolveSection(graphs: GraphIndex[], doc: SpecDocument, marker: SpecMar
   const g = findGraph(raw.graph);
   if (!g) return { problems: [`Unknown graph "${raw.graph}". The graphs are: ${graphs.map((x) => x.id).join(', ')}.`, ...problems] };
   const p = g.index.profile;
+  // A section with shape=diagram in the marker takes the options diagram and node. They are no filters there.
+  let diagram: DiagramText | undefined;
+  if (marker.type === 'section' && marker.options.shape === 'diagram') {
+    const found = diagramSection(g, marker.options);
+    problems.push(...found.problems);
+    diagram = found.text;
+    delete raw.diagram;
+    delete raw.node;
+  } else if (raw.shape === 'diagram') problems.push('The shape diagram needs the option shape=diagram in the marker, with the options diagram and node. A preset cannot give it.');
   const allowed = allowedOptionNames(p, false);
   if (marker.type === 'section') for (const k of Object.keys(raw)) if (!allowed.includes(k)) problems.push(`Unknown option "${k}". The options are: ${allowed.join(', ')}.`);
   problems.push(...optionValueProblems(raw, p));
@@ -187,12 +196,6 @@ function resolveSection(graphs: GraphIndex[], doc: SpecDocument, marker: SpecMar
   const byId = g.index.byId;
   if (raw.scope !== undefined && !byId.has(raw.scope)) problems.push(`Unknown node id "${raw.scope}" in the option scope, in the graph "${g.id}".`);
   const ids = list('ids');
-  let diagram: DiagramText | undefined;
-  if (marker.type === 'section' && (marker.options.diagram !== undefined || marker.options.node !== undefined)) {
-    const found = diagramSection(g, marker.options);
-    problems.push(...found.problems);
-    diagram = found.text;
-  }
   for (const id of ids ?? []) if (!byId.has(id)) problems.push(`Unknown node id "${id}" in the graph "${g.id}".`);
   if (raw.vocabulary !== undefined && !p.vocabularies?.[raw.vocabulary]) problems.push(`Unknown vocabulary "${raw.vocabulary}" in the graph "${g.id}".`);
   const columns = list('columns');
@@ -238,10 +241,9 @@ function resolveSection(graphs: GraphIndex[], doc: SpecDocument, marker: SpecMar
 function diagramSection(g: GraphIndex, options: RawOptions): { text?: DiagramText; problems: string[] } {
   const problems: string[] = [];
   const diagrams = g.index.profile.diagrams ?? [];
-  for (const k of Object.keys(options)) if (!(SPEC_DIAGRAM_OPTIONS as readonly string[]).includes(k) && k !== 'use') problems.push(`The option "${k}" has no effect in a section with the option diagram. The options are: ${SPEC_DIAGRAM_OPTIONS.join(', ')}.`);
-  if (options.use !== undefined) problems.push('The option "use" has no effect in a section with the option diagram.');
-  if (options.diagram === undefined) problems.push('A section with the option node needs the option diagram.');
-  if (options.node === undefined) problems.push('A section with the option diagram needs the option node.');
+  for (const k of Object.keys(options)) if (!(SPEC_DIAGRAM_OPTIONS as readonly string[]).includes(k)) problems.push(`The option "${k}" has no effect in a section with shape=diagram. The options are: ${SPEC_DIAGRAM_OPTIONS.join(', ')}.`);
+  if (options.diagram === undefined) problems.push('A section with shape=diagram needs the option diagram.');
+  if (options.node === undefined) problems.push('A section with shape=diagram needs the option node.');
   if (problems.length) return { problems };
   const spec = diagrams.find((d) => d.id === options.diagram);
   if (!spec) return { problems: [`Unknown diagram "${options.diagram}" in the graph "${g.id}". ${diagrams.length ? `The diagrams are: ${diagrams.map((d) => d.id).join(', ')}.` : 'The profile has no diagram.'}`] };
