@@ -1,0 +1,37 @@
+id: req-state-machine-check
+kind: requirement
+title: Check a state machine from the declaration of its diagram
+state: draft
+priority: now
+statement: "The declaration of a state diagram says which fields hold the states, the groups and the transitions. The check reports each state machine that breaks the rules that follow from it."
+rationale: "A team that declares a state machine for a drawing needs the drawing to be valid. The declaration has all that the check needs, so the team writes no extra rule."
+capabilities:
+  - cap-views
+area:
+  - core
+  - cli
+acceptance:
+  - id: unknown
+    text: "A transition that names a source state or a target state that the owner does not have is a finding."
+    status: partial
+    note: "Not built yet."
+  - id: unique
+    text: "2 transitions of 1 owner with the same source state and the same label value are a finding."
+    status: partial
+    note: "Not built yet."
+  - id: end
+    text: "A transition that leaves an end state, or whose source state is its target state, is a finding."
+    status: partial
+    note: "Not built yet."
+  - id: reachable
+    text: "A state that no path of transitions reaches from a transition with no source state is a finding."
+    status: partial
+    note: "Not built yet."
+  - id: groups
+    text: "A state that names a group that the owner does not have, and a group with no state, are findings."
+    status: partial
+    note: "Not built yet."
+  - id: gate
+    text: "The findings have 1 gate kind of gates.fail. The check, the MCP tool validate and the deliverables report show them, as for a bad step of an event model."
+    status: partial
+    note: "Not built yet."
