@@ -57,7 +57,7 @@ export const stepFindingDetail = (f: DiagramFinding): string[] => [f.diagram, St
 // unreachable: no path from a creation transition reaches a state. duplicate-state: 2 states have 1 name.
 // unknown-group: a state names a group that the owner does not have. empty-group: no state names a group.
 // duplicate-group: 2 groups have 1 name. group-state-name: a group has the name of a state.
-export type MachineProblemKind = 'unknown-source' | 'unknown-target' | 'duplicate-transition' | 'from-end' | 'same-state' | 'unreachable' | 'duplicate-state' | 'unknown-group' | 'empty-group' | 'duplicate-group' | 'group-state-name';
+export type MachineProblemKind = 'unknown-source' | 'unknown-target' | 'duplicate-transition' | 'from-end' | 'same-state' | 'unreachable' | 'duplicate-state' | 'unknown-group' | 'empty-group' | 'duplicate-group' | 'group-state-name' | 'unnamed-state' | 'unnamed-group';
 
 // A problem of a state machine in the fields of its owner, as the check reports it.
 export interface MachineFinding {
@@ -155,11 +155,15 @@ const isInline = (m: StateDiagramMap): boolean => m.states !== undefined;
 const plain = (v: unknown): string => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '');
 
 interface MachineState {
+  // The number in the list, from 1.
+  n: number;
   name: string;
   end: boolean;
   group: string;
 }
 interface MachineGroup {
+  // The number in the list, from 1.
+  n: number;
   name: string;
   title: string;
 }
@@ -186,8 +190,8 @@ function objects(owner: VNode, field: string): [number, Record<string, unknown>]
 
 function readMachine(owner: VNode, m: StateDiagramMap): Machine {
   const sm = m.states!;
-  const states = objects(owner, sm.field).map(([, o]) => ({ name: plain(o[sm.name]), end: sm.end ? isTrue(o[sm.end]) : false, group: sm.group ? plain(o[sm.group]) : '' }));
-  const groups = m.groups ? objects(owner, m.groups.field).map(([, o]) => ({ name: plain(o[m.groups!.name]), title: plain(o[m.groups!.title]) })) : [];
+  const states = objects(owner, sm.field).map(([n, o]) => ({ n, name: plain(o[sm.name]), end: sm.end ? isTrue(o[sm.end]) : false, group: sm.group ? plain(o[sm.group]) : '' }));
+  const groups = m.groups ? objects(owner, m.groups.field).map(([n, o]) => ({ n, name: plain(o[m.groups!.name]), title: plain(o[m.groups!.title]) })) : [];
   const t = m.transitions;
   const transitions = t ? objects(owner, t.field).map(([n, o]) => ({ n, from: plain(o[t.from]), to: plain(o[t.to]), label: plain(o[t.label]), note: t.note ? plain(o[t.note]) : '' })) : [];
   return { states, groups, transitions };
@@ -234,9 +238,10 @@ function inlineMachine(index: Index, spec: DiagramSpec, owner: VNode): DiagramTe
   const m = spec.state!;
   const machine = readMachine(owner, m);
   const flow = m.notation === 'flowchart';
-  // The class of an end state is the name of the key that marks it, made safe for an id. The class `start` is the start mark.
+  // The class of an end state is the name of the key that marks it, made safe for an id. A keyword gets the prefix `c_`.
+  // So the class `start` stays the class of the start mark.
   const endClass = (m.states!.end ?? '').replace(/[^A-Za-z0-9_]/g, '_').replace(/^([0-9])/, '_$1');
-  const endName = endClass === 'start' ? 'start_end' : endClass;
+  const endName = endClass !== '' && MACHINE_RESERVED.has(endClass.toLowerCase()) ? `c_${endClass}` : endClass;
   const endMark = endName ? `:::${endName}` : '';
   const id = machineIds();
   // The first state of a name is drawn. A group is drawn when a state names it.
@@ -259,17 +264,31 @@ function inlineMachine(index: Index, spec: DiagramSpec, owner: VNode): DiagramTe
   const pairs = new Map<string, number>();
   let relations = 0;
   const stateOf = (name: string) => drawn.find((s) => s.name === name)!;
+  const endsOf = (t: MachineTransition) => ({ from: t.from === '' ? (flow ? 'start' : '[*]') : sid(stateOf(t.from)), to: sid(stateOf(t.to)) });
+  // pele names the label of an arrow `L_<source id>_<target id>_<n>`. 2 pairs of ids can give the same name, for example `a_b` to `c` and
+  // `a` to `b_c`. Each arrow of such a name gets its own edge id `t<n>`, and pele gives that id to its label.
+  const shared = new Set<string>();
+  const findShared = () => {
+    const pairOf = new Map<string, string>();
+    for (const t of arrows) {
+      const { from, to } = endsOf(t);
+      const name = `L_${from}_${to}`;
+      const pair = `${from}\0${to}`;
+      if (!pairOf.has(name)) pairOf.set(name, pair);
+      else if (pairOf.get(name) !== pair) shared.add(name);
+    }
+  };
   const arrow = (t: MachineTransition) => {
     const label = labelLines(index, m, owner, t);
-    const from = t.from === '' ? (flow ? 'start' : '[*]') : sid(stateOf(t.from));
-    const to = sid(stateOf(t.to));
+    const { from, to } = endsOf(t);
     const body = label.lines.join('<br/>');
     if (flow) {
       const pair = `${from}\0${to}`;
       const seen = pairs.get(pair) ?? 0;
       pairs.set(pair, seen + 1);
-      lines.push(`  ${from} -->${body ? `|"${body}"|` : ''} ${to}`);
-      if (body && label.node) labels[`L_${from}_${to}_${seen === 0 ? 0 : seen + 1}`] = label.node;
+      const edge = shared.has(`L_${from}_${to}`) ? id(`t:${t.n}`, `t${t.n}`) : '';
+      lines.push(`  ${from} ${edge ? `${edge}@` : ''}-->${body ? `|"${body}"|` : ''} ${to}`);
+      if (body && label.node) labels[edge || `L_${from}_${to}_${seen === 0 ? 0 : seen + 1}`] = label.node;
     } else {
       lines.push(`  ${from} --> ${to}${body ? ` : ${body}` : ''}`);
       if (body && label.node) labels[`edge${relations}`] = label.node;
@@ -284,6 +303,8 @@ function inlineMachine(index: Index, spec: DiagramSpec, owner: VNode): DiagramTe
       lines.push('  end');
     }
     for (const s of drawn.filter((x) => boxGroup(x) === '')) lines.push(`  ${sid(s)}(${text(s)})${s.end ? endMark : ''}`);
+    // Each state has its id now, so the names of the labels are known.
+    findShared();
     arrows.forEach(arrow);
     if (creates) lines.push('  classDef start fill:#000,stroke:#000,color:#000');
     if (endName && drawn.some((s) => s.end)) lines.push(`  classDef ${endName} stroke-width:3px`);
@@ -312,21 +333,29 @@ export function machineFindings(index: Index): MachineFinding[] {
       const machine = readMachine(owner, spec.state!);
       const where = `"${owner.id}" in the diagram "${spec.id}"`;
       const add = (problem: MachineProblemKind, subject: string, target: string, message: string) => found.push({ node: owner.id, diagram: spec.id, problem, subject, target, message });
+      // A state or a group with no name is a finding, and the check leaves it out, as the diagram does.
+      // Each repeat of a name is its own finding, with the number of the repeat in its list.
       const states = new Map<string, MachineState>();
       for (const s of machine.states) {
-        if (states.has(s.name)) add('duplicate-state', s.name, '', `The owner ${where} has 2 states with the name "${s.name}".`);
+        const first = states.get(s.name);
+        if (s.name === '') add('unnamed-state', String(s.n), '', `State ${s.n} of ${where} has no name.`);
+        else if (first) add('duplicate-state', s.name, String(s.n), `State ${s.n} of ${where} repeats the name "${s.name}" of state ${first.n}.`);
         else states.set(s.name, s);
       }
-      const groupNames = new Set<string>();
+      const groupNames = new Map<string, MachineGroup>();
       for (const g of machine.groups) {
-        if (groupNames.has(g.name)) add('duplicate-group', g.name, '', `The owner ${where} has 2 groups with the name "${g.name}".`);
-        else groupNames.add(g.name);
-        if (states.has(g.name)) add('group-state-name', g.name, '', `The owner ${where} has a group and a state with the name "${g.name}".`);
+        const first = groupNames.get(g.name);
+        if (g.name === '') add('unnamed-group', String(g.n), '', `Group ${g.n} of ${where} has no name.`);
+        else if (first) add('duplicate-group', g.name, String(g.n), `Group ${g.n} of ${where} repeats the name "${g.name}" of group ${first.n}.`);
+        else {
+          groupNames.set(g.name, g);
+          if (states.has(g.name)) add('group-state-name', g.name, '', `The owner ${where} has a group and a state with the name "${g.name}".`);
+        }
       }
       for (const s of states.values()) {
         if (s.group !== '' && !groupNames.has(s.group)) add('unknown-group', s.name, s.group, `The state "${s.name}" of ${where} names the group "${s.group}", which the owner does not have.`);
       }
-      for (const g of groupNames) {
+      for (const g of groupNames.keys()) {
         if (![...states.values()].some((s) => s.group === g)) add('empty-group', g, '', `The group "${g}" of ${where} has no state.`);
       }
       const seen = new Map<string, number>();
@@ -335,7 +364,8 @@ export function machineFindings(index: Index): MachineFinding[] {
       for (const t of machine.transitions) {
         const fromKnown = t.from === '' || states.has(t.from);
         if (!fromKnown) add('unknown-source', String(t.n), t.from, `Transition ${t.n} of ${where} leaves the state "${t.from}", which the owner does not have.`);
-        if (!states.has(t.to)) add('unknown-target', String(t.n), t.to, `Transition ${t.n} of ${where} goes to the state "${t.to}", which the owner does not have.`);
+        if (t.to === '') add('unknown-target', String(t.n), '', `Transition ${t.n} of ${where} has no target state.`);
+        else if (!states.has(t.to)) add('unknown-target', String(t.n), t.to, `Transition ${t.n} of ${where} goes to the state "${t.to}", which the owner does not have.`);
         const key = `${t.from}\0${t.label}`;
         const first = seen.get(key);
         if (first !== undefined) add('duplicate-transition', String(t.n), t.label, `Transition ${t.n} of ${where} has the same source ${t.from === '' ? '(none)' : `"${t.from}"`} and the same label value "${t.label}" as transition ${first}.`);

@@ -237,7 +237,7 @@ flowchart TB
   classDef closing stroke-width:3px
 ```
 
-The start node and its class are there only when a transition has no source. The class of an end state has the name of the key `end` of `states`, here `closing`. Its line is there only when a state is an end state. A state name that is a keyword or has other characters than letters, digits and `_` gets a safe id with the prefix `n_`. The visible text is escaped as in a state diagram.
+The start node and its class are there only when a transition has no source. The class of an end state has the name of the key `end` of `states`, here `closing`. A key with the name of a keyword, such as `end`, gives the class `c_end`. Its line is there only when a state is an end state. A state name that is a keyword or has other characters than letters, digits and `_` gets a safe id with the prefix `n_`. The visible text is escaped as in a state diagram. pele names the label of an arrow after the ids of its 2 states. When 2 pairs of ids give the same name, such as `a_b` to `c` and `a` to `b_c`, each of these arrows gets the edge id `t<n>`, with the number of its transition, for example `a_b t8@--> c`.
 
 The notation `state` writes the same machine with each group as a composite state:
 
@@ -277,17 +277,18 @@ Each owner of an inline diagram gets these checks. A finding has the gate kind `
 
 | Finding | Meaning |
 | --- | --- |
-| `unknown-source`, `unknown-target` | A transition names a state that the owner does not have. The diagram leaves the transition out. |
+| `unknown-source`, `unknown-target` | A transition names a state that the owner does not have, or has no target state. The diagram leaves the transition out. |
 | `duplicate-transition` | 2 transitions have the same source and the same label value. A creation transition has the empty source, so 2 creation transitions with the same label are a finding. |
 | `from-end` | A transition leaves an end state. |
 | `same-state` | The source of a transition is its target. |
 | `unreachable` | No path of transitions from a creation transition reaches the state. |
-| `duplicate-state`, `duplicate-group` | A name repeats in the list of the states or of the groups. |
+| `duplicate-state`, `duplicate-group` | A name repeats in the list of the states or of the groups. Each repeat is a finding with its number in the list. |
+| `unnamed-state`, `unnamed-group` | A state or a group has no name. The diagram and the check leave it out. |
 | `group-state-name` | A group has the name of a state of the same owner. |
 | `unknown-group` | A state names a group that the owner does not have. |
 | `empty-group` | No state names the group. |
 
-The details of a finding are the id of the diagram, the kind of finding, the number of the transition (from 1) or the name of the state or group, and the state, group or label value that it is about. Two findings never share these details, so a baseline can tell them apart.
+The details of a finding are the id of the diagram, the kind of finding, the number of the transition, state or group (from 1) or the name of the state or group, and the state, group, label value or number of the repeat that it is about. Two findings never share these details, so a baseline can tell them apart.
 
 ```yaml
 gates:

@@ -61,7 +61,7 @@ acceptance:
         file: test/state-machine.test.ts
         name: "gives a name that is no safe id a safe id and keeps the text escaped"
   - id: flowchart
-    text: "A notation option draws the state diagram as a Mermaid flowchart from top to bottom: a round start mark, a rounded box for each state, a group as a subgraph, a thick border on each end state, and 1 arrow for each transition with its label. The class lines of the start mark and of the end states appear only when a transition or a state uses them."
+    text: "A notation option draws the state diagram as a Mermaid flowchart from top to bottom: a round start mark, a rounded box for each state, a group as a subgraph, a thick border on each end state, and 1 arrow for each transition with its label. The class lines of the start mark and of the end states appear only when a transition or a state uses them. The class of the end states that has the name of a keyword gets a prefix. The label of each arrow has an id in the SVG that no other label of the diagram has."
     status: verified
     tests:
       - type: unit
@@ -72,13 +72,16 @@ acceptance:
         name: "writes the same text on each call"
       - type: unit
         file: test/state-machine.test.ts
-        name: "names the class of an end state after the key that marks it, made safe, and writes no class line without an end state"
+        name: "names the class of an end state after the key that marks it, made safe, with a prefix for a keyword, and writes no class line without an end state"
       - type: unit
         file: test/state-machine.test.ts
         name: "draws each text with pele and gives each state, each group and each arrow a mark in the SVG"
       - type: unit
         file: test/state-machine.test.ts
         name: "names the label of an arrow by its id in the SVG, also for 2 arrows between the same 2 states"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "gives each label its own id in the SVG when 2 pairs of state ids join to the same name"
       - type: unit
         file: test/state-machine.test.ts
         name: "writes the state notation by default, line by line for 2 fixtures"
