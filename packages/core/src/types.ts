@@ -121,7 +121,8 @@ export interface StatusSpec {
 //   outdated-signoff: a sign-off whose fingerprint differs from the fingerprint of its node.
 //   no-signoff: a node of a kind that takes a sign-off and has none.
 //   bad-step: a step of an event model that names a node that is not in the graph, or a node whose kind has no lane.
-export const GATE_KINDS = ['bad-status', 'no-check', 'no-source', 'unplaced', 'unresolved-link', 'broken-cross-link', 'missing-deliverable', 'outdated-signoff', 'no-signoff', 'bad-step'] as const;
+//   bad-transition: a state machine in the fields of its owner that breaks a rule of its diagram: an unknown state or group, a repeated name, a repeated transition, a transition out of an end state or into the same state, or a state that no creation transition reaches.
+export const GATE_KINDS = ['bad-status', 'no-check', 'no-source', 'unplaced', 'unresolved-link', 'broken-cross-link', 'missing-deliverable', 'outdated-signoff', 'no-signoff', 'bad-step', 'bad-transition'] as const;
 export type GateKind = (typeof GATE_KINDS)[number];
 // `fail` lists the built-in gate kinds and the ids of the rules of the profile (see `Rule`).
 export interface GateSpec {
@@ -623,18 +624,36 @@ export type DiagramType = (typeof DIAGRAM_TYPES)[number];
 export const EVENT_LANES = ['ui', 'command', 'event', 'readmodel', 'processor'] as const;
 export type EventLane = (typeof EVENT_LANES)[number];
 
-// The map of a state diagram. The states are the nodes of `kind` below the owner (along the parent fields).
+// The map of a state diagram. It has 1 of 2 modes. A map uses 1 mode and never both.
+// Node mode: the states are the nodes of `kind` below the owner (along the parent fields).
 // A transition is an edge of the name `edge` between 2 states. The edge property `label` is its label.
 // A state with a true value in the field `start` gets a start arrow. A true value in `end` gives an end mark.
 // The field `parent` of a state names its parent state. A diagram with no `parent` is flat.
+// Inline mode: the owner holds the machine in list fields. Each name below is a key of the objects in the list field.
+// `states.name` is the key of the state name, `states.end` marks an end state, `states.group` names the group of a state.
+// `groups` lists the groups of the states in drawing order, with the key of the name and of the title.
+// `transitions.from` and `transitions.to` name the states. A transition with no `from` value starts at the start mark.
+// `transitions.label` holds a value that names a node, such as an event, or a plain text. `transitions.note` is an extra line.
+// `labelField` is the field of the node that the label names whose text is the label. `splitAfter` is a field of the owner.
+// When the label text starts with that field and is longer, the label breaks the line after that part.
+// `notation` is `state` (stateDiagram-v2, the default) or `flowchart` (a Mermaid flowchart from top to bottom).
 export interface StateDiagramMap {
-  kind: string;
-  edge: string;
-  label: string;
-  start: string;
-  end: string;
+  kind?: string;
+  edge?: string;
+  label?: string;
+  start?: string;
+  end?: string;
   parent?: string;
+  states?: { field: string; name: string; end?: string; group?: string };
+  groups?: { field: string; name: string; title: string };
+  transitions?: { field: string; from: string; to: string; label: string; note?: string };
+  labelField?: string;
+  splitAfter?: string;
+  notation?: 'state' | 'flowchart';
 }
+
+// The notations of a state diagram.
+export const STATE_NOTATIONS = ['state', 'flowchart'] as const;
 
 // The map of an event model. The owner is the flow node. The list field `steps` of the owner holds the steps in time order.
 // A step is an object. The key `node` holds the id of its node. The optional key `data` holds example data.

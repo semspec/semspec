@@ -5,7 +5,7 @@ title: Diagrams
 description: Declare a state diagram or an event model of a part of the graph in the profile, see it in the details panel and the Graph view, and put the same text in a Markdown spec.
 order: 19
 related: [profile, specs, mcp, gates, model-views]
-documents: [cap-views, req-mermaid-views, req-state-diagram, req-event-model, dec-mermaid-renderer]
+documents: [cap-views, req-mermaid-views, req-state-diagram, req-event-model, dec-mermaid-renderer, req-inline-state-machine, req-state-machine-check]
 ---
 Some parts of a model read best as a diagram. A state machine is a drawing of states and transitions. An event model is a timeline of screens, commands, events and views.
 
@@ -166,6 +166,135 @@ gates:
 ```
 
 `semspec deliverables` lists these steps with no gate. The MCP tool `validate` reports a step that a proposed flow node adds as an error when `gates.fail` lists `bad-step`, and as a warning if not. See [Gates](gates.md).
+
+## A state machine in the fields of its owner
+
+A team can keep the whole state machine in the file of the owner node. The owner has 3 lists: the states, the groups of the states and the transitions. This is the inline mode of the `state` map. The node mode above stays as it is. A map uses 1 mode. The check of the profile refuses a map that mixes them or misses a key.
+
+```yaml
+diagrams:
+  - id: parcel-machine
+    label: Parcel machine
+    type: state
+    owner: shipment
+    state:
+      notation: flowchart
+      states: { field: stops, name: place, end: closing, group: leg }
+      groups: { field: legs, name: slug, title: heading }
+      transitions: { field: moves, from: origin, to: target, label: cause, note: remark }
+      labelField: tag
+      splitAfter: label
+```
+
+Each name in the map is a key of the objects in the list field.
+
+| Key of `state` | Meaning |
+| --- | --- |
+| `states` | The list field of the states (`field`) with the key of the state name (`name`). Optional: the key that marks an end state (`end`) and the key that names the group of a state (`group`). |
+| `groups` | Optional. The list field of the groups (`field`) with the key of the group name (`name`) and of its title (`title`). The list order is the drawing order. A state with no group, or with a group that the list does not have, is drawn outside the boxes. |
+| `transitions` | The list field of the transitions (`field`) with the keys of the source state (`from`), the target state (`to`) and the label (`label`). Optional: the key of a note (`note`). A transition with no source starts at the start mark. |
+| `labelField` | Optional. A field of the node that the label names. Its text is the label. Without it, the label is the title of the node. |
+| `splitAfter` | Optional. A field of the owner. It needs `labelField`. |
+| `notation` | `state` (the default) writes `stateDiagram-v2`. `flowchart` writes a Mermaid flowchart from top to bottom. |
+
+A graph for this profile. The nodes `hap-registered`, `hap-loaded` and `hap-delivered` are events with the field `tag`:
+
+```yaml
+- id: shp-parcel
+  kind: shipment
+  label: Parcel
+  legs: [{ slug: pickup, heading: Pickup leg }, { slug: drop, heading: Delivery leg }]
+  stops:
+    - { place: Packed, leg: pickup }
+    - { place: Loaded, leg: pickup }
+    - { place: Delivered, leg: drop, closing: true }
+    - { place: Lost, closing: true }
+  moves:
+    - { target: Packed, cause: hap-registered }
+    - { origin: Packed, target: Loaded, cause: hap-loaded }
+    - { origin: Loaded, target: Delivered, cause: hap-delivered, remark: signed }
+    - { origin: Loaded, target: Lost, cause: hap-mislaid }
+```
+
+The notation `flowchart` writes:
+
+```mermaid
+flowchart TB
+  start((" ")):::start
+  subgraph pickup["Pickup leg"]
+    Packed(Packed)
+    Loaded(Loaded)
+  end
+  subgraph drop["Delivery leg"]
+    Delivered(Delivered):::closing
+  end
+  Lost(Lost):::closing
+  start -->|"Parcel<br/>Registered"| Packed
+  Packed -->|"Parcel<br/>Loaded"| Loaded
+  Loaded -->|"Parcel<br/>Delivered<br/>[signed]"| Delivered
+  Loaded -->|"Mislaid"| Lost
+  classDef start fill:#000,stroke:#000,color:#000
+  classDef closing stroke-width:3px
+```
+
+The start node and its class are there only when a transition has no source. The class of an end state has the name of the key `end` of `states`, here `closing`. Its line is there only when a state is an end state. A state name that is a keyword or has other characters than letters, digits and `_` gets a safe id with the prefix `n_`. The visible text is escaped as in a state diagram.
+
+The notation `state` writes the same machine with each group as a composite state:
+
+```mermaid
+stateDiagram-v2
+  state "Pickup leg" as pickup
+  state pickup {
+    state "Packed" as Packed
+    state "Loaded" as Loaded
+  }
+  state "Delivery leg" as drop
+  state drop {
+    state "Delivered" as Delivered
+  }
+  state "Lost" as Lost
+  [*] --> Packed : Parcel<br/>Registered
+  Packed --> Loaded : Parcel<br/>Loaded
+  Loaded --> Delivered : Parcel<br/>Delivered<br/>[signed]
+  Loaded --> Lost : Mislaid
+  Delivered --> [*]
+  Lost --> [*]
+```
+
+### The label
+
+The value of the label key names a node, such as an event. The label is the text of the field `labelField` of that node. When the node has no such text, the label is the title of the node. When no node has that id, the label is the value as it is.
+
+When the owner has the field `splitAfter` and the label text starts with it and is longer, the label breaks the line after that part. In the example, the owner has the label `Parcel`, so `ParcelRegistered` becomes `Parcel<br/>Registered`. Any other text stays on 1 line. A note is the last line of the label, in square brackets.
+
+### The page
+
+The details panel and the Graph view draw this diagram like any other. A state is no node, so a click on a state box opens nothing. A click on a label that names a node opens that node.
+
+### The check of the machine
+
+Each owner of an inline diagram gets these checks. A finding has the gate kind `bad-transition`:
+
+| Finding | Meaning |
+| --- | --- |
+| `unknown-source`, `unknown-target` | A transition names a state that the owner does not have. The diagram leaves the transition out. |
+| `duplicate-transition` | 2 transitions have the same source and the same label value. A creation transition has the empty source, so 2 creation transitions with the same label are a finding. |
+| `from-end` | A transition leaves an end state. |
+| `same-state` | The source of a transition is its target. |
+| `unreachable` | No path of transitions from a creation transition reaches the state. |
+| `duplicate-state`, `duplicate-group` | A name repeats in the list of the states or of the groups. |
+| `group-state-name` | A group has the name of a state of the same owner. |
+| `unknown-group` | A state names a group that the owner does not have. |
+| `empty-group` | No state names the group. |
+
+The details of a finding are the id of the diagram, the kind of finding, the number of the transition (from 1) or the name of the state or group, and the state, group or label value that it is about. Two findings never share these details, so a baseline can tell them apart.
+
+```yaml
+gates:
+  fail: [bad-transition]
+```
+
+`semspec deliverables` lists the findings with no gate. The MCP tool `validate` reports a finding that a proposed owner node adds as an error when `gates.fail` lists `bad-transition`, and as a warning if not. A diagram in the node mode has no such check, because its states are nodes and the rules of the graph check its edges. See [Gates](gates.md).
 
 ## Escaping
 

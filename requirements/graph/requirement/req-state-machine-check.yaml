@@ -1,8 +1,6 @@
 id: req-state-machine-check
 kind: requirement
 title: Check a state machine from the declaration of its diagram
-state: draft
-priority: now
 statement: "The declaration of a state diagram says which fields hold the states, the groups and the transitions. The check reports each state machine that breaks the rules that follow from it."
 rationale: "A team that declares a state machine for a drawing needs the drawing to be valid. The declaration has all that the check needs, so the team writes no extra rule."
 capabilities:
@@ -13,25 +11,67 @@ area:
 acceptance:
   - id: unknown
     text: "A transition that names a source state or a target state that the owner does not have is a finding."
-    status: partial
-    note: "Not built yet."
+    status: verified
+    tests:
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "reports a transition that names a source or a target state that the owner does not have"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "reports nothing for the machines of the 2 fixtures, and nothing for a diagram in the node mode"
   - id: unique
-    text: "2 transitions of 1 owner with the same source state and the same label value are a finding."
-    status: partial
-    note: "Not built yet."
+    text: "2 transitions of 1 owner with the same source state and the same label value are a finding. A transition with no source state has the empty source, so 2 creation transitions with the same label value are a finding too."
+    status: verified
+    tests:
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "reports a transition with the same source and the same label value as an earlier one"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "counts the empty source of a creation transition as a source"
   - id: end
     text: "A transition that leaves an end state, or whose source state is its target state, is a finding."
-    status: partial
-    note: "Not built yet."
+    status: verified
+    tests:
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "reports a transition that leaves an end state and a transition whose source is its target"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "reports 1 transition of an end state to itself as 2 findings with 2 keys"
   - id: reachable
     text: "A state that no path of transitions reaches from a transition with no source state is a finding."
-    status: partial
-    note: "Not built yet."
+    status: verified
+    tests:
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "reports a state that no path from a creation transition reaches"
   - id: groups
-    text: "A state that names a group that the owner does not have, and a group with no state, are findings."
-    status: partial
-    note: "Not built yet."
+    text: "A state that names a group that the owner does not have, a group with no state, a group name that repeats and a group name that equals a state name of the same owner are findings."
+    status: verified
+    tests:
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "reports a state with an unknown group, a group with no state, a repeated group name and a group name that is a state name"
   - id: gate
     text: "The findings have 1 gate kind of gates.fail. The check, the MCP tool validate and the deliverables report show them, as for a bad step of an event model."
-    status: partial
-    note: "Not built yet."
+    status: verified
+    tests:
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "lists bad-transition as a gate kind of the profile and of the schema"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "gives each finding structured details and never gives 2 findings the same key"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "gives 2 diagrams of 1 owner 2 different keys for the same problem"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "fails the check command and shows the finding when the profile lists the gate"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "reports a bad machine of a proposed owner node as an error when gates.fail lists bad-transition and as a warning if not"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "lists the findings in the deliverables report and in its lines, with no gate"

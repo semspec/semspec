@@ -51,7 +51,7 @@ function DiagramFallback({ diagram, drawn }: { diagram: DiagramText; drawn: Draw
       </div>
     );
   }
-  if (Object.keys(diagram.boxes).length === 0) {
+  if (diagram.empty) {
     return (
       <p className="text-[13px] text-muted-foreground" data-testid="diagram-empty">
         The diagram has nothing to draw.
@@ -69,7 +69,7 @@ export function DiagramView({ v, diagram, className, free, drawing }: { v: Viewe
   const drawn = drawing ? drawing.drawn : own!;
   const ref = useRef<HTMLDivElement>(null);
   const svg = 'svg' in drawn ? drawn.svg : null;
-  const hasBoxes = Object.keys(diagram.boxes).length > 0;
+  const hasBoxes = !diagram.empty;
   const title = (id: string) => v.index.byId.get(id)?.title ?? id;
   // The marks follow the drawn SVG. The selected node gets a class, so the diagram shows where the reader is.
   useLayoutEffect(() => {
