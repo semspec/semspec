@@ -126,7 +126,7 @@ acceptance:
         file: test/npm-release.test.ts
         name: "lists LICENSE, NOTICE, README.md, package.json and the build output, and no source of the tests"
   - id: third-party
-    text: "The root package ships THIRD-PARTY-NOTICES.txt. The file has 1 entry for each third-party package that the build inlines into the command line tool or the page: its name, its version, its licence, the text of its licence file, and the text of its NOTICE file when it has one. A package that ships no licence file takes its licence text from a file of the repository that names the source of the text and the licence of the package. The build fails when a licence text is missing, and when such a file names a package that the build does not inline or that ships its own licence file. A test of the packed tarball fails when an inlined package has no entry."
+    text: "The root package ships THIRD-PARTY-NOTICES.txt. The file has 1 entry for each third-party package that the build inlines into the command line tool or the page: its name, its version, its licence, the text of its licence file, and the text of its NOTICE file when it has one. A package that ships no licence file takes its licence text from a file of the repository that names the source of the text and the licence of the package. The build fails when a licence text is missing, and when such a file names a package that the build does not inline or that ships its own licence file. A package whose code an inlined package holds in its own files counts as inlined. For each dependency of an inlined package that has no module of its own in the page, a file of the repository says whether its code is in the page, and the build fails when the file does not say it. A test of the packed tarball fails when an inlined package has no entry."
     status: verified
     tests:
       - type: unit
@@ -147,6 +147,24 @@ acceptance:
       - type: unit
         file: test/npm-release.test.ts
         name: "fails to write the file when the licence texts name a package that is not inlined, a package with its own licence file, another licence or a missing text file"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "fails to write the file when a licence text of the repository is empty or a source is missing or empty"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "finds the packages of the command line tool from another working folder with the option --root"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "lets another script import the licence check from the standard input"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "gives an embedded dependency of a page package an entry with 1 line that names the host"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "gives an absent dependency of a page package no entry"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "fails to write the file when a dependency without a module is not named, a host is not in the page, a dependency has a module or is not a dependency of its host, or an item has no reason"
   - id: install
     text: "The packed public packages install from their tarballs into an empty project, with no link to the workspace, and the command semspec runs there and loads a plugin package."
     status: verified

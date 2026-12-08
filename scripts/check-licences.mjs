@@ -94,7 +94,7 @@ export function isAllowed(expression, allowed) {
 }
 
 // Finds the directory of a package like Node does: the nearest node_modules above `from`.
-function resolvePackage(name, from) {
+export function resolvePackage(name, from) {
   for (let dir = from; ; dir = dirname(dir)) {
     const candidate = join(dir, 'node_modules', name);
     if (existsSync(join(candidate, 'package.json'))) return realpathSync(candidate);
@@ -171,10 +171,11 @@ function installed(folders) {
 }
 
 // Finds the sets of packages below a repository root. Throws an Error with a `code` when it cannot.
-// The option `external` lists the packages that the CLI bundle keeps out. Result: `inlined` is Map<dir, { pkg, reason }> of each package that a bundle inlines, with the production
+// The option `external` lists the packages that the CLI bundle keeps out. The option `appModules` is the path of the JSON list of
+// the modules that the page build wrote. With it, the page part holds the packages of those modules and no closure. Without it, the page part is wide. Result: `pageModuleDirs` holds the packages with a module in the page. `inlined` is Map<dir, { pkg, reason }> of each package that a bundle inlines, with the production
 // closure of each. It never holds a workspace package. `shipped` is the shipped set. `bundledBy` names the
 // reason for each package that only a bundle adds. `toolSet` is every other installed package.
-export async function collect(root, { external = ['vite'] } = {}) {
+export async function collect(root, { external = ['vite'], appModules } = {}) {
   const rootPkg = readJson(join(root, 'package.json'));
   if (!rootPkg) throw Object.assign(new Error(`No package.json in ${root}`), { code: 2 });
   const workspaceDirs = [];
@@ -193,6 +194,7 @@ export async function collect(root, { external = ['vite'] } = {}) {
   const shipped = walk([root, ...publicDirs], PROD);
   const bundledBy = new Map(); // package dir -> reason
   const inlined = new Map(); // package dir -> { pkg, reason }
+  const pageModuleDirs = new Set(); // package dirs with a module in the page output, when `appModules` is given
   const isProject = (dir) => dir === root || workspaceDirs.includes(dir);
 
   // Adds a package and its production closure to the shipped set and to the inlined set.
@@ -219,6 +221,7 @@ export async function collect(root, { external = ['vite'] } = {}) {
     try {
       result = await esbuild.build({
         entryPoints: [cliEntry],
+        absWorkingDir: root,
         outfile: join(root, 'packages', 'cli', 'dist', 'index.js'),
         tsconfig: join(root, 'tsconfig.json'),
         bundle: true,
@@ -273,10 +276,32 @@ export async function collect(root, { external = ['vite'] } = {}) {
       }
     };
     scan(appSrc);
-    for (const [names, closure] of [[cssNames, false], [jsNames, true]]) {
-      for (const name of names) {
+    // The style sheets that the source imports count alone, because their CSS is in the output.
+    for (const name of cssNames) {
+      const dir = resolvePackage(name, appDir);
+      if (dir) addShipped(dir, 'App bundle', false);
+    }
+    if (appModules) {
+      // The exact page part: the packages of the modules that the build put into the output.
+      let ids;
+      try {
+        ids = JSON.parse(readFileSync(appModules, 'utf8'));
+      } catch {
+        throw Object.assign(new Error(`The list of the page modules is missing or broken: ${appModules}. Run npm run build:app first.`), { code: 2 });
+      }
+      const dirs = new Set();
+      for (const id of ids) {
+        const dir = packageOfFile(resolve(root, id.replace(/[?#].*$/, '')));
+        if (dir) dirs.add(dir);
+      }
+      for (const dir of dirs) {
+        addShipped(dir, 'App bundle', false);
+        pageModuleDirs.add(dir);
+      }
+    } else {
+      for (const name of jsNames) {
         const dir = resolvePackage(name, appDir);
-        if (dir) addShipped(dir, 'App bundle', closure);
+        if (dir) addShipped(dir, 'App bundle', true);
       }
     }
   }
@@ -287,7 +312,7 @@ export async function collect(root, { external = ['vite'] } = {}) {
   toolSet.delete(root);
   // Gives the tools their path: who pulls them in, when a walk from the workspaces reaches them.
   const reach = walk([root, ...workspaceDirs], [...PROD, 'devDependencies', 'peerDependencies']);
-  return { shipped, toolSet, reach, bundledBy, inlined };
+  return { shipped, toolSet, reach, bundledBy, inlined, pageModuleDirs };
 }
 
 async function main() {
@@ -377,4 +402,4 @@ function pathToFileHref(p) {
 }
 
 // Run the check only when the script is the entry point, not when another script imports it.
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

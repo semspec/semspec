@@ -1,0 +1,52 @@
+{
+  "@dagrejs/dagre": {
+    "@dagrejs/graphlib": {
+      "status": "embedded",
+      "reason": "The file dist/dagre.esm.js has no import and holds the code of graphlib."
+    }
+  },
+  "@base-ui/react": {
+    "@babel/runtime": {
+      "status": "absent",
+      "reason": "No module of Base UI in the page mentions it or its helpers."
+    }
+  },
+  "@base-ui/utils": {
+    "@babel/runtime": {
+      "status": "absent",
+      "reason": "No module of it in the page mentions it or its helpers."
+    },
+    "reselect": {
+      "status": "absent",
+      "reason": "No module of it in the page holds createSelector, weakMapMemoize or lruMemoize."
+    }
+  },
+  "use-sidecar": {
+    "detect-node-es": {
+      "status": "absent",
+      "reason": "No module of it in the page holds isNode."
+    }
+  },
+  "@xyflow/system": {
+    "@types/d3-drag": {
+      "status": "absent",
+      "reason": "The package holds type declarations only, and no code."
+    },
+    "@types/d3-interpolate": {
+      "status": "absent",
+      "reason": "The package holds type declarations only, and no code."
+    },
+    "@types/d3-selection": {
+      "status": "absent",
+      "reason": "The package holds type declarations only, and no code."
+    },
+    "@types/d3-transition": {
+      "status": "absent",
+      "reason": "The package holds type declarations only, and no code."
+    },
+    "@types/d3-zoom": {
+      "status": "absent",
+      "reason": "The package holds type declarations only, and no code."
+    }
+  }
+}

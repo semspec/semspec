@@ -3,10 +3,10 @@
 // Tests of the publish to npm: scripts/publish-plan.mjs, the release job, the tarball of each public package and the release guide.
 // A file cannot prove the real publish. Only a run on master proves that npm accepts the OIDC token (see req-release-npm).
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 // @ts-expect-error The scripts are plain ES modules without types.
@@ -382,7 +382,7 @@ describe('the tarball of each public package', () => {
 describe('the third-party notices of the root package', () => {
   // The packages that the CLI bundle and the page inline. The externals are the ones of the CLI build.
   type Inlined = Map<string, { pkg: { name: string; version: string } }>;
-  const collected = collect(repo, { external: CLI_EXTERNALS }) as Promise<{ inlined: Inlined }>;
+  const collected = collect(repo, { external: CLI_EXTERNALS, appModules: join(repo, 'packages/app/build-info/modules.json') }) as Promise<{ inlined: Inlined }>;
   const fileText = () => readFileSync(join(repo, 'THIRD-PARTY-NOTICES.txt'), 'utf8');
   const LICENCE_FILE = /^(licen[cs]e|licen[cs]ing|copying|unlicense)([-_. ].*)?$/i;
   const NOTICE_FILE = /^notice([-_. ].*)?$/i;
@@ -404,16 +404,41 @@ describe('the third-party notices of the root package', () => {
     return lacking;
   }
 
-  it('has an entry with the name, the version, the licence and the licence text of each package that the build inlines', async () => {
-    const { inlined: set } = await collected;
-    const names = [...set.values()].map((i) => i.pkg.name);
-    for (const name of ['react', 'react-dom', '@xyflow/react', '@dagrejs/dagre', '@tanstack/react-table', '@base-ui/react']) expect(names, name).toContain(name);
-    for (const name of names) expect(name.startsWith('@semspec/'), name).toBe(false);
-    expect(withoutEntry(fileText(), set)).toEqual([]);
-    for (const [dir, { pkg }] of set) {
-      for (const f of readdirSync(dir).filter((n) => NOTICE_FILE.test(n))) expect(fileText(), `${pkg.name} ${f}`).toContain(readFileSync(join(dir, f), 'utf8').trim());
+  it('has an entry with the name, the version, the licence and the licence text of each package that the build inlines', () => {
+    // The check does not use the collector. It reads the module list that the build of the page wrote.
+    const ids: string[] = JSON.parse(readFileSync(join(repo, 'packages/app/build-info/modules.json'), 'utf8'));
+    const inPage = new Set<string>();
+    for (const id of ids) {
+      const at = id.lastIndexOf('node_modules/');
+      if (at >= 0) inPage.add(id.slice(at + 'node_modules/'.length).split('/').slice(0, id.slice(at + 13).startsWith('@') ? 2 : 1).join('/'));
     }
-  }, 120_000);
+    const styleSheets = new Set<string>();
+    const scan = (dir: string) => {
+      for (const e of readdirSync(join(repo, dir), { withFileTypes: true })) {
+        if (e.isDirectory()) scan(`${dir}/${e.name}`);
+        else if (e.name.endsWith('.css')) for (const m of readFileSync(join(repo, dir, e.name), 'utf8').matchAll(/@(?:import|plugin)\s+['"]([^'"]+)['"]/g)) {
+          if (!/^[./]/.test(m[1])) styleSheets.add(m[1].startsWith('@') ? m[1].split('/').slice(0, 2).join('/') : m[1].split('/')[0]);
+        }
+      }
+    };
+    scan('packages/app/src');
+    expect([...styleSheets].sort()).toEqual(['shadcn', 'tailwindcss', 'tw-animate-css']);
+    const entries = [...fileText().matchAll(/^={78}\n(\S+) (\S+)\nLicence: (.+)\n={78}\n([\s\S]*?)(?=\n={78}\n|(?![\s\S]))/gm)].map((m) => ({ name: m[1], version: m[2], licence: m[3], body: m[4] }));
+    const names = entries.map((e) => e.name);
+    const depsFile = JSON.parse(readFileSync(join(repo, 'scripts/licence-texts/dependencies.json'), 'utf8')) as Record<string, Record<string, { status: string }>>;
+    const embedded = new Set(Object.values(depsFile).flatMap((items) => Object.entries(items).filter(([, item]) => item.status === 'embedded').map(([name]) => name)));
+    expect([...embedded]).toEqual(['@dagrejs/graphlib']);
+    for (const name of inPage) expect(names, `${name} has an entry`).toContain(name);
+    for (const name of names) expect(inPage.has(name) || styleSheets.has(name) || embedded.has(name), `${name} is in the page`).toBe(true);
+    expect(names.filter((n) => n.startsWith('@types/'))).toEqual([]);
+    expect(names.filter((n) => n.startsWith('@semspec/'))).toEqual([]);
+    for (const name of ['react', 'react-dom', '@xyflow/react', '@dagrejs/dagre', '@tanstack/react-table', '@base-ui/react']) expect(names, name).toContain(name);
+    for (const e of entries) {
+      expect(e.version, e.name).toMatch(/^\d/);
+      expect(e.licence.length, e.name).toBeGreaterThan(0);
+      expect(e.body.replace(/---[^\n]*---/g, '').trim().length, `${e.name} licence text`).toBeGreaterThan(40);
+    }
+  });
 
   it('finds an inlined package that has no entry', async () => {
     const { inlined: set } = await collected;
@@ -432,6 +457,7 @@ describe('the third-party notices of the root package', () => {
     const write = (path: string, content: string) => { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), content); };
     write('package.json', JSON.stringify({ name: 'fixture-root', version: '1.0.0' }));
     write('packages/app/src/main.ts', "import 'alpha';\nimport 'beta';\n");
+    write('packages/app/build-info/modules.json', JSON.stringify(['node_modules/alpha/index.js', 'node_modules/beta/index.js']));
     write('node_modules/alpha/package.json', JSON.stringify({ name: 'alpha', version: '1.2.3', license: 'MIT' }));
     write('node_modules/alpha/LICENSE', 'Alpha licence text\n');
     write('node_modules/alpha/NOTICE', 'Alpha notice text\n');
@@ -442,11 +468,12 @@ describe('the third-party notices of the root package', () => {
   }
 
   // A folder with index.json and the text file betatext.txt for the invented licence texts.
-  function texts(index: object): string {
+  function texts(index: object, deps?: object): string {
     const dir = mkdtempSync(join(tmpdir(), 'semspec-texts-fixture-'));
     temps.push(dir);
     writeFileSync(join(dir, 'index.json'), JSON.stringify(index));
     writeFileSync(join(dir, 'betatext.txt'), 'Beta text of the repository\n');
+    if (deps) writeFileSync(join(dir, 'dependencies.json'), JSON.stringify(deps));
     return dir;
   }
   const betaIndex = { beta: { licence: 'ISC', file: 'betatext.txt', source: 'https://example.test/beta/LICENSE' } };
@@ -493,6 +520,90 @@ describe('the third-party notices of the root package', () => {
       await expect(writeThirdPartyNotices(dir, texts(index)), title).rejects.toThrow(message);
       expect(existsSync(join(dir, 'THIRD-PARTY-NOTICES.txt')), title).toBe(false);
     }
+  });
+
+  it('fails to write the file when a licence text of the repository is empty or a source is missing or empty', async () => {
+    const cases: [string, object, string, RegExp][] = [
+      ['empty text', betaIndex, '', /beta@4\.5\.6: the text file betatext\.txt of the index is empty/],
+      ['blank text', betaIndex, ' \n\t\n', /beta@4\.5\.6: the text file betatext\.txt of the index is empty/],
+      ['no source', { beta: { licence: 'ISC', file: 'betatext.txt' } }, 'Text\n', /beta@4\.5\.6: the index gives no source of the text/],
+      ['empty source', { beta: { ...betaIndex.beta, source: '  ' } }, 'Text\n', /beta@4\.5\.6: the index gives no source of the text/],
+    ];
+    for (const [title, index, content, message] of cases) {
+      const dir = workspace(false);
+      const folder = texts(index);
+      writeFileSync(join(folder, 'betatext.txt'), content);
+      await expect(writeThirdPartyNotices(dir, folder), title).rejects.toThrow(message);
+      expect(existsSync(join(dir, 'THIRD-PARTY-NOTICES.txt')), title).toBe(false);
+    }
+  });
+
+  // The workspace of above where alpha depends on beta (in the page) and on delta (no module in the page).
+  function withDelta(): string {
+    const dir = workspace(true);
+    const write = (path: string, content: string) => { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), content); };
+    write('node_modules/alpha/package.json', JSON.stringify({ name: 'alpha', version: '1.2.3', license: 'MIT', dependencies: { beta: '4.5.6', delta: '2.0.0' } }));
+    write('node_modules/delta/package.json', JSON.stringify({ name: 'delta', version: '2.0.0', license: 'MIT' }));
+    write('node_modules/delta/LICENSE', 'Delta licence text\n');
+    return dir;
+  }
+  const item = (status: string, reason = 'A reason.') => ({ status, reason });
+
+  it('gives an embedded dependency of a page package an entry with 1 line that names the host', async () => {
+    const dir = withDelta();
+    const entries = await writeThirdPartyNotices(dir, texts({}, { alpha: { delta: item('embedded') } }));
+    expect(entries.map((e: { name: string }) => e.name)).toEqual(['alpha', 'beta', 'delta']);
+    const out = readFileSync(join(dir, 'THIRD-PARTY-NOTICES.txt'), 'utf8');
+    expect(out).toContain('\ndelta 2.0.0\nLicence: MIT\n');
+    expect(out).toContain('Delta licence text');
+    expect(out.match(/The code of this package is inside the files of alpha\./g)).toHaveLength(1);
+  });
+
+  it('gives an absent dependency of a page package no entry', async () => {
+    const dir = withDelta();
+    const entries = await writeThirdPartyNotices(dir, texts({}, { alpha: { delta: item('absent') } }));
+    expect(entries.map((e: { name: string }) => e.name)).toEqual(['alpha', 'beta']);
+    expect(readFileSync(join(dir, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).not.toContain('delta');
+  });
+
+  it('fails to write the file when a dependency without a module is not named, a host is not in the page, a dependency has a module or is not a dependency of its host, or an item has no reason', async () => {
+    const cases: [string, object, RegExp][] = [
+      ['not named', {}, /alpha -> delta: the dependency has no module in the page and the file dependencies\.json does not name it/],
+      ['host not in the page', { alpha: { delta: item('absent') }, omega: { delta: item('absent') } }, /omega: the file dependencies\.json names a host that the page does not hold/],
+      ['dependency with a module', { alpha: { delta: item('absent'), beta: item('absent') } }, /alpha -> beta: the file dependencies\.json names a dependency that has a module in the page/],
+      ['not a dependency of the host', { alpha: { delta: item('absent'), zeta: item('absent') } }, /alpha -> zeta: the file dependencies\.json names a dependency that the host does not have/],
+      ['no reason', { alpha: { delta: { status: 'absent' } } }, /alpha -> delta: the item has no reason/],
+      ['empty reason', { alpha: { delta: item('absent', ' ') } }, /alpha -> delta: the item has no reason/],
+    ];
+    for (const [title, deps, message] of cases) {
+      const dir = withDelta();
+      await expect(writeThirdPartyNotices(dir, texts({}, deps)), title).rejects.toThrow(message);
+      expect(existsSync(join(dir, 'THIRD-PARTY-NOTICES.txt')), title).toBe(false);
+    }
+  });
+
+  it('finds the packages of the command line tool from another working folder with the option --root', () => {
+    const dir = workspace(true);
+    const write = (path: string, content: string) => { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), content); };
+    write('tsconfig.json', '{}');
+    write('packages/cli/src/index.ts', "import 'gamma';\n");
+    write('node_modules/gamma/package.json', JSON.stringify({ name: 'gamma', version: '7.0.0', license: 'MIT' }));
+    write('node_modules/gamma/index.js', 'export {};\n');
+    write('node_modules/gamma/LICENSE', 'Gamma licence text\n');
+    symlinkSync(realpathSync(join(repo, 'node_modules/esbuild')), join(dir, 'node_modules/esbuild'));
+    const elsewhere = mkdtempSync(join(tmpdir(), 'semspec-cwd-'));
+    temps.push(elsewhere);
+    const r = spawnSync(process.execPath, [join(repo, 'scripts/write-third-party-notices.mjs'), '--root', dir, '--licence-texts', texts({})], { cwd: elsewhere, encoding: 'utf8' });
+    expect(r.status, r.stderr).toBe(0);
+    const out = readFileSync(join(dir, 'THIRD-PARTY-NOTICES.txt'), 'utf8');
+    for (const name of ['alpha 1.2.3', 'beta 4.5.6', 'gamma 7.0.0']) expect(out, name).toContain(`\n${name}\n`);
+  }, 60_000);
+
+  it('lets another script import the licence check from the standard input', () => {
+    const code = `import(${JSON.stringify(pathToFileURL(join(repo, 'scripts/check-licences.mjs')).href)}).then((m) => console.log(typeof m.collect));`;
+    const r = spawnSync(process.execPath, ['--input-type=module', '-'], { input: code, encoding: 'utf8' });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout.trim()).toBe('function');
   });
 });
 

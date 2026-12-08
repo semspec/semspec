@@ -2,3 +2,4 @@ node_modules/
 dist/
 *.log
 THIRD-PARTY-NOTICES.txt
+packages/app/build-info/
