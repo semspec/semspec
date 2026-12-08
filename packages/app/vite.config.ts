@@ -3,7 +3,7 @@
 // Vite config of the app. The build writes 1 script and 1 style sheet to packages/app/dist. The
 // CLI puts both into 1 HTML file, together with the graph data.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { relative } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react-swc';
@@ -11,7 +11,8 @@ import tailwindcss from '@tailwindcss/vite';
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
-// Writes the ids of the modules that the build puts into the output to build-info/modules.json, outside dist, so the tarball does not hold it.
+// Writes the ids of the modules that the build puts into the output to dist/page-modules.json at the root of the repository.
+// The tarball does not hold the root dist folder. The evidence fingerprint excludes it, so a build during the tests changes no source.
 // scripts/write-third-party-notices.mjs reads the file to list the third-party packages that the page holds.
 const moduleList = () => ({
   name: 'semspec-module-list',
@@ -22,9 +23,9 @@ const moduleList = () => ({
       for (const [id, info] of Object.entries(chunk.modules ?? {})) if (info.renderedLength > 0) ids.add(id);
     }
     const repo = here('../..');
-    const out = here('./build-info');
+    const out = join(repo, 'dist');
     mkdirSync(out, { recursive: true });
-    writeFileSync(`${out}/modules.json`, JSON.stringify([...ids].map((id) => (id.startsWith('/') ? relative(repo, id) : id)).sort(), null, 2));
+    writeFileSync(join(out, 'page-modules.json'), JSON.stringify([...ids].map((id) => (id.startsWith('/') ? relative(repo, id) : id)).sort(), null, 2));
   },
 });
 

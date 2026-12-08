@@ -382,7 +382,7 @@ describe('the tarball of each public package', () => {
 describe('the third-party notices of the root package', () => {
   // The packages that the CLI bundle and the page inline. The externals are the ones of the CLI build.
   type Inlined = Map<string, { pkg: { name: string; version: string } }>;
-  const collected = collect(repo, { external: CLI_EXTERNALS, appModules: join(repo, 'packages/app/build-info/modules.json') }) as Promise<{ inlined: Inlined }>;
+  const collected = collect(repo, { external: CLI_EXTERNALS, appModules: join(repo, 'dist/page-modules.json') }) as Promise<{ inlined: Inlined }>;
   const fileText = () => readFileSync(join(repo, 'THIRD-PARTY-NOTICES.txt'), 'utf8');
   const LICENCE_FILE = /^(licen[cs]e|licen[cs]ing|copying|unlicense)([-_. ].*)?$/i;
   const NOTICE_FILE = /^notice([-_. ].*)?$/i;
@@ -404,9 +404,17 @@ describe('the third-party notices of the root package', () => {
     return lacking;
   }
 
+  it('writes the module list of the page into the root dist folder, which the tarball does not hold and the evidence fingerprint excludes', () => {
+    // A test packs the root package, and npm runs the build there. A module list in a fingerprint input fails the evidence run.
+    expect(parse(text('requirements/profile.yaml')).evidence.exclude).toContain('dist');
+    expect(JSON.parse(text('package.json')).files).not.toContain('dist');
+    expect(text('packages/app/vite.config.ts')).toContain("const out = join(repo, 'dist');");
+    expect(existsSync(join(repo, 'dist/page-modules.json'))).toBe(true);
+  });
+
   it('has an entry with the name, the version, the licence and the licence text of each package that the build inlines', () => {
     // The check does not use the collector. It reads the module list that the build of the page wrote.
-    const ids: string[] = JSON.parse(readFileSync(join(repo, 'packages/app/build-info/modules.json'), 'utf8'));
+    const ids: string[] = JSON.parse(readFileSync(join(repo, 'dist/page-modules.json'), 'utf8'));
     const inPage = new Set<string>();
     for (const id of ids) {
       const at = id.lastIndexOf('node_modules/');
@@ -457,7 +465,7 @@ describe('the third-party notices of the root package', () => {
     const write = (path: string, content: string) => { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), content); };
     write('package.json', JSON.stringify({ name: 'fixture-root', version: '1.0.0' }));
     write('packages/app/src/main.ts', "import 'alpha';\nimport 'beta';\n");
-    write('packages/app/build-info/modules.json', JSON.stringify(['node_modules/alpha/index.js', 'node_modules/beta/index.js']));
+    write('dist/page-modules.json', JSON.stringify(['node_modules/alpha/index.js', 'node_modules/beta/index.js']));
     write('node_modules/alpha/package.json', JSON.stringify({ name: 'alpha', version: '1.2.3', license: 'MIT' }));
     write('node_modules/alpha/LICENSE', 'Alpha licence text\n');
     write('node_modules/alpha/NOTICE', 'Alpha notice text\n');

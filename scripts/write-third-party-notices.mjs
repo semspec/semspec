@@ -133,7 +133,7 @@ export function checkDependencies(pageDirs, deps) {
 // Finds the inlined packages of a repository root and writes the file. Throws an Error that names each package without a licence file.
 // `licenceTexts` is the folder with index.json and the text files for packages that ship no licence file.
 export async function writeThirdPartyNotices(root, licenceTexts = LICENCE_TEXTS) {
-  const { inlined, pageModuleDirs } = await collect(root, { external: CLI_EXTERNALS, appModules: join(root, 'packages', 'app', 'build-info', 'modules.json') });
+  const { inlined, pageModuleDirs } = await collect(root, { external: CLI_EXTERNALS, appModules: join(root, 'dist', 'page-modules.json') });
   const indexFile = join(licenceTexts, 'index.json');
   const index = existsSync(indexFile) ? JSON.parse(readFileSync(indexFile, 'utf8')) : {};
   const depsFile = join(licenceTexts, 'dependencies.json');
