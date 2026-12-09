@@ -205,6 +205,11 @@ describe('Evidence port', () => {
     // A passed answered check gives the good tone.
     const passed = applyEvidence(graph, profile, [{ spec, results: [result({ file: 'a.test.ts', name: 'x' })] }], false);
     expect(((passed as any).items[0]).criteria.find((c: any) => c.id === 'unrun').derivedStatus).toBe('shipped');
+    // A graph whose conditions have no status and no answered check still has derived evidence, so a gate check counts as no verified part.
+    const bare: Graph = { items: [{ key: 'r2', category: 'rule', title: 'A rule', criteria: [condition('a', undefined, [gate]), condition('b', undefined)] }] };
+    const model = buildModel(applyEvidence(bare, profile, sets, false), profile);
+    expect(model.derived).toBe(true);
+    expect(buildIndex(model).byId.get('r2')).toMatchObject({ cov: { parts: 2, verified: 0 } });
   });
 
   it('joins a check with each of the 3 key rules', () => {

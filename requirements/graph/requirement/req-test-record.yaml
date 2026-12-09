@@ -84,7 +84,7 @@ acceptance:
         file: test/evidence.test.ts
         name: ignores a check of a type that no adapter answers, and keeps a condition with no answered check not-run
   - id: no-check
-    text: "The derived status of a condition with no check that an adapter answers is its authored status. When the authored status has the good tone, the derived status has the warn tone. The outcome of the condition stays not-run. This rule applies also when the evidence is stale."
+    text: "The derived status of a condition with no check that an adapter answers is its authored status. When the authored status has the good tone, the derived status has the warn tone. The outcome of the condition stays not-run. This rule applies also when the evidence is stale. A graph with evidence stays derived when no condition has a derived status."
     status: verified
     tests:
       - type: unit
