@@ -83,6 +83,13 @@ acceptance:
       - type: unit
         file: test/evidence.test.ts
         name: ignores a check of a type that no adapter answers, and keeps a condition with no answered check not-run
+  - id: no-check
+    text: "The derived status of a condition with no check that an adapter answers is its authored status. When the authored status has the good tone, the derived status has the warn tone. The outcome of the condition stays not-run. This rule applies also when the evidence is stale. A graph with evidence stays derived when no condition has a derived status."
+    status: verified
+    tests:
+      - type: unit
+        file: test/evidence.test.ts
+        name: derives the authored status for a condition with no answered check, and never the good tone
   - id: trx
     text: An adapter reads the Visual Studio TRX reports of dotnet test, from report files or from folders with many TRX files. The key of a result has the fully qualified class, the method and the test name. The class has no assembly name after a top-level comma. It keeps the type arguments of a generic class and the arguments of a parameterized fixture. The method has no argument list, so the rows of a theory count together.
     status: verified

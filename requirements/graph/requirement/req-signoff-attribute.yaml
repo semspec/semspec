@@ -1,0 +1,25 @@
+id: req-signoff-attribute
+kind: requirement
+title: Record a sign-off as an attribute of the node
+state: draft
+priority: next
+statement: "A sign-off is an entry in a list field of the node: the person, the date and the fingerprint of the node at the sign-off. A node can hold the sign-offs of several people."
+rationale: "The graph is the source of truth and lives in git. An attribute in the node file needs no second store, shows in each diff and review, and git keeps its history."
+capabilities:
+  - cap-signoff
+area:
+  - core
+  - cli
+acceptance:
+  - id: field
+    text: "The profile names the sign-off field and the kinds that take a sign-off. Each entry holds the person, the date and the fingerprint. The person is the name and the email that git uses for the author."
+    status: open
+  - id: many
+    text: "A node holds a list of sign-offs. An entry of the same person replaces the earlier entry of that person."
+    status: open
+  - id: state
+    text: "A sign-off is current when its fingerprint equals the fingerprint of the node, and out of date when not. The model gives each node its sign-offs with their state."
+    status: open
+  - id: no-policy
+    text: "Semspec does not decide how many sign-offs or which people a node needs. A project states that rule in its own process, out of the scope of Semspec."
+    status: open

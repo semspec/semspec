@@ -1,0 +1,43 @@
+id: req-signoff-commit
+kind: requirement
+title: Save the decisions of a review as 1 git commit
+state: draft
+priority: next
+statement: "In the live mode of serve, the decisions of a review stay pending outside the node files. A bar shows them and makes 1 signed git commit of them that holds only the decisions, isolated from any other change in the working tree. The signed commit is the proof of the sign-off, and git signing does the rest."
+rationale: "Git already holds the identity and the signing setting of each contributor, whatever the method: an SSH key, a hardware key or a passkey. Semspec writes the files and leaves the signature to git, so a review is 1 normal commit."
+capabilities:
+  - cap-signoff
+area:
+  - cli
+  - app
+acceptance:
+  - id: pending
+    text: "serve keeps each pending decision in a pending file of the repository that git ignores, and changes no node file until the commit."
+    status: open
+  - id: bar
+    text: "A bar at the bottom of the page shows the number of pending sign-offs, the number of nodes returned for revision and the number of other changed nodes, and lists them on a click."
+    status: open
+  - id: undo
+    text: "A person can withdraw a pending decision before the commit."
+    status: open
+  - id: clean-node
+    text: "A node whose file has uncommitted changes takes no decision, because its committed version is not the version that the person reviews. The page says so and names the file."
+    status: open
+  - id: commit
+    text: "The bar has a Commit button. serve builds the commit from HEAD with a temporary index: it adds the decisions to the committed version of each node file, keeps the other content, the order of the keys and the comments, and commits with the signature and the Signed-off-by line of the git identity of the person, with a message that names the signed-off and the returned nodes. No other staged or unstaged change goes into the commit. A failed commit keeps the pending decisions and shows the error of git."
+    status: open
+  - id: working-tree
+    text: "After the commit, serve writes the same entries into the node files of the working tree, and the pending file is empty."
+    status: open
+  - id: outside
+    text: "The command semspec signoff --commit makes the same isolated commit of the pending decisions outside the page."
+    status: open
+  - id: patch
+    text: "The bar and the command semspec signoff --patch write the pending decisions as a patch against HEAD, with only the decision entries. git apply --cached applies it with no conflict on a clean node file, so a person can commit it with git in their own way."
+    status: open
+  - id: verify
+    text: "The check finds, for each sign-off entry, the commit that added it, and verifies it with git verify-commit and the allowed signers that the repository sets. An entry whose commit is not signed, or is signed by another person than the entry names, is an error."
+    status: open
+  - id: local-only
+    text: "serve takes a decision only from a page on the same machine in the live mode. A built page, the MCP server and the command line read the sign-offs and write none."
+    status: open

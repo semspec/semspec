@@ -2,7 +2,7 @@ id: req-signoff-policy
 kind: requirement
 title: Need more than 1 sign-off for a node
 state: draft
-priority: next
+priority: later
 statement: "The profile states for each kind how many sign-offs a node needs and from which roles, and a node counts as signed off only when its policy is met."
 capabilities:
   - cap-signoff
