@@ -134,9 +134,15 @@ export function conditionResult(checks: unknown, typeField: string, sets: Adapte
   return aggregate(voting.map((c) => checkOutcome(c, getPath(c, typeField), sets)));
 }
 
+// True when at least 1 check of the condition has a type that an adapter answers.
+function hasAnsweredCheck(checks: unknown, typeField: string, sets: AdapterSet[]): boolean {
+  return Array.isArray(checks) && checks.some((c) => answered(getPath(c, typeField), sets));
+}
+
 // Adds the derived status to a copy of the graph. The authored status stays in its field.
 // Each condition gets `verification` (the outcome and the stale flag) and `derivedStatus`.
-// Stale evidence gives not-run for every condition.
+// Stale evidence gives not-run for every condition with an answered check.
+// A condition with no answered check keeps its authored status, also when the evidence is stale. The good tone becomes the warn tone.
 export function applyEvidence(graph: Graph, profile: Profile, sets: AdapterSet[], stale: boolean): Graph {
   if (!evidenceOf(profile)) return graph;
   if (!profile.status) throw new Error('Evidence requires profile.status.');
@@ -147,8 +153,15 @@ export function applyEvidence(graph: Graph, profile: Profile, sets: AdapterSet[]
       if ((node[profile.source.kind] ?? profile.source.defaultKind) !== part.owner) continue;
       node[part.field] = (node[part.field] ?? []).map((condition: Record<string, unknown>) => ({ ...condition }));
       for (const condition of node[part.field] ?? []) {
-        const outcome = stale ? 'not-run' : conditionResult(condition[profile.checks?.field ?? ''], profile.checks?.typeField ?? 'type', sets);
-        condition.derivedStatus = values[outcome === 'passed' ? 'good' : outcome === 'failed' ? 'bad' : 'warn'];
+        const checks = condition[profile.checks?.field ?? ''];
+        const typeField = profile.checks?.typeField ?? 'type';
+        const outcome = stale ? 'not-run' : conditionResult(checks, typeField, sets);
+        if (hasAnsweredCheck(checks, typeField, sets)) condition.derivedStatus = values[outcome === 'passed' ? 'good' : outcome === 'failed' ? 'bad' : 'warn'];
+        else {
+          const authored = condition[profile.status.field];
+          const tone = profile.status.values.find((v) => v.value === authored)?.tone;
+          condition.derivedStatus = tone === 'good' ? values.warn : authored;
+        }
         condition.verification = { outcome, stale };
       }
     }

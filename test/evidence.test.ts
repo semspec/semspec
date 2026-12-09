@@ -105,7 +105,7 @@ describe('Evidence port', () => {
       expect(view('fails')).toEqual({ status: 'failed', authored: 'verified', derived: 'failed' });
       expect(view('skips')).toEqual({ status: 'pending', authored: 'verified', derived: 'pending' });
       expect(view('top')).toEqual({ status: 'verified', authored: 'pending', derived: 'verified' });
-      expect(view('none')).toEqual({ status: 'pending', authored: undefined, derived: 'pending' });
+      expect(view('none')).toEqual({ status: undefined, authored: undefined, derived: undefined });
       // The roll-up and the count of verified parts use the derived status. The authored status of the owner stays visible.
       expect(index.byId.get('r1')).toMatchObject({ status: undefined, authoredStatus: 'pending', cov: { parts: 5, verified: 2 } });
       expect(model.derived).toBe(true);
@@ -164,6 +164,52 @@ describe('Evidence port', () => {
     expect(conditionResult([unit, gate, { type: 'unit', file: 'b.test.ts', name: 'z' }], 'type', sets)).toBe('failed');
     // An adapter with no check types answers every type.
     expect(conditionResult([gate], 'type', [{ spec: { ...spec, checkTypes: undefined }, results: [] }])).toBe('not-run');
+  });
+
+  it('derives the authored status for a condition with no answered check, and never the good tone', () => {
+    const status = { label: 'State', field: 'phase', values: [{ value: 'shipped', label: 'Shipped', tone: 'good' as const }, { value: 'wip', label: 'Wip', tone: 'warn' as const }, { value: 'todo', label: 'Todo', tone: 'bad' as const }, { value: 'broken', label: 'Broken', tone: 'bad' as const }] };
+    const spec = { adapter: 'vitest-json', checkTypes: ['unit'], key: { rule: 'file-name' as const } };
+    const profile: Profile = {
+      project: 'Example', source: { nodes: 'items', id: 'key', kind: 'category' }, fields: { title: ['title'], statement: ['text'] }, lifecycle: { field: 'state', fallback: 'active' },
+      kinds: [{ id: 'rule', label: 'Rule', plural: 'rules', role: 'hierarchy', color: { light: '#000', dark: '#fff' } }, { id: 'criterion', label: 'Criterion', plural: 'criteria', role: 'part', color: { light: '#000', dark: '#fff' } }, { id: 'test', label: 'Test', plural: 'tests', role: 'check', color: { light: '#000', dark: '#fff' } }],
+      edges: { belongs: { labels: ['Of', 'Has'], down: true }, checked: { labels: ['By', 'For'] } },
+      parts: [{ kind: 'criterion', owner: 'rule', field: 'criteria', id: 'id', text: 'text', edge: 'belongs' }],
+      checks: { kind: 'test', field: 'proofs', edge: 'checked', typeField: 'type', types: { unit: { key: ['file', 'name'], title: ['name'] }, gate: { key: ['name'], title: ['name'] } } },
+      status,
+      evidence: { root: '.', record: 'evidence/record.json', inputs: ['src'], adapters: [spec] },
+    };
+    const gate = { type: 'gate', name: 'node check.mjs' };
+    const condition = (id: string, phase: string | undefined, proofs?: unknown[]) => ({ id, text: `The condition ${id}.`, ...(phase ? { phase } : {}), ...(proofs ? { proofs } : {}) });
+    const graph: Graph = {
+      items: [{
+        key: 'r1', category: 'rule', title: 'A rule', phase: 'wip',
+        criteria: [
+          condition('todo', 'todo'), condition('wip', 'wip'), condition('shipped', 'shipped'), condition('broken', 'broken'), condition('none', undefined),
+          condition('empty', 'shipped', []), condition('gate-todo', 'todo', [gate]), condition('gate-shipped', 'shipped', [gate]),
+          condition('unrun', 'shipped', [{ type: 'unit', file: 'a.test.ts', name: 'x' }]),
+        ],
+      }],
+    };
+    const sets = [{ spec, results: [result({ file: 'a.test.ts', name: 'x' }, 'not-run')] }];
+    for (const stale of [false, true]) {
+      const out = applyEvidence(graph, profile, sets, stale);
+      const rows = Object.fromEntries(((out as any).items[0]).criteria.map((c: any) => [c.id, c]));
+      const derived = (id: string) => rows[id].derivedStatus;
+      expect(['todo', 'wip', 'shipped', 'broken', 'none'].map(derived)).toEqual(['todo', 'wip', 'wip', 'broken', undefined]);
+      expect(['empty', 'gate-todo', 'gate-shipped'].map(derived)).toEqual(['wip', 'todo', 'wip']);
+      // The outcome stays not-run, also with stale evidence.
+      for (const id of ['todo', 'wip', 'shipped', 'broken', 'none', 'empty', 'gate-todo', 'gate-shipped']) expect(rows[id].verification).toEqual({ outcome: 'not-run', stale });
+      // A condition with an answered check that is not-run still has the warn tone.
+      expect(derived('unrun')).toBe('wip');
+    }
+    // A passed answered check gives the good tone.
+    const passed = applyEvidence(graph, profile, [{ spec, results: [result({ file: 'a.test.ts', name: 'x' })] }], false);
+    expect(((passed as any).items[0]).criteria.find((c: any) => c.id === 'unrun').derivedStatus).toBe('shipped');
+    // A graph whose conditions have no status and no answered check still has derived evidence, so a gate check counts as no verified part.
+    const bare: Graph = { items: [{ key: 'r2', category: 'rule', title: 'A rule', criteria: [condition('a', undefined, [gate]), condition('b', undefined)] }] };
+    const model = buildModel(applyEvidence(bare, profile, sets, false), profile);
+    expect(model.derived).toBe(true);
+    expect(buildIndex(model).byId.get('r2')).toMatchObject({ cov: { parts: 2, verified: 0 } });
   });
 
   it('joins a check with each of the 3 key rules', () => {
@@ -440,17 +486,17 @@ describe('Evidence port', () => {
       const graphs = indexGraphs(loader().graphs.map((g) => ({ id: g.id, label: g.label, model: g.model })));
       const r = coverage(graphs, { list: ['differ'] });
       const by = (side: { statuses: { value: string; count: number }[]; noStatus: { count: number } }) => ({ ...Object.fromEntries(side.statuses.map((s) => [s.value, s.count])), none: side.noStatus.count });
-      expect(r.evidence).toMatchObject({ conditions: 5, differ: { count: 4, percent: 80 }, stale: { count: 0, percent: 0 } });
+      expect(r.evidence).toMatchObject({ conditions: 5, differ: { count: 3, percent: 60 }, stale: { count: 0, percent: 0 } });
       expect(by(r.evidence!.authored)).toEqual({ verified: 3, pending: 1, failed: 0, none: 1 });
-      expect(by(r.evidence!.derived)).toEqual({ verified: 2, pending: 2, failed: 1, none: 0 });
-      expect(r.list!.items.map((i) => `${i.id} ${i.authoredStatus} ${i.derivedStatus}`)).toEqual(['r1#fails verified failed', 'r1#skips verified pending', 'r1#top pending verified', 'r1#none null pending']);
-      expect(coverageMarkdown(r)).toContain('Derived status differs from authored status: 4 (80%). Stale: 0 (0%).');
+      expect(by(r.evidence!.derived)).toEqual({ verified: 2, pending: 1, failed: 1, none: 1 });
+      expect(r.list!.items.map((i) => `${i.id} ${i.authoredStatus} ${i.derivedStatus}`)).toEqual(['r1#fails verified failed', 'r1#skips verified pending', 'r1#top pending verified']);
+      expect(coverageMarkdown(r)).toContain('Derived status differs from authored status: 3 (60%). Stale: 0 (0%).');
       expect(coverageMarkdown(r)).toContain('(authored verified, derived failed)');
-      // Stale evidence counts apart, and the derived status of every condition is the not-run value.
+      // Stale evidence counts apart, and the derived status of every condition with an answered check is the not-run value.
       writeFileSync(join(f.dir, 'src', 'cart.ts'), 'export const total = 1;');
       const stale = coverage(indexGraphs(loader().graphs.map((g) => ({ id: g.id, label: g.label, model: g.model }))), { list: ['stale'] });
       expect(stale.evidence).toMatchObject({ conditions: 5, stale: { count: 5, percent: 100 } });
-      expect(by(stale.evidence!.derived)).toEqual({ verified: 0, pending: 5, failed: 0, none: 0 });
+      expect(by(stale.evidence!.derived)).toEqual({ verified: 0, pending: 4, failed: 0, none: 1 });
       expect(stale.list!.items.every((i) => i.stale === true)).toBe(true);
     }
     // A graph with no evidence has no evidence block.
@@ -508,7 +554,7 @@ describe('Evidence port', () => {
       expect(await run([...base, '--status-source', 'authored', '--gate', 'bad'])).toBe(0);
       expect(await run([...base, '--status-source', 'derived', '--gate', 'bad'])).toBe(1);
       expect(await run([...base, '--list', 'differ'])).toBe(0);
-      expect(JSON.parse(out.at(-1)!).list.total).toBe(4);
+      expect(JSON.parse(out.at(-1)!).list.total).toBe(3);
       expect(await run([...base, '--status-source', 'both'])).toBe(2);
     } finally { log.mockRestore(); }
   });
