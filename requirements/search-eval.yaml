@@ -55,3 +55,6 @@ questions:
   - { q: build the domain model from the source code, expect: [req-code-domain-model] }
   - { q: check a runtime trace against the model, expect: [req-runtime-conformance] }
   - { q: which tests run the code of an aggregate, expect: [req-code-model-tests] }
+  - { q: tell the assistant the canonical shape of a code kind before it writes one, expect: [req-idiom-brief, cap-idioms, req-idiom-node] }
+  - { q: find the code that breaks the constraints of its idiom, expect: [req-idiom-check] }
+  - { q: one selector that finds all elements of a code kind, expect: [req-code-selector, req-idiom-node] }
