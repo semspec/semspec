@@ -13,17 +13,13 @@ area:
 acceptance:
   - id: field
     text: "The profile names the sign-off field and the kinds that take a sign-off. Each entry holds the person, the date and the fingerprint. The person is the name and the email that git uses for the author."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: many
     text: "A node holds a list of sign-offs. An entry of the same person replaces the earlier entry of that person."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: state
     text: "A sign-off is current when its fingerprint equals the fingerprint of the node, and out of date when not. The model gives each node its sign-offs with their state."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: no-policy
     text: "Semspec does not decide how many sign-offs or which people a node needs. A project states that rule in its own process, out of the scope of Semspec."
-    status: partial
-    note: "Not built yet."
+    status: open

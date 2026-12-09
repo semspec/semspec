@@ -11,29 +11,22 @@ area:
 acceptance:
   - id: queue
     text: "The review lists the nodes that changed against the base, the nodes whose sign-off is out of date and the nodes with the provenance marker inferred, with a count of each."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: card
     text: "A review card shows the statement, the acceptance conditions and the evidence of each condition: the test titles, the source of each test and the last test result when one is available."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: diff
     text: "For a changed node, the card shows the changes against the base. For an out-of-date sign-off, it shows the changes since the commit of the sign-off."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: decide
     text: "A person signs off a node, or returns it for revision with a comment. Each decision is pending until the commit that req-signoff-commit states."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: read-only
     text: "A page built as 1 HTML file shows the sign-off state of each node and has no Review actions, because it cannot write a file."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: fit
     text: "For each link from a condition to a check, a person or an agent records a fit verdict: decides, partial or unrelated. The verdict holds a fingerprint of the condition and of the check, and goes stale when either changes."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: revision
     text: "A return for revision is an entry in a list field of the node with the person, the date, the fingerprint and the comment. A later change of the node marks the entry as answered."
-    status: partial
-    note: "Not built yet."
+    status: open
