@@ -158,7 +158,9 @@ export interface DetailsSpec {
   properties?: PropertySpec[];
   statementTitle?: Record<string, string>;
   textSections?: { title: string; field: string; kinds?: string[] }[];
-  optionSections?: { title: string; field: string; primary: string; secondary: string; secondaryPrefix?: string }[];
+  // A list field as cards. `primary` is the heading and `secondary` is the text of a card. Both are keys of the object.
+  // `rows` are lines under the text: a label and a dotted path in the object. `kinds` limits the section to these node kinds.
+  optionSections?: { title: string; field: string; primary: string; secondary: string; secondaryPrefix?: string; kinds?: string[]; rows?: { label: string; path: string }[] }[];
   sourceSections?: { title: string; field: string; name: string; section?: string; url?: string; retrieved?: string }[];
   objectLists?: { title: string; field: string; badge: string; value: string[]; suffix?: string; suffixSeparator?: string }[];
   // A list of tagged objects, 1 key each. `labels` maps "<tag>.<key>" and "<tag>" to a label.

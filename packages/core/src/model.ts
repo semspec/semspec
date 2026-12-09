@@ -60,8 +60,9 @@ export function buildModel(graph: Graph, input: ProfileInput): Model {
     const v = P.status ? item[P.status.field] : undefined;
     return P.status?.values.some((x) => x.value === v) ? String(v) : undefined;
   };
-  // Evidence is derived when a condition carries a derived status. A load of the raw graph file stays authored.
-  const derived = !!evidenceOf(P) && P.parts!.some((part) => graphNodes.some((n) => n[kindKey] === part.owner && ((n[part.field] as Record<string, any>[]) ?? []).some((a) => a.derivedStatus !== undefined)));
+  // Evidence is derived when a condition carries a verification. A load of the raw graph file stays authored.
+  // The derived status alone cannot tell it, because a condition with no status and no answered check derives no status.
+  const derived = !!evidenceOf(P) && P.parts!.some((part) => graphNodes.some((n) => n[kindKey] === part.owner && ((n[part.field] as Record<string, any>[]) ?? []).some((a) => a.verification !== undefined)));
   const blank = { lifecycle: '', delivery: '', level: '', statement: '', parents: [] as string[], up: [] as string[] };
 
   for (const n of graphNodes) {

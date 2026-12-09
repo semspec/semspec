@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: MIT
 "use client"
 
 import { Toggle as TogglePrimitive } from "@base-ui/react/toggle"

@@ -69,6 +69,17 @@ describe('req-tagged-lists: string-value', () => {
     expect(useAppStore.getState().graphs.safety.selected).toBe(OTHER);
   });
 
+  it('selects a node of the graph of the active view when the view id differs from the graph id', async () => {
+    const data = { ...workspace(), views: [{ id: 'overview', label: 'Overview', graph: 'product' }, { id: 'hazards', label: 'Hazards', graph: 'safety' }] };
+    renderWorkspace(data);
+    await pickInTree('epic-checkout');
+    await userEvent.setup().click(within(panel()).getAllByTitle(SAME)[0]);
+    await wait(700);
+    expect(screen.queryByRole('button', { name: /Back/ })).toBeNull();
+    expect(useAppStore.getState().active).toBe('overview');
+    expect(useAppStore.getState().graphs.overview.selected).toBe(SAME);
+  });
+
   it('selects a node of the same graph', async () => {
     renderWorkspace(workspace());
     await pickInTree('epic-checkout');

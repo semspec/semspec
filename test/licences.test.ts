@@ -2,7 +2,7 @@
 // Copyright 2026 The Semspec Authors
 // Tests of scripts/check-licences.mjs on the real tree and on small fake trees.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,5 +82,27 @@ describe('check-licences', () => {
     const workflow = readFileSync(join(repo, '.github', 'workflows', 'check.yml'), 'utf8');
     expect(workflow).toContain('npm run licences');
     expect(JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')).scripts.licences).toBe('node scripts/check-licences.mjs');
+  });
+});
+
+describe('the files of shadcn/ui', () => {
+  const read = (path: string) => readFileSync(join(repo, path), 'utf8').replace(/\r\n/g, '\n');
+  const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+  it('starts each file of shadcn/ui with the SPDX line of MIT and no line of the project licence, and NOTICE holds the MIT licence of shadcn/ui', () => {
+    let count = 0;
+    for (const dir of ['packages/app/src/components/ui', 'site/src/components/ui']) {
+      for (const name of readdirSync(join(repo, dir))) {
+        const lines = read(`${dir}/${name}`).split('\n');
+        expect(lines[0], `${dir}/${name}`).toBe('// SPDX-License-Identifier: MIT');
+        expect(lines.slice(1).filter((l) => l.includes('SPDX-License-Identifier') || l.includes('The Semspec Authors')), `${dir}/${name}`).toEqual([]);
+        count++;
+      }
+    }
+    expect(count).toBeGreaterThan(0);
+    const notice = read('NOTICE');
+    expect(notice).toContain('The files in packages/app/src/components/ui and site/src/components/ui come from shadcn/ui');
+    // The full licence text, as the npm package shadcn ships it.
+    expect(flat(notice)).toContain(flat(read('node_modules/shadcn/LICENSE.md')));
   });
 });

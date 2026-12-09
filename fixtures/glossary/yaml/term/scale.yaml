@@ -2,6 +2,17 @@ id: scale
 term: Scale
 definition: A set of notes in order of pitch.
 owner: grp-harmony
+uses:
+  - heading: Warm up
+    note: Play it slowly.
+    link:
+      term: chord
+    check:
+      done: true
+      scores:
+        - 3
+        - 4
+  - heading: Bare use
 relations:
   - to: chord
     relation: chords are built from it

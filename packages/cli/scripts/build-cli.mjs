@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { CLI_EXTERNALS } from './externals.mjs';
 
 const here = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 const repo = here('../../../');
@@ -32,7 +33,7 @@ await build({
   platform: 'node',
   format: 'esm',
   target: 'node20',
-  external: ['vite', 'ajv', 'ajv/dist/2020.js', 'yaml', '@modelcontextprotocol/sdk', '@modelcontextprotocol/sdk/*'],
+  external: CLI_EXTERNALS,
   define: {
     __SEMSPEC_VERSION__: JSON.stringify(version),
     __SEMSPEC_COMMIT__: JSON.stringify(commit),
