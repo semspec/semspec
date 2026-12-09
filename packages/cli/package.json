@@ -13,7 +13,15 @@
     "@modelcontextprotocol/sdk": "1.32.1",
     "ajv": "8.20.0",
     "yaml": "2.9.1",
+    "@semspec/adapter-junit": "0.0.0",
+    "@semspec/adapter-vitest-json": "0.0.0",
+    "@semspec/adapter-jest-json": "0.0.0",
+    "@semspec/adapter-playwright-json": "0.0.0",
+    "@semspec/adapter-node-test": "0.0.0",
+    "@semspec/adapter-go-test-json": "0.0.0",
+    "@semspec/adapter-trx": "0.0.0",
     "@semspec/core": "0.3.0",
+    "@semspec/plugin-api": "0.0.0",
     "@semspec/mcp": "0.1.0"
   },
   "devDependencies": {

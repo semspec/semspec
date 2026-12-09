@@ -13,12 +13,10 @@ import {
   type EvidenceResult, type Graph, type Profile,
 } from '@semspec/core';
 import { callTool } from '@semspec/mcp';
-import { junitAdapter, readJUnit } from '../packages/cli/src/evidence-junit';
-import { trxAdapter } from '../packages/cli/src/evidence-trx';
-import { vitestAdapter } from '../packages/cli/src/evidence-vitest';
+import { junitAdapter } from '@semspec/adapter-junit';
+import { vitestAdapter } from '@semspec/adapter-vitest-json';
 import { loadInputs, loadProfile } from '../packages/cli/src/inputs';
 import { run } from '../packages/cli/src/index';
-import { validateProfile } from '../packages/cli/src/validate';
 import { mcpLoader } from '../packages/cli/src/mcp';
 import { beginTestRecord, collectTestRecord, sourceFingerprint, verifiedGraph } from '../packages/cli/src/test-record';
 
@@ -29,16 +27,6 @@ afterEach(() => { dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true,
 
 const result = (key: Record<string, string>, outcome: EvidenceResult['outcome'] = 'passed'): EvidenceResult => ({ key, outcome });
 const options = (source: string, separator = ' > ') => ({ root: '/work/cart', separator, source });
-
-// A small TRX report with the structure that dotnet test writes. Each row is [outcome]. The options change the definitions and the summary.
-function synthetic(rows: string[][], o: { className?: string; method?: string; summary?: string; counters?: Record<string, string | number>; innerRows?: number } = {}): string {
-  const cls = o.className ?? 'Acme.Cart.Tests.CartTests';
-  const inner = (i: number) => o.innerRows ? `<InnerResults>${Array.from({ length: o.innerRows }, () => `<UnitTestResult testId="t${i}" testName="Acme.Cart.Tests.CartTests.M${i}" outcome="Passed" />`).join('')}</InnerResults>` : '';
-  const results = rows.map(([outcome], i) => `<UnitTestResult testId="t${i}" testName="Acme.Cart.Tests.CartTests.M${i}" outcome="${outcome}">${inner(i)}</UnitTestResult>`).join('');
-  const definitions = rows.map((_, i) => `<UnitTest name="Acme.Cart.Tests.CartTests.M${i}" id="t${i}"><TestMethod className="${cls}" name="${o.method ?? `M${i}`}" /></UnitTest>`).join('');
-  const counters = o.counters ? `<Counters ${Object.entries(o.counters).map(([k, v]) => `${k}="${v}"`).join(' ')} />` : '';
-  return `<?xml version="1.0" encoding="utf-8"?>\n<TestRun id="r" name="run" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010"><Times start="2026-01-02T03:04:05.000Z" /><Results>${results}</Results><TestDefinitions>${definitions}</TestDefinitions><ResultSummary outcome="${o.summary ?? 'Completed'}">${counters}</ResultSummary></TestRun>`;
-}
 
 // A project with 5 conditions. The words differ between the 2 variants, so no word is fixed in the code.
 function project(variant = 0) {
@@ -289,120 +277,6 @@ describe('Evidence port', () => {
     expect(await run(['check', '--graph', graphPath, '--profile', profilePath])).toBe(0);
   });
 
-  it('reads the reports of node test and cargo nextest and Playwright with each key rule', () => {
-    // node-test.xml is a real run of node --test --test-reporter=junit. nextest.xml and playwright.xml are written by hand.
-    const node = junitAdapter.read(fixtureFile('node-test.xml'), options('node-test.xml'));
-    const join1 = (c: Record<string, string>, r: EvidenceResult[], rule: Parameters<typeof joinCheck>[2]) => joinCheck(c, r, rule, junitAdapter.normalise);
-    expect(node.results.map((r) => r.key.file)).toEqual(['sample.test.js', 'sample.test.js', 'sample.test.js', 'sample.test.js']);
-    expect(node.run).toMatchObject({ tool: 'junit', source: 'node-test.xml', at: '2026-11-03T23:47:47.469Z' });
-    expect(join1({ file: 'sample.test.js', name: 'reads a number' }, node.results, { rule: 'file-name' })).toBe('passed');
-    expect(join1({ file: 'sample.test.js', name: 'reports a failure' }, node.results, { rule: 'file-name' })).toBe('failed');
-    expect(join1({ file: 'sample.test.js', name: 'skips this case' }, node.results, { rule: 'file-name' })).toBe('not-run');
-    expect(join1({ file: 'sample.test.js', name: 'Parser > with errors > reports a failure' }, node.results, { rule: 'file-titlepath' })).toBe('failed');
-    expect(join1({ file: 'sample.test.js', name: 'runs at the top level' }, node.results, { rule: 'file-titlepath' })).toBe('passed');
-    expect(join1({ class: 'Parser.with errors', method: 'reports a failure' }, node.results, { rule: 'class-method' })).toBe('failed');
-    // A case of the top level is a child of testsuites.
-    expect(readJUnit(fixtureFile('node-test.xml')).cases.map((c) => c.class)).toContain('test');
-
-    const nextest = junitAdapter.read(fixtureFile('nextest.xml'), options('nextest.xml'));
-    expect(join1({ class: 'cart-core', method: 'totals::adds_an_item' }, nextest.results, { rule: 'class-method' })).toBe('passed');
-    expect(join1({ class: 'cart-core', method: 'totals::rejects_an_old_coupon' }, nextest.results, { rule: 'class-method' })).toBe('failed');
-    expect(join1({ class: 'cart-core', method: 'totals::keeps_a_skipped_case' }, nextest.results, { rule: 'class-method' })).toBe('not-run');
-    expect(join1({ file: 'cart-core', name: 'totals::adds_an_item' }, nextest.results, { rule: 'file-name' })).toBe('none');
-
-    const playwright = junitAdapter.read(fixtureFile('playwright.xml'), options('playwright.xml', ' › '));
-    expect(playwright.results[0].key).toMatchObject({ file: 'cart.spec.ts', name: 'Cart › adds an item', titlePath: 'Cart › adds an item' });
-    expect(join1({ file: 'cart.spec.ts', name: 'Cart › adds an item' }, playwright.results, { rule: 'file-name' })).toBe('passed');
-    expect(join1({ file: 'cart.spec.ts', name: 'Cart › with a coupon › rejects an old coupon' }, playwright.results, { rule: 'file-titlepath', separator: ' › ' })).toBe('failed');
-    expect(join1({ file: 'cart.spec.ts', name: 'Cart › keeps a skipped case' }, playwright.results, { rule: 'file-titlepath', separator: ' › ' })).toBe('not-run');
-    expect(playwright.run.at).toBe('2026-11-03T10:00:00.000Z');
-
-    // The JUnit reporter of Vitest writes the file as classname and joins the titles with " > ".
-    const vitestXml = '<testsuites><testsuite name="test/cart.test.ts" tests="2" failures="0" errors="0" skipped="0"><testcase classname="test/cart.test.ts" name="Cart &gt; adds an item"/><testcase classname="test/cart.test.ts" name="runs at the top level"/></testsuite></testsuites>';
-    const viaVitest = junitAdapter.read(vitestXml, options('v.xml'));
-    expect(join1({ file: 'test/cart.test.ts', name: 'Cart > adds an item' }, viaVitest.results, { rule: 'file-titlepath' })).toBe('passed');
-    expect(join1({ file: 'test/cart.test.ts', name: 'runs at the top level' }, viaVitest.results, { rule: 'file-name' })).toBe('passed');
-    // The class and method rule still reads Java names.
-    const java = junitAdapter.read('<testsuite><testcase classname="example.RulesTest" name="works()"/></testsuite>', options('j.xml'));
-    expect(join1({ class: 'RulesTest', method: 'works' }, java.results, { rule: 'class-method' })).toBe('passed');
-  });
-
-  it('reads a Vitest JSON report with the title array in the key', () => {
-    // vitest-cart.json is a real run of Vitest on an invented spec. vitest-semspec-cut.json is a cut copy of a real run of this repository.
-    const cart = vitestAdapter.read(fixtureFile('vitest-cart.json'), { root: '/work/cart', separator: ' > ', source: 'vitest.json' });
-    expect(cart.run).toEqual({ tool: 'vitest', source: 'vitest.json', at: '2026-11-03T23:57:33.950Z' });
-    expect(cart.results.map((r) => `${r.outcome} ${r.key.titlePath}`)).toEqual([
-      'passed Cart > adds an item', 'passed Cart > with a coupon > lowers the total', 'failed Cart > with a coupon > rejects an old coupon',
-      'not-run Cart > keeps a skipped case', 'not-run Cart > handles gift cards', 'passed runs at the top level',
-    ]);
-    expect(cart.results[1].key).toEqual({ file: 'shapes.test.ts', name: 'lowers the total', titlePath: 'Cart > with a coupon > lowers the total' });
-    // A title with the separator inside it is no problem, because the key holds the title itself.
-    const odd = JSON.stringify({ testResults: [{ name: '/work/cart/a.test.ts', status: 'passed', assertionResults: [{ ancestorTitles: ['a > b'], title: 'c', status: 'passed' }] }] });
-    expect(vitestAdapter.read(odd, options('o.json')).results[0].key).toMatchObject({ name: 'c', titlePath: 'a > b > c' });
-    const cut = vitestAdapter.read(fixtureFile('vitest-semspec-cut.json'), { root: '/work/semspec', separator: ' > ', source: 'cut.json' });
-    expect(cut.results).toHaveLength(4);
-    expect(cut.results.every((r) => r.outcome === 'passed' && r.key.file === 'test/core.test.ts' && r.key.titlePath.startsWith('titles > '))).toBe(true);
-    expect(joinCheck({ type: 'unit', file: 'test/core.test.ts', name: 'derives a sentence from an id' }, cut.results, { rule: 'file-name' })).toBe('passed');
-    for (const bad of ['not json', '[]', '{"testResults":[{"name":"a.ts"}]}', '{"testResults":[{"name":"a.ts","assertionResults":[{"title":"x","ancestorTitles":[1],"status":"passed"}]}]}']) expect(() => vitestAdapter.read(bad, options('b.json'))).toThrow(/Vitest report/);
-    const failedLoad = vitestAdapter.read(JSON.stringify({ testResults: [{ name: '/work/cart/b.test.ts', status: 'failed', assertionResults: [] }] }), options('f.json'));
-    expect(failedLoad.warnings).toEqual(['The Vitest file failed to load: b.test.ts']);
-  });
-
-  it('reads the TRX reports of dotnet test with the class and method key', () => {
-    // dotnet-cart.trx and dotnet-orders.trx are cut copies of a real run of dotnet test on 2 invented xUnit projects.
-    // The paths and the user names are scrubbed. The first file keeps the byte order mark that dotnet writes.
-    const cartText = fixtureFile('dotnet-cart.trx');
-    expect(cartText.startsWith('﻿')).toBe(true);
-    const cart = trxAdapter.read(cartText, options('reports/cart.trx'));
-    const orders = trxAdapter.read(fixtureFile('dotnet-orders.trx'), options('reports/orders.trx'));
-    expect(cart.run).toEqual({ tool: 'trx', source: 'reports/cart.trx', at: '2026-11-17T23:05:25.071Z' });
-    expect(cart.warnings).toEqual([]);
-    expect(cart.results).toHaveLength(6);
-    expect(cart.results[0]).toEqual({ key: { class: 'Shop.Cart.Tests.TotalsTests', method: 'AppliesCoupon', name: 'Shop.Cart.Tests.TotalsTests.AppliesCoupon' }, outcome: 'failed' });
-    // The method has no argument list. The name keeps it.
-    expect(cart.results.filter((r) => r.key.method === 'DoublesQuantity').map((r) => `${r.outcome} ${r.key.name}`)).toEqual([
-      'passed Shop.Cart.Tests.TotalsTests.DoublesQuantity(qty: 1, expected: 2)', 'passed Shop.Cart.Tests.TotalsTests.DoublesQuantity(qty: 2, expected: 4)', 'failed Shop.Cart.Tests.TotalsTests.DoublesQuantity(qty: 3, expected: 5)',
-    ]);
-    expect(orders.results.map((r) => r.key.name)).toContain('Shop.Orders.Tests.CheckoutTests.AddsTax(region: "EU", rate: 20)');
-    const all = [...cart.results, ...orders.results];
-    const vote = (check: Record<string, string>) => joinCheck(check, all, { rule: 'class-method' }, trxAdapter.normalise);
-    const full = 'Shop.Cart.Tests.TotalsTests';
-    expect(vote({ class: full, method: 'SumsLineItems' })).toBe('passed');
-    expect(vote({ class: full, method: 'AppliesCoupon' })).toBe('failed');
-    expect(vote({ class: full, method: 'StacksCoupons' })).toBe('not-run');
-    // The rows of a theory count together. A failing row fails the method, with or without an argument list in the check.
-    expect(vote({ class: full, method: 'DoublesQuantity' })).toBe('failed');
-    expect(vote({ class: full, method: 'DoublesQuantity(qty: 1, expected: 2)' })).toBe('failed');
-    expect(vote({ class: 'Shop.Orders.Tests.CheckoutTests', method: 'AddsTax' })).toBe('passed');
-    expect(vote({ class: 'Shop.Orders.Tests.CheckoutTests', method: 'AddsTax(region: "US", rate: 0)' })).toBe('passed');
-    expect(vote({ class: full, method: 'MissingCase' })).toBe('not-run');
-    expect(vote({ class: 'Shop.Billing.Tests.InvoiceTests', method: 'SumsLineItems' })).toBe('none');
-    // A simple class name matches when exactly 1 full class has it.
-    expect(vote({ class: 'TotalsTests', method: 'SumsLineItems' })).toBe('passed');
-    expect(vote({ class: 'CheckoutTests', method: 'PlacesOrder' })).toBe('passed');
-    const twin = trxAdapter.read(synthetic([['Passed']], { className: 'Shop.Other.Tests.TotalsTests', method: 'SumsLineItems' }), options('twin.trx'));
-    expect(joinCheck({ class: 'TotalsTests', method: 'SumsLineItems' }, [...all, ...twin.results], { rule: 'class-method' }, trxAdapter.normalise)).toBe('not-run');
-    // The reader drops 1 byte order mark and accepts a file without it.
-    const plain = trxAdapter.read(cartText.slice(1), options('plain.trx'));
-    expect(plain.results).toEqual(cart.results);
-    // The method name of a definition can carry its arguments. The key drops them.
-    const named = trxAdapter.read(synthetic([['Passed']], { method: 'Adds(a: 1)' }), options('n.trx'));
-    expect(named.results[0].key.method).toBe('Adds');
-    // A comma inside the type arguments of a generic class stays. A comma at the top level starts the assembly.
-    expect(trxAdapter.read(synthetic([['Passed']], { className: 'Acme.PairTests&lt;Int32,String&gt;' }), options('g.trx')).results[0].key.class).toBe('Acme.PairTests<Int32,String>');
-    expect(trxAdapter.read(synthetic([['Passed']], { className: 'Acme.CartTests, Acme.Cart.Tests' }), options('g.trx')).results[0].key.class).toBe('Acme.CartTests');
-    // A comma inside the arguments of a parameterized fixture stays. A bracket inside a quoted argument does not hide the assembly.
-    expect(trxAdapter.read(synthetic([['Passed']], { className: 'Acme.CartTests(1,2)' }), options('g.trx')).results[0].key.class).toBe('Acme.CartTests(1,2)');
-    expect(trxAdapter.read(synthetic([['Passed']], { className: 'Acme.CartTests(&quot;(&quot;,2), Acme.Cart.Tests' }), options('g.trx')).results[0].key.class).toBe('Acme.CartTests("(",2)');
-    // Inner results of a data driven test are no rows of their own.
-    const inner = synthetic([['Failed']], { innerRows: 2 });
-    expect(trxAdapter.read(inner, options('i.trx')).results).toHaveLength(1);
-    // A profile can set the key rule class and method for trx and no other.
-    const profile = (rule: string) => ({ ...JSON.parse(JSON.stringify(project().profile)), evidence: { root: '.', record: 'evidence/record.json', inputs: ['src'], adapters: [{ adapter: 'trx', reports: ['reports'], key: { rule } }] } });
-    expect(validateProfile(profile('class-method'))).toEqual([]);
-    expect(validateProfile(profile('file-name')).join(' ')).toMatch(/adapter trx has no file/);
-  });
-
   it('reads a folder with many TRX files through the test record', () => {
     // 2 test projects write 2 files. A condition with checks in both projects gets the votes of both.
     const dir = realpathSync(mkdtempSync(join(tmpdir(), 'semspec-trx-')));
@@ -434,48 +308,6 @@ describe('Evidence port', () => {
     expect(verified.warnings).toEqual([]);
     const index = buildIndex(buildModel(verified.graph, profile));
     expect(['both', 'theory', 'skipped'].map((id) => index.byId.get(`r1#${id}`)!.derivedStatus)).toEqual(['verified', 'failed', 'pending']);
-  });
-
-  it('maps the TRX outcomes and rejects a TRX report with a DTD or wrong counters', () => {
-    const outcomeOf = (outcome: string) => trxAdapter.read(synthetic([[outcome]]), options('o.trx')).results[0].outcome;
-    expect(outcomeOf('Passed')).toBe('passed');
-    for (const failing of ['Failed', 'Error', 'Timeout', 'Aborted']) expect(outcomeOf(failing)).toBe('failed');
-    // Every other outcome did not run to a pass. An unknown outcome never counts as passed.
-    for (const other of ['NotExecuted', 'Inconclusive', 'Pending', 'Disconnected', 'Warning', 'Completed', 'PassedButRunAborted', 'NotRunnable', 'InProgress', 'Passing', 'passed', '']) {
-      if (other) expect(outcomeOf(other)).toBe('not-run');
-    }
-    // A result with no outcome is an error.
-    expect(() => trxAdapter.read(synthetic([['Passed']]).replace(' outcome="Passed"', ''), options('o.trx'))).toThrow(/needs testId, testName and outcome/);
-    // A failed or error summary with no results gives a warning. Other summaries give none.
-    const empty = (summary: string) => trxAdapter.read(synthetic([], { summary }), options('empty.trx')).warnings;
-    expect(empty('Failed')).toEqual(['The TRX report has the outcome Failed and no results: empty.trx']);
-    expect(empty('Error')).toHaveLength(1);
-    expect(empty('Completed')).toEqual([]);
-    expect(trxAdapter.read(synthetic([['Passed']], { summary: 'Failed' }), options('x.trx')).warnings).toEqual([]);
-    // The time of the run is the start of the run.
-    expect(trxAdapter.read(synthetic([['Passed']]), options('t.trx')).run.at).toBe('2026-01-02T03:04:05.000Z');
-    // A result with no definition is an error.
-    expect(() => trxAdapter.read(synthetic([['Passed']]).replace(/<TestDefinitions>[\s\S]*<\/TestDefinitions>/, '<TestDefinitions />'), options('d.trx'))).toThrow(/no definition/);
-    expect(() => trxAdapter.read(synthetic([['Passed']]).replace(/<TestMethod [^>]*\/>/, ''), options('d.trx'))).toThrow(/has no method/);
-    // The counters must match the results. The counters that the report leaves out are not checked.
-    expect(() => trxAdapter.read(synthetic([['Passed'], ['Failed']], { counters: { total: 3 } }), options('c.trx'))).toThrow(/does not match its total/);
-    expect(() => trxAdapter.read(synthetic([['Passed'], ['Failed']], { counters: { passed: 2 } }), options('c.trx'))).toThrow(/passed count/);
-    expect(() => trxAdapter.read(synthetic([['Passed'], ['Failed']], { counters: { failed: 0 } }), options('c.trx'))).toThrow(/failure count/);
-    expect(() => trxAdapter.read(synthetic([['Passed'], ['Timeout']], { counters: { total: 2, passed: 1, failed: 0, timeout: 0 } }), options('c.trx'))).toThrow(/failure count/);
-    expect(() => trxAdapter.read(synthetic([['Passed']], { counters: { total: 'many' } }), options('c.trx'))).toThrow(/Invalid TRX counter/);
-    expect(trxAdapter.read(synthetic([['Passed'], ['Failed'], ['NotExecuted'], ['Timeout']], { counters: { total: 4, passed: 1, failed: 1, timeout: 1, notExecuted: 0 } }), options('c.trx')).results).toHaveLength(4);
-    expect(trxAdapter.read(synthetic([['Passed']]), options('c.trx')).results).toHaveLength(1);
-    // The counters of a data driven test also count its inner results. The reader does not check them, and the inner results are no rows.
-    expect(trxAdapter.read(synthetic([['Passed']], { innerRows: 3, counters: { total: 4, passed: 4 } }), options('c.trx')).results).toHaveLength(1);
-    // A DTD, an entity declaration or an unknown entity is an error. The text of a report is never expanded.
-    const dtd = '<!DOCTYPE TestRun [<!ENTITY x "y">]>';
-    expect(() => trxAdapter.read(synthetic([['Passed']]).replace('<TestRun', `${dtd}<TestRun`), options('e.trx'))).toThrow(/entity declarations are forbidden/);
-    expect(() => trxAdapter.read(synthetic([['Passed']]).replace('name="M0"', 'name="&x;"'), options('e.trx'))).toThrow(/Unknown XML entity/);
-    expect(trxAdapter.read(synthetic([['Passed']], { method: 'A&amp;B' }), options('e.trx')).results[0].key.method).toBe('A&B');
-    // The structure must be sound: 1 root named TestRun, balanced tags, no duplicate attribute.
-    for (const bad of ['', 'not xml', '<Other />', '<TestRun><Results></TestRun>', '<TestRun /><TestRun />', synthetic([['Passed']]).replace('outcome="Passed"', 'outcome="Passed" outcome="Failed"')]) {
-      expect(() => trxAdapter.read(bad, options('b.trx'))).toThrow();
-    }
   });
 
   it('counts the authored and derived status and the conditions where they differ', async () => {

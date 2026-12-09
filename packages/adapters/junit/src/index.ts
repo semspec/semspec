@@ -3,8 +3,15 @@
 // The JUnit adapter of the evidence port. It reads the XML of JUnit, of node test with the JUnit reporter,
 // of cargo nextest and of the JUnit reporters of Playwright and Vitest.
 import { isAbsolute, relative } from 'node:path';
-import { scanXml } from './xml-strict';
-import { junitKey, type AdapterResult, type EvidenceAdapter, type EvidenceResult, type TestCase } from '@semspec/core';
+import { API_VERSION, definePlugin, type AdapterResult, type EvidenceAdapter, type EvidenceOutcome, type EvidenceResult } from '@semspec/plugin-api';
+import { scanXml } from '@semspec/plugin-api/xml';
+
+// A case of a JUnit report. The fields after `outcome` are set by the reader when the report has them.
+export interface TestCase { class: string; method: string; outcome: EvidenceOutcome; file?: string; name?: string; titlePath?: string[] }
+
+// JUnit writes the empty Java parameter list in a normal method name. The normaliser removes it.
+export const junitMethod = (name: string): string => name.replace(/\[\d+\]$/, '').replace(/\(\)$/, '');
+export const junitKey = (key: Record<string, string>): Record<string, string> => (key.method === undefined ? key : { ...key, method: junitMethod(key.method) });
 
 // A suite name that looks like a source file is no title.
 const FILE_LIKE = /[\\/]|\.(?:[cm]?[jt]sx?|rs|py|go|rb|php)$/;
@@ -88,3 +95,9 @@ export const junitAdapter: EvidenceAdapter = {
     return { results, run: { tool: 'junit', source: options.source, ...(report.at ? { at: report.at } : {}) }, warnings: [] };
   },
 };
+
+export const plugin = definePlugin({
+  manifest: { name: '@semspec/adapter-junit', port: 'evidence', apiVersion: API_VERSION, formats: ['.xml'], keyParts: ['class', 'method', 'name', 'file', 'titlePath'] },
+  adapter: junitAdapter,
+});
+export default plugin;

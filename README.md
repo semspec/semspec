@@ -32,6 +32,8 @@ The install builds the tool. The lockfile keeps the commit. It needs Node 22.23.
 ## Contents
 
 - `packages/core`: the pure logic (model, scope, walk, casing, CSV, export). The npm package `@semspec/core`.
+- `packages/plugin-api`: the plugin API: the port types, the API version and the conformance kit. The npm package `@semspec/plugin-api`.
+- `packages/adapters`: the evidence adapters as plugin packages: `@semspec/adapter-junit`, `@semspec/adapter-vitest-json`, `@semspec/adapter-jest-json`, `@semspec/adapter-playwright-json`, `@semspec/adapter-node-test`, `@semspec/adapter-go-test-json` and `@semspec/adapter-trx`.
 - `packages/app`: the browser app.
 - `packages/cli`: the command line tool.
 - `schema`: the JSON Schemas of the graph, the profile and the workspace file.

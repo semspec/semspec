@@ -1,0 +1,48 @@
+{
+  "name": "@semspec/plugin-api",
+  "version": "0.0.0",
+  "description": "The plugin API of Semspec: the port types, the API version, the helper for plugin authors and a conformance kit.",
+  "license": "Apache-2.0",
+  "homepage": "https://semspec.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/semspec/semspec.git",
+    "directory": "packages/plugin-api"
+  },
+  "author": "The Semspec Authors",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./kit": {
+      "types": "./dist/kit.d.ts",
+      "default": "./dist/kit.js"
+    },
+    "./xml": {
+      "types": "./dist/xml.d.ts",
+      "default": "./dist/xml.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "typescript": "5.9.3"
+  }
+}

@@ -3,8 +3,8 @@
 // The TRX adapter of the evidence port. It reads the Visual Studio test reports that `dotnet test --logger trx` writes.
 // A result (UnitTestResult) names its test by id. The definition (UnitTest) of that id holds the class and the method.
 // The key holds the full class name, the method without its argument list, and the test name with the arguments.
-import type { AdapterResult, EvidenceAdapter, EvidenceOutcome, EvidenceResult } from '@semspec/core';
-import { scanXml } from './xml-strict';
+import { API_VERSION, definePlugin, type AdapterResult, type EvidenceAdapter, type EvidenceOutcome, type EvidenceResult } from '@semspec/plugin-api';
+import { scanXml } from '@semspec/plugin-api/xml';
 
 const OUTCOMES: Record<string, EvidenceOutcome> = { Passed: 'passed', Failed: 'failed', Error: 'failed', Timeout: 'failed', Aborted: 'failed' };
 const FAILING = ['failed', 'error', 'timeout', 'aborted'];
@@ -104,3 +104,9 @@ export const trxAdapter: EvidenceAdapter = {
     return { results, run: { tool: 'trx', source: options.source, ...(report.at ? { at: report.at } : {}) }, warnings };
   },
 };
+
+export const plugin = definePlugin({
+  manifest: { name: '@semspec/adapter-trx', port: 'evidence', apiVersion: API_VERSION, formats: ['.trx'], keyParts: ['class', 'method', 'name'] },
+  adapter: trxAdapter,
+});
+export default plugin;

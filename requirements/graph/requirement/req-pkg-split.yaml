@@ -1,21 +1,21 @@
 id: req-pkg-split
 kind: requirement
-title: Split the code into 4 packages
-statement: "The code splits into the packages core, app, mcp and cli."
+title: Split the code into packages
+statement: "The code splits into the packages core, app, mcp and cli, and the plugin packages."
 capabilities:
   - cap-packages
 area:
   - core
 acceptance:
   - id: four-packages
-    text: "The repository has the 4 packages core, app, mcp and cli, each with its own package.json."
+    text: "The repository has the packages core, app, mcp and cli, and the plugin packages plugin-api and the adapters, each with its own package.json."
     status: verified
     tests:
       - type: unit
         file: test/packages.test.ts
-        name: has the packages core, app, mcp and cli, each with its own package.json
+        name: has the packages plugin-api, core, app, mcp, cli and the 7 adapter packages, each with its own package.json
   - id: dependency-direction
-    text: "The packages app, mcp and cli depend on core. The package core depends on none of them."
+    text: "The packages app, mcp and cli depend on core. The package core depends on none of them. It takes only types from plugin-api, and plugin-api depends on no package of Semspec."
     status: verified
     tests:
       - type: unit

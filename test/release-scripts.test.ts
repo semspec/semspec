@@ -67,6 +67,15 @@ describe('sync-version', () => {
     expect(lock.packages['packages/core'].version).toBe('0.3.0');
   });
 
+  it('writes the version of the plugin API into the example plugin of the plugin guide', () => {
+    const dir = workspace();
+    write(join(dir, 'packages/plugin-api/package.json'), { name: '@fake/plugin-api', version: '0.1.0' });
+    mkdirSync(join(dir, 'docs/guide'), { recursive: true });
+    writeFileSync(join(dir, 'docs/guide/plugins.md'), '```json\n{ "dependencies": { "@semspec/plugin-api": "0.0.0" } }\n```\n');
+    expect(syncVersion(dir).changed).toContain('docs/guide/plugins.md');
+    expect(readFileSync(join(dir, 'docs/guide/plugins.md'), 'utf8')).toContain('"@semspec/plugin-api": "0.1.0"');
+  });
+
   it('keeps the other fields and the version of a private package', () => {
     const dir = workspace();
     write(join(dir, 'packages/core/package.json'), { name: '@fake/core', version: '0.3.0' });
@@ -84,6 +93,17 @@ describe('sync-version', () => {
     write(join(dir, 'package-lock.json'), lock);
     syncVersion(dir);
     expect(read(join(dir, 'package-lock.json')).packages['packages/app'].dependencies['@semspec/core']).toBe('0.3.0');
+  });
+
+  it('writes the version and the range of a package in packages/adapters into the lock file', () => {
+    const dir = workspace();
+    write(join(dir, 'packages/adapters/x/package.json'), { name: '@semspec/adapter-x', version: '0.2.0', dependencies: { '@semspec/core': '0.3.0' } });
+    write(join(dir, 'packages/core/package.json'), { name: '@fake/core', version: '0.3.0' });
+    const lock = read(join(dir, 'package-lock.json'));
+    lock.packages['packages/adapters/x'] = { name: '@semspec/adapter-x', version: '0.1.0', dependencies: { '@semspec/core': '0.1.0' } };
+    write(join(dir, 'package-lock.json'), lock);
+    syncVersion(dir);
+    expect(read(join(dir, 'package-lock.json')).packages['packages/adapters/x']).toEqual({ name: '@semspec/adapter-x', version: '0.2.0', dependencies: { '@semspec/core': '0.3.0' } });
   });
 
   it('changes no file when the versions already match', () => {

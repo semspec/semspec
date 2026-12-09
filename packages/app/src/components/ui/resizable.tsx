@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: MIT
 import { cn } from "cn"
 import * as ResizablePrimitive from "react-resizable-panels"
 

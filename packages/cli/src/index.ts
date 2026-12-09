@@ -22,6 +22,7 @@
 //   semspec spec --workspace <file> --out <dir> [--roots <kind,...>] [--glossary <graph>] [--check] [--json]
 //   semspec check --graph <file> --profile <file> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict]
 //   semspec check --workspace <file> [--changed <file>...] [--json] [--strict]
+//   semspec plugins --profile <file> [--json]
 //   semspec --version | -v
 //   semspec version --json
 //   semspec schema --profile <file> --out <dir>
@@ -52,6 +53,7 @@ import { parseSliceArgs, sliceInputs } from './slice';
 import { formatSpec, parseSpecArgs, specInputs } from './spec';
 import { formatHits, parseSearchArgs, searchInputs } from './search';
 import { buildInfo, versionLine } from './version';
+import { formatPlugins, pluginsOf } from './plugins';
 import { loadWorkspace } from './workspace';
 import { vocabularyPaths } from './vocabulary';
 
@@ -84,6 +86,7 @@ Usage:
   semspec spec --workspace <file> --out <dir> [--roots <kind,...>] [--glossary <graph>] [--check] [--json]
   semspec check --graph <file> --profile <file> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict]
   semspec check --workspace <file> [--changed <file>...] [--json] [--strict]
+  semspec plugins --profile <file> [--json]
   semspec test-record --profile <file> --phase begin [--junit <report-path>]...
   semspec test-record --profile <file> --phase collect
   semspec schema --profile <file> --out <dir>
@@ -299,6 +302,19 @@ export async function run(rawArgv: string[]): Promise<number> {
   if (!command || command === '--help' || command === 'help') {
     console.log(USAGE);
     return command ? 0 : 1;
+  }
+  if (command === 'plugins') {
+    try {
+      // --json has no value, so parse the other options without it.
+      const profile = parseArgs(['plugins', ...argv.slice(1).filter((a) => a !== '--json')]).flags.profile;
+      if (!profile) throw new Error('Use plugins --profile <file> [--json].');
+      const plugins = pluginsOf(loadProfile(profile), dirname(resolve(profile)));
+      console.log(argv.includes('--json') ? JSON.stringify({ plugins }) : formatPlugins(plugins));
+      return plugins.some((p) => p.error) ? 1 : 0;
+    } catch (e) {
+      console.error((e as Error).message);
+      return 1;
+    }
   }
   if (command === 'test-record') {
     try {

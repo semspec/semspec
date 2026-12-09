@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
-// A small strict XML reader for test reports. It reads elements and attributes and calls a visitor.
+// A small strict XML reader for test reports. Plugins import it as `@semspec/plugin-api/xml`. It reads elements and attributes and calls a visitor.
 // DTDs and custom entities are forbidden. The tags must balance. The document has 1 root.
 // A default `xmlns` attribute is a normal attribute. The reader does no namespace work.
 

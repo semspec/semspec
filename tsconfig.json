@@ -14,10 +14,20 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./packages/app/src/*"],
+      "@semspec/plugin-api": ["./packages/plugin-api/src/index.ts"],
+      "@semspec/plugin-api/kit": ["./packages/plugin-api/src/kit.ts"],
+      "@semspec/plugin-api/xml": ["./packages/plugin-api/src/xml.ts"],
+      "@semspec/adapter-junit": ["./packages/adapters/junit/src/index.ts"],
+      "@semspec/adapter-vitest-json": ["./packages/adapters/vitest-json/src/index.ts"],
+      "@semspec/adapter-jest-json": ["./packages/adapters/jest-json/src/index.ts"],
+      "@semspec/adapter-playwright-json": ["./packages/adapters/playwright-json/src/index.ts"],
+      "@semspec/adapter-node-test": ["./packages/adapters/node-test/src/index.ts"],
+      "@semspec/adapter-go-test-json": ["./packages/adapters/go-test-json/src/index.ts"],
+      "@semspec/adapter-trx": ["./packages/adapters/trx/src/index.ts"],
       "@semspec/core": ["./packages/core/src/index.ts"],
       "@semspec/mcp": ["./packages/mcp/src/index.ts"],
       "@semspec/app/*": ["./packages/app/src/*"]
     }
   },
-  "include": ["packages/*/src", "packages/app/vite.config.ts", "packages/cli/scripts", "test", "vitest.config.ts"]
+  "include": ["packages/*/src", "packages/adapters/*/src", "packages/adapters/*/test", "packages/plugin-api/test", "packages/app/vite.config.ts", "packages/cli/scripts", "test", "vitest.config.ts"]
 }

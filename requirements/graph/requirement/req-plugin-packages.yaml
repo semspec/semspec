@@ -1,0 +1,237 @@
+id: req-plugin-packages
+kind: requirement
+title: Load plugins from npm packages
+statement: "A plugin is an npm package that declares the port it implements and the API version it needs. The profile names a plugin, and Semspec resolves it from the packages that the project has installed."
+rationale: "Semspec connects to many test runners, models and tools. An ecosystem of plugins lets each team add the format it needs, and keeps the core free of any format."
+capabilities:
+  - cap-plugins
+  - cap-evidence
+area:
+  - core
+  - cli
+acceptance:
+  - id: manifest
+    text: "A plugin package exports a manifest with its name, the port it implements, the API version and the formats it reads, and 1 entry function of that port."
+    status: verified
+    tests:
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: accepts a plugin with a manifest and an adapter and returns it from definePlugin
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: names each problem of a manifest that is not valid
+      - type: unit
+        file: test/plugins.test.ts
+        name: names the plugin when the manifest or the module is not valid
+      - type: unit
+        file: packages/adapters/junit/test/junit.test.ts
+        name: exports a manifest for the evidence port that reads the extension .xml
+      - type: unit
+        file: packages/adapters/vitest-json/test/vitest-json.test.ts
+        name: exports a manifest for the evidence port that reads the extension .json
+      - type: unit
+        file: packages/adapters/jest-json/test/jest-json.test.ts
+        name: exports a manifest for the evidence port that reads the extension .json
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: exports a manifest for the evidence port that reads the extension .json
+      - type: unit
+        file: packages/adapters/node-test/test/node-test.test.ts
+        name: exports a manifest for the evidence port that reads the extensions .tap and .txt
+      - type: unit
+        file: packages/adapters/go-test-json/test/go-test-json.test.ts
+        name: exports a manifest for the evidence port that reads the extensions .json, .jsonl and .ndjson
+      - type: unit
+        file: packages/adapters/trx/test/trx.test.ts
+        name: exports a manifest for the evidence port that reads the extension .trx
+  - id: key-parts
+    text: "The manifest of an evidence plugin names the key parts that its results give, such as file, name, titlePath, class and method. The profile check refuses an evidence entry whose key rule reads a part that its plugin does not give, for each plugin alike, and the conformance kit checks that each result gives the parts that the manifest names."
+    status: verified
+    tests:
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: "names each problem of a manifest that is not valid"
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: "fails the conformance kit for a result that lacks a key part of the manifest"
+      - type: unit
+        file: test/plugins.test.ts
+        name: "refuses a key rule that reads a part that the plugin does not give, for each plugin alike"
+      - type: unit
+        file: test/plugins.test.ts
+        name: "accepts each key rule that the first-party adapters that give both parts support"
+      - type: unit
+        file: test/plugins.test.ts
+        name: "keeps the error of a plugin that does not resolve and checks no key part for it"
+      - type: unit
+        file: test/plugins.test.ts
+        name: "gives an error in check for a key rule that the plugin does not give"
+      - type: unit
+        file: test/plugins.test.ts
+        name: "names the key parts of each first-party adapter in its manifest"
+      - type: unit
+        file: packages/adapters/junit/test/junit.test.ts
+        name: "passes the conformance kit of the plugin API"
+      - type: unit
+        file: packages/adapters/vitest-json/test/vitest-json.test.ts
+        name: "passes the conformance kit of the plugin API"
+      - type: unit
+        file: packages/adapters/jest-json/test/jest-json.test.ts
+        name: "passes the conformance kit of the plugin API"
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: "passes the conformance kit of the plugin API"
+      - type: unit
+        file: packages/adapters/node-test/test/node-test.test.ts
+        name: "passes the conformance kit of the plugin API"
+      - type: unit
+        file: packages/adapters/go-test-json/test/go-test-json.test.ts
+        name: "passes the conformance kit of the plugin API"
+  - id: resolve
+    text: "The profile names a plugin by its short name or by its package name. Semspec looks for @semspec/adapter-<name>, then semspec-adapter-<name>, in the packages that the project has installed, and the error names the packages it tried."
+    status: verified
+    tests:
+      - type: unit
+        file: test/plugins.test.ts
+        name: looks for @semspec/adapter-<name>, then semspec-adapter-<name>, for a short name
+      - type: unit
+        file: test/plugins.test.ts
+        name: loads the package @semspec/adapter-<name> from the packages that the project installed
+      - type: unit
+        file: test/plugins.test.ts
+        name: prefers the scoped package over the package semspec-adapter-<name> and falls back to the second
+      - type: unit
+        file: test/plugins.test.ts
+        name: loads a package by its full package name
+      - type: unit
+        file: test/plugins.test.ts
+        name: finds a package in a node_modules folder above the folder of the profile
+      - type: unit
+        file: test/plugins.test.ts
+        name: loads a package that exports only the condition import, or only a main file
+      - type: unit
+        file: test/plugins.test.ts
+        name: lets a package of the project win over the first-party adapter of the same name
+      - type: unit
+        file: test/plugins.test.ts
+        name: falls back to the first-party adapters that Semspec contains
+      - type: unit
+        file: test/plugins.test.ts
+        name: names the plugin and the packages it tried when the plugin is not installed
+      - type: unit
+        file: test/plugins.test.ts
+        name: reads a report with a plugin of the project and joins the results to the checks
+      - type: unit
+        file: test/plugins.test.ts
+        name: loads a local module by a path relative to the profile
+  - id: no-install
+    text: "Semspec never installs or downloads a plugin. A plugin that the project has not installed is an error of check and a warning of serve and of the MCP server."
+    status: verified
+    tests:
+      - type: unit
+        file: test/plugins.test.ts
+        name: creates no file and no folder when the plugin is not installed
+      - type: unit
+        file: test/plugins.test.ts
+        name: gives an error in check for a plugin that the project has not installed
+      - type: unit
+        file: test/plugins.test.ts
+        name: gives a warning, not an error, for a plugin that is not installed when the evidence errors are warnings
+      - type: unit
+        file: test/plugins.test.ts
+        name: gives a warning, not an error, for a plugin that is not installed in the loader of the MCP server
+  - id: plugin-api
+    text: "The package @semspec/plugin-api publishes the port types, the API version and helpers for plugin authors. A plugin with another major API version is an error that names the plugin and both versions."
+    status: verified
+    tests:
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: publishes the API version as a version of the form 1.2.3
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: names the plugin and both versions when the major API version differs
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: keeps the main entry free of any import, so it runs in the browser
+      - type: unit
+        file: test/plugins.test.ts
+        name: names the plugin and both versions when the plugin needs another major API version
+      - type: unit
+        file: test/plugins.test.ts
+        name: gives an error in check for a plugin with another major API version
+      - type: unit
+        file: test/packages.test.ts
+        name: are public, have their own version and export a build for require and import
+      - type: unit
+        file: test/packages.test.ts
+        name: takes only types from @semspec/plugin-api, so the built core has no import of it
+  - id: xml
+    text: "@semspec/plugin-api exports a strict XML reader as the subpath @semspec/plugin-api/xml. The reader rejects a DTD, an entity declaration, an unknown entity, a duplicate attribute and a document that is not well formed. The JUnit adapter and the TRX adapter read their reports with it."
+    status: verified
+    tests:
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: exports the strict XML reader as the subpath xml, which rejects a DTD and an entity declaration
+      - type: unit
+        file: test/packages.test.ts
+        name: are public, have their own version and export a build for require and import
+      - type: unit
+        file: test/packages.test.ts
+        name: has the XML reader in plugin-api and in no other package, and lets the JUnit and TRX adapters import it
+      - type: unit
+        file: packages/adapters/trx/test/trx.test.ts
+        name: maps the TRX outcomes and rejects a TRX report with a DTD or wrong counters
+  - id: kit
+    text: "@semspec/plugin-api ships a conformance kit that a plugin author runs in the tests of the plugin. The kit checks the manifest, the result shape, the outcome rules and the error of a report that is not valid."
+    status: verified
+    tests:
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: passes a correct plugin through the conformance kit
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: fails the conformance kit for a manifest that is not valid or has another major API version
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: fails the conformance kit for a result with a wrong shape or a wrong outcome
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: fails the conformance kit when the results differ from the expected results
+      - type: unit
+        file: packages/plugin-api/test/plugin-api.test.ts
+        name: fails the conformance kit when a report that is not valid gives no error
+  - id: list
+    text: "The command semspec plugins lists the plugins that the profile names, with the package, the version, the port and the API version of each, and the plugins that do not resolve."
+    status: verified
+    tests:
+      - type: unit
+        file: test/plugins.test.ts
+        name: lists the package, the version, the port and the API version of each plugin
+      - type: unit
+        file: test/plugins.test.ts
+        name: prints a list in JSON with the option --json
+      - type: unit
+        file: test/plugins.test.ts
+        name: lists a plugin that does not resolve and exits with 1
+      - type: unit
+        file: test/plugins.test.ts
+        name: reads the option --json before the option --profile
+      - type: unit
+        file: test/plugins.test.ts
+        name: lists the first-party adapters of a profile with the key verification
+      - type: unit
+        file: test/plugins.test.ts
+        name: needs the option --profile
+  - id: guide
+    text: "A guide for plugin authors shows how to write, test and publish a plugin, with a complete small example."
+    status: verified
+    tests:
+      - type: unit
+        file: test/plugin-guide.test.ts
+        name: has the front matter of a guide that documents the requirement and the capability
+      - type: unit
+        file: test/plugin-guide.test.ts
+        name: shows the files package.json, index.js and index.test.js of a complete example
+      - type: unit
+        file: test/plugin-guide.test.ts
+        name: runs the test of the example plugin with the conformance kit

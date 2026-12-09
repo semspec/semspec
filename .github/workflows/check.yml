@@ -40,6 +40,9 @@ jobs:
       - run: npm run licences
       - run: npm run typecheck
       - run: npm run build
+      # The packed public packages must install into an empty project, and semspec must load a plugin there. The build is done.
+      - name: Install the packed packages into an empty project
+        run: node scripts/pack-smoke.mjs --skip-build
       # The test run covers the root suite and the site suite. It also writes the test reports and the evidence record that the self-check reads.
       - run: npm run test:evidence
       - name: Check the requirements of Semspec
@@ -126,3 +129,38 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.plan.outputs.tag }}
+
+  # Publishes to npm each public package that npm knows and whose own version npm does not have (scripts/publish-plan.mjs).
+  # It runs under the same conditions as the release job, but does not depend on the tag.
+  # A package that npm does not know is skipped, because trusted publishing cannot create a package. A maintainer publishes it once by hand.
+  # The job is the only one with the permission id-token write. npm exchanges the OIDC token of the job for a short publish token
+  # and adds provenance. The workflow holds no npm token. The install runs no script, so no dependency code runs in a job that can
+  # request the token. Trusted publishing needs npm 11.5.1 or later, so the job installs an exact npm version.
+  publish:
+    name: Publish to npm
+    needs: [check, changeset]
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+      needs.check.result == 'success' &&
+      (needs.changeset.result == 'success' || needs.changeset.result == 'skipped')
+    # One publish job runs at a time, so two pushes never publish the same version together. The group has a fixed name.
+    # The job never cancels a running job. The plan comes from the step of this job, so it is computed after the job has the slot.
+    concurrency:
+      group: npm-publish
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Install the npm version that supports trusted publishing
+        run: npm install --global npm@11.21.2
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Publish the packages that npm does not have
+        run: node scripts/publish-plan.mjs --run

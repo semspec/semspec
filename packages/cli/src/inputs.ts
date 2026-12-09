@@ -2,7 +2,7 @@
 // Copyright 2026 The Semspec Authors
 // Reads and checks a graph and a profile.
 import { statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import type { Graph, Profile } from '@semspec/core';
 import { readInput } from './input';
 import { validateGraph, validateProfile } from './validate';
@@ -13,7 +13,7 @@ import { staleGraph, verifiedGraph } from './test-record';
 // Reads and checks the profile. It throws on an error.
 export function loadProfile(profilePath: string): Profile {
   const read = resolveVocabularyFiles(readInput(profilePath, 'profile'), profilePath);
-  const problems = read.errors.length ? read.errors : validateProfile(read.profile);
+  const problems = read.errors.length ? read.errors : validateProfile(read.profile, undefined, dirname(resolve(profilePath)));
   if (problems.length) throw new Error(`The profile "${profilePath}" is not valid:\n  ${problems.join('\n  ')}`);
   return read.profile as Profile;
 }

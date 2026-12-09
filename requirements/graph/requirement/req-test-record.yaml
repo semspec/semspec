@@ -65,12 +65,17 @@ acceptance:
     text: The JUnit adapter matches cases with each key rule, so it reads the reports of JUnit, of node test with the JUnit reporter, of cargo nextest and of the JUnit reporter of Playwright or Vitest.
     status: verified
     tests:
-      - {type: unit, file: test/evidence.test.ts, name: reads the reports of node test and cargo nextest and Playwright with each key rule}
+      - {type: unit, file: packages/adapters/junit/test/junit.test.ts, name: reads the reports of node test and cargo nextest and Playwright with each key rule}
+  - id: junit-option
+    text: "The option --junit of test-record at begin adds its paths to the first JUnit adapter of the profile. The profile can name that adapter by the short name junit or by the package name @semspec/adapter-junit, and both names get the paths. A profile with an adapter that does not load gives no error in this step."
+    status: verified
+    tests:
+      - {type: unit, file: test/plugins.test.ts, name: adds the paths of --junit to the JUnit adapter when the profile names it by its package name or its short name}
   - id: vitest
     text: An adapter reads the JSON report of Vitest. The key of a test is its file and its title path. The fixture of the adapter is a cut copy of a real report.
     status: verified
     tests:
-      - {type: unit, file: test/evidence.test.ts, name: reads a Vitest JSON report with the title array in the key}
+      - {type: unit, file: packages/adapters/vitest-json/test/vitest-json.test.ts, name: reads a Vitest JSON report with the title array in the key}
   - id: self
     text: The Semspec repository derives the status of its own conditions from a Vitest JSON report of its own tests. The coverage report names the conditions whose derived status differs from the authored status.
     status: verified
@@ -94,10 +99,10 @@ acceptance:
     text: An adapter reads the Visual Studio TRX reports of dotnet test, from report files or from folders with many TRX files. The key of a result has the fully qualified class, the method and the test name. The class has no assembly name after a top-level comma. It keeps the type arguments of a generic class and the arguments of a parameterized fixture. The method has no argument list, so the rows of a theory count together.
     status: verified
     tests:
-      - {type: unit, file: test/evidence.test.ts, name: reads the TRX reports of dotnet test with the class and method key}
+      - {type: unit, file: packages/adapters/trx/test/trx.test.ts, name: reads the TRX reports of dotnet test with the class and method key}
       - {type: unit, file: test/evidence.test.ts, name: reads a folder with many TRX files through the test record}
   - id: trx-outcomes
     text: The TRX adapter maps Passed to passed, Failed, Error, Timeout and Aborted to failed, and every other outcome to not-run. A report with a failed summary and no results gives a warning. A report whose results do not match its counters, or that declares a DTD or an entity, is an error. The adapter does not check the counters of a report with inner results of a data driven test, because those counters also count the inner results.
     status: verified
     tests:
-      - {type: unit, file: test/evidence.test.ts, name: maps the TRX outcomes and rejects a TRX report with a DTD or wrong counters}
+      - {type: unit, file: packages/adapters/trx/test/trx.test.ts, name: maps the TRX outcomes and rejects a TRX report with a DTD or wrong counters}

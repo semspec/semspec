@@ -1,0 +1,205 @@
+id: req-adapters-first-party
+kind: requirement
+title: Ship the evidence adapters as plugin packages
+state: draft
+priority: now
+statement: "Each first-party evidence adapter is its own plugin package. The core holds the evidence port and no report format."
+rationale: "A team installs the adapter of its test runner and nothing else. The first-party adapters show plugin authors how a plugin works."
+capabilities:
+  - cap-plugins
+  - cap-evidence
+area:
+  - core
+  - cli
+acceptance:
+  - id: move
+    text: "The JUnit XML and the Vitest JSON adapters move out of the command line package into @semspec/adapter-junit and @semspec/adapter-vitest-json, with the same results for the same reports."
+    status: verified
+    tests:
+      - type: unit
+        file: packages/adapters/junit/test/junit.test.ts
+        name: reads the reports of node test and cargo nextest and Playwright with each key rule
+      - type: unit
+        file: packages/adapters/vitest-json/test/vitest-json.test.ts
+        name: reads a Vitest JSON report with the title array in the key
+      - type: unit
+        file: test/packages.test.ts
+        name: give an adapter package the dependency on plugin-api and no other package of Semspec
+      - type: unit
+        file: packages/adapters/junit/test/junit.test.ts
+        name: removes the empty parameter list and the index of a method name
+  - id: compatible
+    text: "A profile with the key verification, or with an evidence adapter junit or vitest-json, works with no change, because the command line package depends on the 2 adapter packages."
+    status: verified
+    tests:
+      - type: unit
+        file: test/plugins.test.ts
+        name: falls back to the first-party adapters that Semspec contains
+      - type: unit
+        file: test/plugins.test.ts
+        name: lists the first-party adapters of a profile with the key verification
+      - type: unit
+        file: test/plugins.test.ts
+        name: runs from the built command line tool in a folder with no installed packages
+      - type: unit
+        file: test/packages.test.ts
+        name: are listed in the dependencies of the cli, which bundles them
+      - type: unit
+        file: test/evidence.test.ts
+        name: loads a record of version 1 and makes a record of an unknown version stale
+  - id: native
+    text: "New adapter packages read the native report of their runner: @semspec/adapter-jest-json (jest --json), @semspec/adapter-playwright-json (the JSON reporter of Playwright, which writes each file relative to the rootDir of the config, also when the testDir of a project differs), @semspec/adapter-node-test (the TAP output of node --test) and @semspec/adapter-go-test-json (go test -json)."
+    status: verified
+    tests:
+      - type: unit
+        file: packages/adapters/jest-json/test/jest-json.test.ts
+        name: reads a real Jest report with nested groups, a table of cases, a skip, a todo and a failure
+      - type: unit
+        file: packages/adapters/jest-json/test/jest-json.test.ts
+        name: throws a message that names the report for a report that is not valid
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: reads a real Playwright report with 2 projects, nested groups, a retry and a skip
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: "joins the tests of all projects into 1 key: a failure in 1 project fails, a retry that passed is passed, a skip is not-run"
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: throws a message that names the report for a report that is not valid
+      - type: unit
+        file: packages/adapters/node-test/test/node-test.test.ts
+        name: reads the TAP output of a real node test run with nested groups, a skip, a todo and a failure
+      - type: unit
+        file: packages/adapters/node-test/test/node-test.test.ts
+        name: skips a test with no file and says so, because node prints a location only for a failure
+      - type: unit
+        file: packages/adapters/node-test/test/node-test.test.ts
+        name: throws a message that names the report for a report that is not TAP or has no test line
+      - type: unit
+        file: packages/adapters/go-test-json/test/go-test-json.test.ts
+        name: reads a real go test run with subtests, a table, a skip and a failure
+      - type: unit
+        file: packages/adapters/go-test-json/test/go-test-json.test.ts
+        name: joins with the key rules class-method and file-name
+      - type: unit
+        file: packages/adapters/go-test-json/test/go-test-json.test.ts
+        name: "counts a repeated test by the rules of the port: any failed gives failed, all passed gives passed"
+      - type: unit
+        file: packages/adapters/go-test-json/test/go-test-json.test.ts
+        name: throws a message that names the report for a report that is not valid
+      - type: unit
+        file: test/plugins.test.ts
+        name: falls back to the first-party adapters that Semspec contains
+      - type: unit
+        file: packages/adapters/jest-json/test/jest-json.test.ts
+        name: uses the separator of the profile and keeps a title that holds the separator
+      - type: unit
+        file: packages/adapters/jest-json/test/jest-json.test.ts
+        name: keeps a path outside of the root and ignores extra fields
+      - type: unit
+        file: packages/adapters/jest-json/test/jest-json.test.ts
+        name: warns about a file that failed to load
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: takes the outcome of the last try when a test has no status, and treats a timeout as a failure
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: makes the file relative to the rootDir of the report, also when the testDir of a project differs
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: uses the separator of the profile and warns about errors outside of the tests
+      - type: unit
+        file: packages/adapters/node-test/test/node-test.test.ts
+        name: makes the file relative to the root, and keeps a path outside of the root
+      - type: unit
+        file: packages/adapters/node-test/test/node-test.test.ts
+        name: reads escaped characters, quotes, file URLs and extra fields
+      - type: unit
+        file: packages/adapters/node-test/test/node-test.test.ts
+        name: gives not-run for a todo and for a test that the parent cancelled
+      - type: unit
+        file: packages/adapters/go-test-json/test/go-test-json.test.ts
+        name: gives not-run and a warning for a test that started and did not end
+      - type: unit
+        file: packages/adapters/go-test-json/test/go-test-json.test.ts
+        name: uses the separator of the profile for the title path of a subtest
+  - id: playwright-last-try
+    text: "The Playwright adapter takes the outcome of a test from the status of its last try. The status passed gives passed. The statuses failed, timedOut and interrupted give failed. The status skipped gives not-run. A test marked to fail (test.fail) has the test status expected when its last try failed, and the adapter gives failed for it, so a failed assertion never verifies a condition. A test with no try takes the outcome of its test status: expected and flaky give passed, unexpected gives failed, and skipped gives not-run. A test with no try and no test status gives not-run."
+    status: verified
+    tests:
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: gives failed for a test marked to fail whose last try failed, and takes the outcome from the last try
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: takes the outcome of the last try when a test has no status, and treats a timeout as a failure
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: "joins the tests of all projects into 1 key: a failure in 1 project fails, a retry that passed is passed, a skip is not-run"
+  - id: trx
+    text: "The adapter for the TRX reports of dotnet test is the plugin package @semspec/adapter-trx. The command line package bundles it, and a profile that names the adapter trx gets the same results for the same reports. The manifest names the key parts class, method and name."
+    status: verified
+    tests:
+      - type: unit
+        file: packages/adapters/trx/test/trx.test.ts
+        name: exports a manifest for the evidence port that reads the extension .trx
+      - type: unit
+        file: packages/adapters/trx/test/trx.test.ts
+        name: reads the TRX reports of dotnet test with the class and method key
+      - type: unit
+        file: test/evidence.test.ts
+        name: reads a folder with many TRX files through the test record
+      - type: unit
+        file: test/plugins.test.ts
+        name: falls back to the first-party adapters that Semspec contains
+      - type: unit
+        file: test/plugins.test.ts
+        name: refuses a key rule that reads a part that the plugin does not give, for each plugin alike
+      - type: unit
+        file: test/packages.test.ts
+        name: are listed in the dependencies of the cli, which bundles them
+  - id: fixtures
+    text: "Each adapter package has fixtures cut from a real report of its runner where the runner runs on the build machine, and says which fixtures are written by hand."
+    status: verified
+    tests:
+      - type: unit
+        file: test/adapter-fixtures.test.ts
+        name: has a section Fixtures in the README of each adapter package that says which fixtures are real
+      - type: unit
+        file: test/adapter-fixtures.test.ts
+        name: has fixtures of a real run in the folder test/fixtures of each native adapter package
+      - type: unit
+        file: test/adapter-fixtures.test.ts
+        name: holds no home folder, no temporary folder and no machine name in the fixtures
+      - type: unit
+        file: test/adapter-fixtures.test.ts
+        name: has a fixtures folder of the 2 older adapter packages at the root of the repository
+  - id: conformance
+    text: "Each of the 7 adapter packages passes the conformance kit of @semspec/plugin-api in its own tests."
+    status: verified
+    tests:
+      - type: unit
+        file: packages/adapters/junit/test/junit.test.ts
+        name: passes the conformance kit of the plugin API
+      - type: unit
+        file: packages/adapters/vitest-json/test/vitest-json.test.ts
+        name: passes the conformance kit of the plugin API
+      - type: unit
+        file: packages/adapters/jest-json/test/jest-json.test.ts
+        name: passes the conformance kit of the plugin API
+      - type: unit
+        file: packages/adapters/playwright-json/test/playwright-json.test.ts
+        name: passes the conformance kit of the plugin API
+      - type: unit
+        file: packages/adapters/node-test/test/node-test.test.ts
+        name: passes the conformance kit of the plugin API
+      - type: unit
+        file: packages/adapters/go-test-json/test/go-test-json.test.ts
+        name: passes the conformance kit of the plugin API
+      - type: unit
+        file: packages/adapters/trx/test/trx.test.ts
+        name: passes the conformance kit of the plugin API
+  - id: release
+    text: "Each adapter package has its own version and changelog, and the release workflow publishes it with the other public packages."
+    status: partial
+    note: "The version and the changelog of each adapter package come from Changesets. The publish to npm is the requirement req-release-npm."

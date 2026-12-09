@@ -1,0 +1,574 @@
+{
+  "config": {
+    "version": "1.65.0",
+    "rootDir": "/work/cart/tests",
+    "projects": [
+      {
+        "id": "desktop",
+        "name": "desktop",
+        "testDir": "/work/cart/tests",
+        "retries": 1
+      },
+      {
+        "id": "mobile",
+        "name": "mobile",
+        "testDir": "/work/cart/tests",
+        "retries": 1
+      }
+    ]
+  },
+  "suites": [
+    {
+      "title": "cart.spec.js",
+      "file": "cart.spec.js",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "runs at the top level",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "desktop",
+              "projectName": "desktop",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1,
+                  "errors": [],
+                  "retry": 0,
+                  "startTime": "2026-11-11T13:01:40.322Z",
+                  "annotations": []
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "mobile",
+              "projectName": "mobile",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4,
+                  "errors": [],
+                  "retry": 0,
+                  "startTime": "2026-11-11T13:01:41.303Z",
+                  "annotations": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ceb0bea1dd12be5aadb7-520ffa408f2519799a5f",
+          "file": "cart.spec.js",
+          "line": 25,
+          "column": 1
+        }
+      ],
+      "suites": [
+        {
+          "title": "Cart",
+          "file": "cart.spec.js",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "adds an item",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 24,
+                      "errors": [],
+                      "retry": 0,
+                      "startTime": "2026-11-11T13:01:38.293Z",
+                      "annotations": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "mobile",
+                  "projectName": "mobile",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 17,
+                      "errors": [],
+                      "retry": 0,
+                      "startTime": "2026-11-11T13:01:38.293Z",
+                      "annotations": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "ceb0bea1dd12be5aadb7-5a98a58ff480b6c37fb3",
+              "file": "cart.spec.js",
+              "line": 5,
+              "column": 3
+            },
+            {
+              "title": "keeps a skipped case",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "location": {
+                        "file": "/work/cart/tests/cart.spec.js",
+                        "line": 16,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "retry": 0,
+                      "startTime": "2026-11-11T13:01:39.554Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "location": {
+                            "file": "/work/cart/tests/cart.spec.js",
+                            "line": 16,
+                            "column": 8
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "skipped"
+                },
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "location": {
+                        "file": "/work/cart/tests/cart.spec.js",
+                        "line": 16,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "mobile",
+                  "projectName": "mobile",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "retry": 0,
+                      "startTime": "2026-11-11T13:01:39.526Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "location": {
+                            "file": "/work/cart/tests/cart.spec.js",
+                            "line": 16,
+                            "column": 8
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "ceb0bea1dd12be5aadb7-b2b1684623305a4c1fdf",
+              "file": "cart.spec.js",
+              "line": 16,
+              "column": 8
+            },
+            {
+              "title": "settles after a retry",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 46,
+                      "errors": [
+                        {
+                          "message": "Error: expect(received).toBe(expected)"
+                        }
+                      ],
+                      "retry": 0,
+                      "startTime": "2026-11-11T13:01:39.554Z",
+                      "annotations": [],
+                      "errorLocation": {
+                        "file": "/work/cart/tests/cart.spec.js",
+                        "column": 31,
+                        "line": 18
+                      }
+                    },
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 10,
+                      "errors": [],
+                      "retry": 1,
+                      "startTime": "2026-11-11T13:01:40.277Z",
+                      "annotations": []
+                    }
+                  ],
+                  "status": "flaky"
+                },
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "mobile",
+                  "projectName": "mobile",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 6,
+                      "errors": [
+                        {
+                          "message": "Error: expect(received).toBe(expected)"
+                        }
+                      ],
+                      "retry": 0,
+                      "startTime": "2026-11-11T13:01:39.527Z",
+                      "annotations": [],
+                      "errorLocation": {
+                        "file": "/work/cart/tests/cart.spec.js",
+                        "column": 31,
+                        "line": 18
+                      }
+                    },
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5,
+                      "errors": [],
+                      "retry": 1,
+                      "startTime": "2026-11-11T13:01:40.272Z",
+                      "annotations": []
+                    }
+                  ],
+                  "status": "flaky"
+                }
+              ],
+              "id": "ceb0bea1dd12be5aadb7-f92f36a209685ed66503",
+              "file": "cart.spec.js",
+              "line": 17,
+              "column": 3
+            },
+            {
+              "title": "fails only on mobile",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 0,
+                      "errors": [],
+                      "retry": 0,
+                      "startTime": "2026-11-11T13:01:40.312Z",
+                      "annotations": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "mobile",
+                  "projectName": "mobile",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 3,
+                      "errors": [
+                        {
+                          "message": "Error: expect(received).toBe(expected)"
+                        }
+                      ],
+                      "retry": 0,
+                      "startTime": "2026-11-11T13:01:40.306Z",
+                      "annotations": [],
+                      "errorLocation": {
+                        "file": "/work/cart/tests/cart.spec.js",
+                        "column": 35,
+                        "line": 21
+                      }
+                    },
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 5,
+                      "errors": [
+                        {
+                          "message": "Error: expect(received).toBe(expected)"
+                        }
+                      ],
+                      "retry": 1,
+                      "startTime": "2026-11-11T13:01:40.781Z",
+                      "annotations": [],
+                      "errorLocation": {
+                        "file": "/work/cart/tests/cart.spec.js",
+                        "column": 35,
+                        "line": 21
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "ceb0bea1dd12be5aadb7-1662d914e25fd2399f1f",
+              "file": "cart.spec.js",
+              "line": 20,
+              "column": 3
+            }
+          ],
+          "suites": [
+            {
+              "title": "with a coupon",
+              "file": "cart.spec.js",
+              "line": 8,
+              "column": 8,
+              "specs": [
+                {
+                  "title": "lowers the total",
+                  "ok": true,
+                  "tags": [],
+                  "tests": [
+                    {
+                      "timeout": 30000,
+                      "annotations": [],
+                      "expectedStatus": "passed",
+                      "projectId": "desktop",
+                      "projectName": "desktop",
+                      "results": [
+                        {
+                          "workerIndex": 0,
+                          "parallelIndex": 0,
+                          "status": "passed",
+                          "duration": 0,
+                          "errors": [],
+                          "retry": 0,
+                          "startTime": "2026-11-11T13:01:38.350Z",
+                          "annotations": []
+                        }
+                      ],
+                      "status": "expected"
+                    },
+                    {
+                      "timeout": 30000,
+                      "annotations": [],
+                      "expectedStatus": "passed",
+                      "projectId": "mobile",
+                      "projectName": "mobile",
+                      "results": [
+                        {
+                          "workerIndex": 0,
+                          "parallelIndex": 0,
+                          "status": "passed",
+                          "duration": 0,
+                          "errors": [],
+                          "retry": 0,
+                          "startTime": "2026-11-11T13:01:38.349Z",
+                          "annotations": []
+                        }
+                      ],
+                      "status": "expected"
+                    }
+                  ],
+                  "id": "ceb0bea1dd12be5aadb7-3566e882b0f7f5c5e43e",
+                  "file": "cart.spec.js",
+                  "line": 9,
+                  "column": 5
+                },
+                {
+                  "title": "rejects an old coupon",
+                  "ok": false,
+                  "tags": [],
+                  "tests": [
+                    {
+                      "timeout": 30000,
+                      "annotations": [],
+                      "expectedStatus": "passed",
+                      "projectId": "desktop",
+                      "projectName": "desktop",
+                      "results": [
+                        {
+                          "workerIndex": 0,
+                          "parallelIndex": 0,
+                          "status": "failed",
+                          "duration": 2,
+                          "errors": [
+                            {
+                              "message": "Error: expect(received).toBe(expected)"
+                            }
+                          ],
+                          "retry": 0,
+                          "startTime": "2026-11-11T13:01:38.360Z",
+                          "annotations": [],
+                          "errorLocation": {
+                            "file": "/work/cart/tests/cart.spec.js",
+                            "column": 35,
+                            "line": 13
+                          }
+                        },
+                        {
+                          "workerIndex": 0,
+                          "parallelIndex": 0,
+                          "status": "failed",
+                          "duration": 6,
+                          "errors": [
+                            {
+                              "message": "Error: expect(received).toBe(expected)"
+                            }
+                          ],
+                          "retry": 1,
+                          "startTime": "2026-11-11T13:01:38.982Z",
+                          "annotations": [],
+                          "errorLocation": {
+                            "file": "/work/cart/tests/cart.spec.js",
+                            "column": 35,
+                            "line": 13
+                          }
+                        }
+                      ],
+                      "status": "unexpected"
+                    },
+                    {
+                      "timeout": 30000,
+                      "annotations": [],
+                      "expectedStatus": "passed",
+                      "projectId": "mobile",
+                      "projectName": "mobile",
+                      "results": [
+                        {
+                          "workerIndex": 0,
+                          "parallelIndex": 0,
+                          "status": "failed",
+                          "duration": 2,
+                          "errors": [
+                            {
+                              "message": "Error: expect(received).toBe(expected)"
+                            }
+                          ],
+                          "retry": 0,
+                          "startTime": "2026-11-11T13:01:38.359Z",
+                          "annotations": [],
+                          "errorLocation": {
+                            "file": "/work/cart/tests/cart.spec.js",
+                            "column": 35,
+                            "line": 13
+                          }
+                        },
+                        {
+                          "workerIndex": 0,
+                          "parallelIndex": 0,
+                          "status": "failed",
+                          "duration": 6,
+                          "errors": [
+                            {
+                              "message": "Error: expect(received).toBe(expected)"
+                            }
+                          ],
+                          "retry": 1,
+                          "startTime": "2026-11-11T13:01:38.973Z",
+                          "annotations": [],
+                          "errorLocation": {
+                            "file": "/work/cart/tests/cart.spec.js",
+                            "column": 35,
+                            "line": 13
+                          }
+                        }
+                      ],
+                      "status": "unexpected"
+                    }
+                  ],
+                  "id": "ceb0bea1dd12be5aadb7-af048e951561a76cb9f0",
+                  "file": "cart.spec.js",
+                  "line": 12,
+                  "column": 5
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-11-11T13:01:37.829Z",
+    "duration": 3513.9919999999997,
+    "expected": 7,
+    "skipped": 2,
+    "unexpected": 3,
+    "flaky": 2
+  }
+}

@@ -27,7 +27,7 @@ Each source file starts with these 2 lines:
 // Copyright 2026 The Semspec Authors
 ```
 
-Use the year of the first publication of the file. The files in `packages/app/src/components/ui` and `site/src/components/ui` come from shadcn/ui. They keep only the SPDX line, and `NOTICE` holds their MIT licence.
+Use the year of the first publication of the file. The files in `packages/app/src/components/ui` and `site/src/components/ui` come from shadcn/ui. Their first line is `// SPDX-License-Identifier: MIT`, and they have no copyright line of the project. `NOTICE` holds their MIT licence.
 
 ## Licences
 
@@ -38,6 +38,8 @@ Build and test tools may also use BlueOak-1.0.0, CC0-1.0, MIT-0, CC-BY-4.0 or MP
 GPL, LGPL, AGPL and EPL are not allowed anywhere. For an SPDX expression with OR, 1 allowed option is enough.
 
 Run `npm run licences` to check the installed packages. The check also runs in CI.
+
+`npm run build` writes `THIRD-PARTY-NOTICES.txt`. The file holds the licence text of each package that the build inlines into the CLI bundle or the page. The root package ships it. A package that ships no licence file takes its text from `scripts/licence-texts`. A published package other than the root holds only the notice of the project in its `NOTICE`.
 
 ## Checks
 

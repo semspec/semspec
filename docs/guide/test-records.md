@@ -4,7 +4,7 @@ kind: guide
 title: Test evidence
 description: Derive the status of the conditions from test reports, with adapters for JUnit XML, Vitest JSON and TRX.
 order: 16
-related: [gates, profile]
+related: [gates, profile, plugins]
 documents: [req-test-record, cap-evidence]
 ---
 
@@ -45,8 +45,8 @@ Each adapter entry has these settings:
 
 | Setting | Meaning |
 | --- | --- |
-| `adapter` | `junit`, `vitest-json` or `trx`. |
-| `reports` | Report files or folders, relative to `root`. The adapter reads the files with its extension: `.xml`, `.json` or `.trx`. |
+| `adapter` | The plugin that reads the format. `junit`, `vitest-json`, `jest-json`, `playwright-json`, `node-test`, `go-test-json` and `trx` ship with Semspec. Another short name `x` loads the installed package `@semspec/adapter-x` or `semspec-adapter-x`. A package name and a path to a module also work. See [Plugins](plugins.md). |
+| `reports` | Report files or folders, relative to `root`. The adapter reads the files with the extensions of its manifest: `.xml` for JUnit, `.json` for Vitest, Jest, Playwright and Go, `.tap` or `.txt` for `node --test`, and `.trx` for `trx`. |
 | `checkTypes` | The check types that the adapter answers. Without it, the adapter answers every check type. A check of a type that no adapter answers is not-run. |
 | `key` | The key rule. |
 
@@ -146,7 +146,7 @@ The adapter reads the report of `vitest run --reporter=json --outputFile=<path>`
 
 ### trx
 
-The adapter reads the Visual Studio TRX reports of `dotnet test`. It has the key rule `class-method` only. Run the tests with the TRX logger and a results directory:
+The plugin `trx` ships with Semspec. It reads the Visual Studio TRX reports of `dotnet test`. Its manifest names the key parts `class`, `method` and `name`, so it has the key rule `class-method` only. Another key rule gives an error in `semspec check`. Run the tests with the TRX logger and a results directory:
 
 ```sh
 dotnet test --logger "trx;LogFilePrefix=run" --results-directory build/trx

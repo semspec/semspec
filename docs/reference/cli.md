@@ -5,7 +5,7 @@ title: Command line
 description: The commands and options of the semspec command.
 order: 1
 related: [getting-started, yaml-folder, workspace, export, schemas, mcp, gates, meaning-search, specs]
-documents: [req-build-info, req-serve, req-build-html, req-serve-live, req-node-source, cap-validate, req-validate-graph, req-validate-profile, req-mcp-serve, req-search-keyword, req-gate-check, req-context-slice, req-deliverables, req-embed-provider, req-embed-index, req-embed-hybrid, req-spec-markers, req-spec-check, req-spec-default, req-coverage-query]
+documents: [req-build-info, req-serve, req-build-html, req-serve-live, req-node-source, cap-validate, req-validate-graph, req-validate-profile, req-mcp-serve, req-search-keyword, req-gate-check, req-context-slice, req-deliverables, req-embed-provider, req-embed-index, req-embed-hybrid, req-spec-markers, req-spec-check, req-spec-default, req-coverage-query, req-plugin-packages]
 ---
 ## Commands
 
@@ -34,6 +34,7 @@ semspec check --workspace <file> [--changed <file>...] [--json] [--strict]
 semspec schema --profile <profile> --out <dir>
 semspec export --graph <graph> --profile <profile> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
 semspec export --workspace <file> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
+semspec plugins --profile <profile> [--json]
 semspec --version
 semspec version --json
 ```
@@ -50,6 +51,7 @@ semspec version --json
 - `deliverables` lists the nodes that miss a deliverable of the profile. See below.
 - `coverage` reports the status of the conditions in a selection. See below.
 - `spec` fills the marked sections of Markdown templates from the graph, or writes default documents. See below.
+- `plugins` lists the plugins that the profile names. See below.
 - `schema` writes 1 JSON Schema for each kind of the profile. See [The schemas of the kinds](schemas.md).
 - `export` writes the graph for other tools. See [Export](export.md).
 - `semspec --version` (or `-v`) prints `semspec <version> (<commit>)`, with ` dirty` after the commit when the tree was dirty at build time. `semspec version --json` prints `{ "name", "version", "commit", "dirty" }`. The page has the same text in `<meta name="generator">`.
@@ -95,6 +97,17 @@ The details panel of a node that comes from a file has a Source section. It show
 | `--strict` | A warning also fails the check. |
 
 Each finding takes 1 line, `<level> <file or node id>: <message>`, sorted, and a summary line ends the output. The exit code is 0 when the check finds no error, 1 when it finds an error, and 2 for a wrong use of the command.
+
+## Plugins
+
+`semspec plugins --profile <profile>` lists the plugins that the key `evidence` of the profile names, once each, in the order of the profile. A plugin is an npm package that reads one report format. See [Plugins](../guide/plugins.md).
+
+| Option | Meaning |
+| --- | --- |
+| `--profile <profile>` | The profile. It is required. Semspec looks for the plugins in the packages that the project has installed, from the folder of the profile. |
+| `--json` | Print `{ "plugins": [...] }` as 1 line of JSON. |
+
+Each line of the text output has the name from the profile, the package with its version, the port, the plugin API version, the report extensions and the source. The source is `project` for an installed package, `bundled` for a first-party adapter inside Semspec and `file` for a local module. A plugin that does not resolve shows `NOT RESOLVED` and the error. In JSON, it has the fields `error` and `tried` (the packages that Semspec tried). The exit code is 0 when every plugin resolves, and 1 when a plugin does not resolve or the profile is not valid. The command never installs a plugin.
 
 ## Deliverables
 

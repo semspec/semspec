@@ -574,7 +574,8 @@ describe('the command line and the MCP search', () => {
 // ---------- no model ----------
 
 describe('the rule that Semspec ships no model', () => {
-  const manifests = ['package.json', ...readdirSync(join(repo, 'packages')).map((n) => `packages/${n}/package.json`)];
+  const packageFolders = [...readdirSync(join(repo, 'packages')).filter((n) => n !== 'adapters').map((n) => `packages/${n}`), ...readdirSync(join(repo, 'packages', 'adapters')).map((n) => `packages/adapters/${n}`)];
+  const manifests = ['package.json', ...packageFolders.map((n) => `${n}/package.json`)];
   // Names of model runtimes, model hubs and model files, as a part of a package name.
   const BANNED = /onnx|transformers|llama|ggml|gguf|tensorflow|tfjs|torch|fastembed|sentence-transformers|gpt4all|web-llm|mlc-|huggingface|xenova|openvino|candle|embedding|ollama|openai|bge|e5-|nomic|gemma/i;
 
@@ -610,8 +611,8 @@ describe('the rule that Semspec ships no model', () => {
 
   it('never downloads a model: no source names a model hub or starts a model download', () => {
     const sources = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? sources(join(dir, n)) : [join(dir, n)]));
-    for (const pkg of readdirSync(join(repo, 'packages'))) {
-      for (const f of sources(join(repo, 'packages', pkg, 'src')).filter((x) => /\.tsx?$/.test(x))) {
+    for (const pkg of packageFolders) {
+      for (const f of sources(join(repo, pkg, 'src')).filter((x) => /\.tsx?$/.test(x))) {
         const text = readFileSync(f, 'utf8');
         expect(text, f).not.toMatch(/huggingface\.co|hf\.co\/|ollama pull|api\/pull/i);
       }

@@ -3,7 +3,7 @@
 // The Vitest JSON adapter of the evidence port. It reads the report of `vitest --reporter=json`.
 // A test has a file, the titles of its groups (`ancestorTitles`) and its own title. The key holds all of them.
 import { isAbsolute, relative } from 'node:path';
-import type { AdapterResult, EvidenceAdapter, EvidenceOutcome, EvidenceResult } from '@semspec/core';
+import { API_VERSION, definePlugin, type AdapterResult, type EvidenceAdapter, type EvidenceOutcome, type EvidenceResult } from '@semspec/plugin-api';
 
 const OUTCOMES: Record<string, EvidenceOutcome> = { passed: 'passed', failed: 'failed' };
 
@@ -33,3 +33,9 @@ export const vitestAdapter: EvidenceAdapter = {
     return { results, run: { tool: 'vitest', source: options.source, ...(at ? { at } : {}) }, warnings };
   },
 };
+
+export const plugin = definePlugin({
+  manifest: { name: '@semspec/adapter-vitest-json', port: 'evidence', apiVersion: API_VERSION, formats: ['.json'], keyParts: ['file', 'name', 'titlePath'] },
+  adapter: vitestAdapter,
+});
+export default plugin;

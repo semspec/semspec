@@ -44,6 +44,7 @@ describe('the changeset config', () => {
   it('gives private packages no version and no tag', () => {
     expect(config.privatePackages).toEqual({ version: false, tag: false });
     const privateNames = readdirSync(join(repo, 'packages'))
+      .filter((d) => existsSync(join(repo, 'packages', d, 'package.json')))
       .map((d) => json(`packages/${d}/package.json`))
       .filter((p) => p.private === true)
       .map((p) => p.name);
@@ -53,6 +54,7 @@ describe('the changeset config', () => {
 
   it('keeps @semspec/core public', () => {
     expect(json('packages/core/package.json').private).not.toBe(true);
+    for (const dir of ['packages/plugin-api', 'packages/adapters/junit', 'packages/adapters/vitest-json', 'packages/adapters/jest-json', 'packages/adapters/playwright-json', 'packages/adapters/node-test', 'packages/adapters/go-test-json']) expect(json(`${dir}/package.json`).private, dir).not.toBe(true);
     expect(json('package.json').private).not.toBe(true);
   });
 
@@ -71,6 +73,9 @@ describe('the changeset config', () => {
   });
 });
 
+// The public packages. The core carries the version of the root package. The plugin packages have their own versions.
+const PUBLIC_PACKAGES = ['@semspec/core', '@semspec/plugin-api', '@semspec/adapter-junit', '@semspec/adapter-vitest-json', '@semspec/adapter-jest-json', '@semspec/adapter-playwright-json', '@semspec/adapter-node-test', '@semspec/adapter-go-test-json', '@semspec/adapter-trx'];
+
 describe('the changeset files', () => {
   const files = readdirSync(join(repo, '.changeset')).filter((f) => f.endsWith('.md') && f !== 'README.md');
 
@@ -83,7 +88,7 @@ describe('the changeset files', () => {
       for (const line of header.split('\n')) {
         const entry = /^'?"?([^'":]+)'?"?:\s*(patch|minor|major)$/.exec(line.trim());
         expect(entry, `${file}: ${line}`).not.toBeNull();
-        expect(['@semspec/core']).toContain(entry![1]);
+        expect(PUBLIC_PACKAGES).toContain(entry![1]);
       }
       expect(m![2].trim().length, file).toBeGreaterThan(0);
     }
@@ -207,7 +212,7 @@ describe('the release job of the check workflow', () => {
   });
 
   it('needs every other job of the workflow and runs only when each gate passed or was skipped', () => {
-    const others = Object.keys(check.jobs).filter((n) => n !== 'release').sort();
+    const others = Object.keys(check.jobs).filter((n) => n !== 'release' && n !== 'publish').sort();
     expect([...job.needs].sort()).toEqual(others);
     expect(job.if).toContain('always()');
     expect(job.if).toContain("needs.check.result == 'success'");
@@ -220,7 +225,7 @@ describe('the release job of the check workflow', () => {
     expect(check.permissions).toEqual({ contents: 'read' });
     expect(job.permissions).toEqual({ contents: 'write' });
     for (const [name, j] of Object.entries(check.jobs)) {
-      if (name !== 'release') expect((j as { permissions?: unknown }).permissions, name).toBeUndefined();
+      if (name !== 'release' && name !== 'publish') expect((j as { permissions?: unknown }).permissions, name).toBeUndefined();
     }
   });
 
@@ -328,7 +333,7 @@ describe('the dependabot rule', () => {
 
   it('keeps the other jobs independent of the changeset job, so a skip does not skip them', () => {
     for (const [name, j] of Object.entries(check.jobs)) {
-      if (name === 'release') continue;
+      if (name === 'release' || name === 'publish') continue;
       expect((j as { needs?: unknown }).needs, name).toBeUndefined();
     }
     const release = check.jobs.release as unknown as { if: string };
@@ -351,7 +356,7 @@ describe('the release guide', () => {
   it('has the front matter of a guide that documents the release requirements', () => {
     const front = parse(/^---\n([\s\S]*?)\n---/.exec(guide)![1]);
     expect(front).toMatchObject({ id: 'releasing', kind: 'guide' });
-    expect(front.documents).toEqual(['cap-release', 'req-release-changeset', 'req-release-version-pr', 'req-release-tag']);
+    expect(front.documents).toEqual(['cap-release', 'req-release-changeset', 'req-release-version-pr', 'req-release-tag', 'req-release-npm']);
   });
 });
 
