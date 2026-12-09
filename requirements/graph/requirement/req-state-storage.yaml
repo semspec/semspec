@@ -1,8 +1,6 @@
 id: req-state-storage
 kind: requirement
 title: "Keep the state after a reload"
-state: draft
-priority: now
 statement: "The app stores the state of a workspace in the browser storage, so a reload of the page restores it."
 capabilities:
   - cap-view-state

@@ -1,0 +1,20 @@
+id: req-decision-record
+kind: requirement
+title: Keep each answer as a decision node
+state: draft
+priority: next
+statement: "Each answered decision becomes a decision node of the graph of its project, with the question, the options, the choice, the reason, who took it and when, and links to the nodes it concerns."
+capabilities:
+  - cap-decisions
+area:
+  - core
+acceptance:
+  - id: node
+    text: "An answer writes a decision node in the kind and the fields that the profile names for decisions, with the provenance of the answer."
+    status: open
+  - id: links
+    text: "The decision node links to the nodes it concerns, so the explorer, the slice and the change report show it with them."
+    status: open
+  - id: history
+    text: "The decisions that an agent took itself are kept too, so a person can review them later and turn one into a decision of a person."
+    status: open

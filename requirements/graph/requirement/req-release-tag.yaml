@@ -1,8 +1,6 @@
 id: req-release-tag
 kind: requirement
 title: Release when the version pull request merges
-state: draft
-priority: now
 statement: "When the version pull request merges, the Check workflow makes the tag `v<version>` and the GitHub Release after the gates pass on that commit. No person makes a tag by hand."
 capabilities:
   - cap-release

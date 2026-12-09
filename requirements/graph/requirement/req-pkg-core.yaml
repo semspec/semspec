@@ -1,8 +1,6 @@
 id: req-pkg-core
 kind: requirement
 title: Publish core on its own
-state: draft
-priority: now
 statement: "The package core has no framework dependency and publishes on its own."
 capabilities:
   - cap-packages

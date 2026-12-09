@@ -1,0 +1,25 @@
+id: req-sync-port
+kind: requirement
+title: Sync decisions and reviews across devices and people
+state: draft
+priority: later
+statement: "A sync port carries the open decisions, the answers and the reviews between the machines of the agents and the devices of the people. An adapter implements it with an event-sourced, local-first protocol with end-to-end encryption and sharing."
+rationale: "Agents run on many machines and a person answers from any device. Local-first keeps each side working offline, and end-to-end encryption keeps the content of a project out of any server."
+capabilities:
+  - cap-decisions
+  - cap-remote-review
+area:
+  - core
+acceptance:
+  - id: port
+    text: "The core defines the sync port as events: a decision is asked, routed, answered or withdrawn, and a review is signed off or returned. The core does no network I/O."
+    status: open
+  - id: local-first
+    text: "Each machine and device keeps its own copy and works offline, and the events merge when they meet."
+    status: open
+  - id: e2ee
+    text: "The adapter encrypts the events end to end, so a relay or a server never reads the content of a project."
+    status: open
+  - id: sharing
+    text: "A person shares a project with other people or devices, and can end the sharing."
+    status: open

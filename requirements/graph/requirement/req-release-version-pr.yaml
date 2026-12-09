@@ -1,8 +1,6 @@
 id: req-release-version-pr
 kind: requirement
 title: Collect the changesets in a version pull request
-state: draft
-priority: now
 statement: "After a merge to master, a workflow collects the open changesets into 1 version pull request. Nothing is released until a maintainer merges it."
 capabilities:
   - cap-release

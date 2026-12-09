@@ -1,8 +1,6 @@
 id: req-phone-table
 kind: requirement
 title: Scroll the table inside its box
-state: draft
-priority: later
 statement: "At phone width the Table scrolls inside its own box."
 capabilities:
   - cap-phone-layout
