@@ -9,7 +9,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import type { ConditionChange, GraphDiff } from '@semspec/core';
 import { ChangeTag, ChipView, KindBadge, KindDot, NodeSummaryView, StatusCounts, StatusDot, changeOf } from '@/components/kind';
-import { Core, type ExternalLink, type VEdge } from '@/lib/core';
+import { Core, type ExternalLink, type OptionSectionSpec, type TaggedNode, type VEdge } from '@/lib/core';
 import { hasSourceText, loadSourceText } from '@/lib/source';
 import { useWorkspace } from '@/lib/workspace';
 import type { Viewer } from '@/lib/use-viewer';
@@ -583,24 +583,19 @@ export function DetailsPanel({ v }: { v: Viewer }) {
           </div>
         ))}
 
-      {(D.optionSections ?? [])
-        .filter((s) => Array.isArray(d[s.field]) && d[s.field].length)
-        .map((s) => (
+      {Core.optionSectionsFor(D.optionSections, n.kind, d).map((s) => {
+        const list = d[s.field] as unknown[];
+        return (
           <div key={s.title}>
             <Divider />
-            <Section title={s.title} count={d[s.field].length}>
-              {d[s.field].map((a: Record<string, string>, i: number) => (
-                <div key={i} className="flex flex-col gap-0.5 rounded-md border px-2.5 py-2">
-                  <Text className="font-medium">{a[s.primary]}</Text>
-                  <Text className="text-muted-foreground">
-                    {s.secondaryPrefix ?? ''}
-                    {a[s.secondary]}
-                  </Text>
-                </div>
+            <Section title={s.title} count={list.length}>
+              {list.map((a, i) => (
+                <OptionCard key={i} v={v} object={a} spec={s} />
               ))}
             </Section>
           </div>
-        ))}
+        );
+      })}
 
       {(D.citations ?? [])
         .filter((c) => c.kind === n.kind)
@@ -703,29 +698,64 @@ export function DetailsPanel({ v }: { v: Viewer }) {
   );
 }
 
-// The lines of 1 entry of a tagged list. The address of a line is an outside link. A node is a link that selects it.
-function TaggedEntry({ v, entry, spec }: { v: Viewer; entry: unknown; spec: { labels?: Record<string, string>; linkKey?: string } }) {
+// The id of the graph of the active view. A view id can differ from its graph id.
+function useActiveGraph(): string {
   const ws = useWorkspace();
-  // The active graph first, then the other graphs of the workspace.
-  const resolve = (id: string) => {
-    for (const g of [ws.activeId, ...ws.graphs.map((x) => x.id).filter((x) => x !== ws.activeId)]) {
+  return ws.views.find((x) => x.id === ws.activeId)?.graph ?? '';
+}
+
+// Finds the node that has an id: in the graph of the active view first, then in the other graphs of the workspace.
+function useNodeResolver() {
+  const ws = useWorkspace();
+  const active = useActiveGraph();
+  return (id: string): TaggedNode | undefined => {
+    for (const g of [active, ...ws.graphs.map((x) => x.id).filter((x) => x !== active)]) {
       const n = ws.nodeOf(g, id);
       if (n) return { graph: g, id, title: n.title || id };
     }
     return undefined;
   };
+}
+
+// A link to a node. A click selects a node of the graph of the active view and jumps to a node of another graph.
+function NodeLink({ v, node }: { v: Viewer; node: TaggedNode }) {
+  const ws = useWorkspace();
+  const active = useActiveGraph();
+  return (
+    <button type="button" title={node.id} onClick={() => (node.graph === active ? v.select(node.id) : ws.jump(node.graph, node.id))} className="text-left text-primary underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+      {node.title}
+    </button>
+  );
+}
+
+// The card of 1 object of an option section: the heading, the text, and 1 line for each row with a value.
+function OptionCard({ v, object, spec }: { v: Viewer; object: unknown; spec: OptionSectionSpec }) {
+  const resolve = useNodeResolver();
+  const card = Core.optionCard(object, spec, resolve);
+  return (
+    <div className="flex flex-col gap-0.5 rounded-md border px-2.5 py-2">
+      <Text className="font-medium">{card.heading}</Text>
+      {card.text !== undefined && <Text className="text-muted-foreground">{card.text}</Text>}
+      {card.lines.map((line, i) => (
+        <span key={i} className="text-[13px] break-words">
+          {line.label}: {line.node ? <NodeLink v={v} node={line.node} /> : line.value}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// The lines of 1 entry of a tagged list. The address of a line is an outside link. A node is a link that selects it.
+function TaggedEntry({ v, entry, spec }: { v: Viewer; entry: unknown; spec: { labels?: Record<string, string>; linkKey?: string } }) {
+  const resolve = useNodeResolver();
   return (
     <>
       {Core.taggedLines(entry, spec.labels, { linkKey: spec.linkKey, resolve }).map((line, i) => {
         const href = line.href ? Core.safeUrl(line.href) : null;
         if (line.node) {
-          const { graph, id } = line.node;
           return (
             <span key={i}>
-              {line.label}:{' '}
-              <button type="button" title={id} onClick={() => (graph === ws.activeId ? v.select(id) : ws.jump(graph, id))} className="text-left text-primary underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-                {line.value}
-              </button>
+              {line.label}: <NodeLink v={v} node={line.node} />
             </span>
           );
         }

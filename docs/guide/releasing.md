@@ -75,6 +75,8 @@ The job skips these packages:
 
 Run `node scripts/publish-plan.mjs` on your machine to see the plan. It changes nothing.
 
+Each tarball carries the notices of the third-party work that it holds, and no other notice. The `NOTICE` of a package other than the root holds only the notice of the project. The root package also ships `THIRD-PARTY-NOTICES.txt`, which `npm run build` writes. It lists each package that the build inlines into the command line tool or the page, with its licence text. The build of the page writes the list of its modules to `dist/page-modules.json` at the root of the repository, and the notices use it. The file `scripts/licence-texts/dependencies.json` says for each dependency of a page package that has no module in the page whether its code is `embedded` in the host package or `absent`, and the build fails when a dependency is not named. The build fails when such a package has no licence file. A package that ships no licence file takes its text from `scripts/licence-texts`, where `index.json` names the source and the licence.
+
 The job Publish to npm is the only job with the permission `id-token: write`. It has `contents: read` and no other permission. npm adds provenance to each version. The repository holds no npm token. The job runs `npm ci --ignore-scripts`, so no install script runs next to the token. It installs an exact npm version, because trusted publishing needs npm 11.5.1 or later.
 
 ## First release on npm

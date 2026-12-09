@@ -89,6 +89,9 @@ acceptance:
       - type: unit
         file: test/app/tagged-links.test.tsx
         name: "selects a node of the same graph"
+      - type: unit
+        file: test/app/tagged-links.test.tsx
+        name: "selects a node of the graph of the active view when the view id differs from the graph id"
   - id: nothing-hidden
     text: An entry that is not an object with exactly 1 key, and an inner value of another shape, shows as compact JSON.
     status: verified

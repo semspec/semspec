@@ -63,3 +63,6 @@ questions:
   - { q: colour what is new since the last release, expect: [req-graph-diff-view] }
   - { q: serve watches the files and pushes a reload to each open page, expect: [req-serve-live] }
   - { q: derive the verification of a condition from fresh test reports, expect: [req-test-record] }
+  - { q: tell the assistant the canonical shape of a code kind before it writes one, expect: [req-idiom-brief, cap-idioms, req-idiom-node] }
+  - { q: find the code that breaks the constraints of its idiom, expect: [req-idiom-check] }
+  - { q: one selector that finds all elements of a code kind, expect: [req-code-selector, req-idiom-node] }

@@ -24,6 +24,7 @@
     "schema",
     "LICENSE",
     "NOTICE",
+    "THIRD-PARTY-NOTICES.txt",
     "AUTHORS",
     "README.md"
   ],
@@ -37,7 +38,8 @@
     "build:adapters": "npm run build -w @semspec/adapter-junit -w @semspec/adapter-vitest-json -w @semspec/adapter-jest-json -w @semspec/adapter-playwright-json -w @semspec/adapter-node-test -w @semspec/adapter-go-test-json -w @semspec/adapter-trx",
     "build:app": "npm run build -w @semspec/app",
     "build:cli": "npm run build -w @semspec/cli",
-    "build": "npm run build:plugin-api && npm run build:core && npm run build:adapters && npm run build:app && npm run build:cli",
+    "build:notices": "node scripts/write-third-party-notices.mjs",
+    "build": "npm run build:plugin-api && npm run build:core && npm run build:adapters && npm run build:app && npm run build:cli && npm run build:notices",
     "typecheck": "tsc --noEmit && npm run typecheck -w @semspec/plugin-api -w @semspec/core -w @semspec/adapter-junit -w @semspec/adapter-vitest-json -w @semspec/adapter-jest-json -w @semspec/adapter-playwright-json -w @semspec/adapter-node-test -w @semspec/adapter-go-test-json -w @semspec/adapter-trx",
     "test": "vitest run",
     "test:evidence": "node scripts/test-evidence.mjs",

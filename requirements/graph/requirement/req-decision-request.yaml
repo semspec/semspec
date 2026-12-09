@@ -13,17 +13,13 @@ area:
 acceptance:
   - id: ask
     text: "The MCP tool decide records an open decision with the question, 2 or more options, the recommended option with its reason, the nodes it concerns, the project and the agent that asks."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: blocking
     text: "An open decision states whether it blocks the work of the agent, and what the agent does meanwhile."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: answer
     text: "The agent reads the answer through the MCP server, by the id of the decision or as a list of its answered decisions."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: no-duplicate
     text: "A request that asks the same question about the same nodes as an open decision joins that decision and creates no second one."
-    status: partial
-    note: "Not built yet."
+    status: open

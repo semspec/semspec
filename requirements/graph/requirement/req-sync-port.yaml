@@ -13,17 +13,13 @@ area:
 acceptance:
   - id: port
     text: "The core defines the sync port as events: a decision is asked, routed, answered or withdrawn, and a review is signed off or returned. The core does no network I/O."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: local-first
     text: "Each machine and device keeps its own copy and works offline, and the events merge when they meet."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: e2ee
     text: "The adapter encrypts the events end to end, so a relay or a server never reads the content of a project."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: sharing
     text: "A person shares a project with other people or devices, and can end the sharing."
-    status: partial
-    note: "Not built yet."
+    status: open

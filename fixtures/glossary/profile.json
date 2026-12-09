@@ -57,6 +57,21 @@
     "properties": [{ "label": "State", "field": "state" }],
     "statementTitle": { "default": "Definition" },
     "sourceSections": [{ "title": "Sources", "field": "source", "name": "title", "section": "page", "url": "url" }],
+    "optionSections": [
+      {
+        "title": "Practice",
+        "field": "uses",
+        "primary": "heading",
+        "secondary": "note",
+        "secondaryPrefix": "Tip: ",
+        "kinds": ["term"],
+        "rows": [
+          { "label": "See also", "path": "link.term" },
+          { "label": "Checked", "path": "check.done" },
+          { "label": "Scores", "path": "check.scores" }
+        ]
+      }
+    ],
     "taggedLists": [
       {
         "title": "Origin",

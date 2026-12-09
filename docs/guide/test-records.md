@@ -74,7 +74,9 @@ Matching follows these rules:
 
 ## Authored status and derived status
 
-The graph file keeps the authored `status` of a condition. The load adds the derived status to the condition, with the outcome (`passed`, `failed` or `not-run`) and the `stale` flag. Stale evidence gives not-run for every condition. The outcomes map to the good, bad and warn tones of the profile.
+The graph file keeps the authored `status` of a condition. The load adds the derived status to the condition, with the outcome (`passed`, `failed` or `not-run`) and the `stale` flag. Stale evidence gives not-run for every condition with a check that an adapter answers. The outcomes map to the good, bad and warn tones of the profile.
+
+A condition with no check that an adapter answers keeps its authored status as its derived status. When the authored status has the good tone, the derived status has the warn tone, so a pass always needs a passing test. The outcome of such a condition stays not-run, also when the evidence is stale.
 
 With derived evidence, the roll-up, the gates, the count of verified parts and the default display use the derived status. A node above the conditions has no status of its own, so its status comes from the conditions below it. The details panel shows both statuses when they differ. The model and the MCP tool `get` give `authoredStatus` and `derivedStatus`. The graph file is never edited.
 

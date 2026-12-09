@@ -12,7 +12,7 @@ area:
   - cli
 acceptance:
   - id: schema
-    text: "The project declares the kinds of the domain schema. Each kind has a rule that finds its classes: file globs, an optional base class and an optional name pattern. TypeScript is the first language."
+    text: "The kinds of the domain model are the idiom nodes of req-code-selector whose layer the profile names for the view. The adapter makes nodes from the elements that their selectors find."
     status: open
   - id: exclude
     text: "The schema has exclude globs, such as the folders of test fixtures, test files and generated files. The schema can name files that the adapter reads only for facts, such as a generated registry of the routes of commands, and that give no node."
@@ -24,7 +24,7 @@ acceptance:
     text: "The adapter makes 1 node for each class that a rule finds, with the kind, an id from a template of the profile, the title, the file and the symbol. A class that 2 rules find is an error that names the class and the rules."
     status: open
   - id: relations
-    text: "The project declares relations from facts of the code: a class imports, extends or implements a class, has a field of a type, makes an instance of a class, makes an instance as the argument of a named call such as this.apply, passes a member of a class to a named call such as subscribe(X.eventType), and a method with a parameter of 1 type calls a method of another type, also inside a callback. A relation can also be a path of facts, such as a query handler, its port, the implementation of the port and the reducer of the projection. Examples are an aggregate emits an event, an aggregate handles a command, an aggregate contains a value object, a saga reacts to an event and issues a command, and a query reads a projection."
+    text: "The relations of the domain model come from the relation rules of the idiom nodes, as req-idiom-relations states."
     status: open
   - id: profile
     text: "The generated graph uses a normal profile, so its kinds, parents rules, groups, grouped layout, filters and views work as for a graph of files."

@@ -12,17 +12,13 @@ area:
 acceptance:
   - id: across
     text: "The dashboard lists the open decisions of several projects, newest and blocking first, with a filter by project, kind and agent."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: answer
     text: "A person picks an option or writes another answer with a reason, and the answer reaches the agent that asked."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: context
     text: "Each decision shows the nodes it concerns, with their statements and status, so a person decides without opening the project."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: any-device
     text: "The dashboard works on a phone."
-    status: partial
-    note: "Not built yet."
+    status: open

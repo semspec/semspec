@@ -12,13 +12,10 @@ area:
 acceptance:
   - id: rules
     text: "The profile or the workspace holds routing rules. A rule matches a decision by kind, area, a node or a lifecycle state, and routes it to the agent or to a person or role."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: self
     text: "A decision that a rule routes to the agent is taken with the recommended option at once, recorded as taken by the agent, and shown to people only in the history."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: default
     text: "A decision that no rule matches goes to a person, so a new kind of decision is never taken in silence."
-    status: partial
-    note: "Not built yet."
+    status: open

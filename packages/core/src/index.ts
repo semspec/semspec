@@ -8,6 +8,7 @@ export * from './model.js';
 export * from './explore.js';
 export * from './schema.js';
 export * from './tagged.js';
+export * from './option-sections.js';
 export * from './workspace.js';
 export * from './edges.js';
 export * from './external-links.js';

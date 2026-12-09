@@ -47,3 +47,10 @@ acceptance:
       - type: unit
         file: test/licences.test.ts
         name: runs in CI through the licences script
+  - id: copied-code
+    text: "Each file in packages/app/src/components/ui and site/src/components/ui comes from shadcn/ui. Its first line is `// SPDX-License-Identifier: MIT`. It has no other SPDX line and no copyright line of the project. NOTICE holds the full text of the licence file that the npm package shadcn ships."
+    status: verified
+    tests:
+      - type: unit
+        file: test/licences.test.ts
+        name: starts each file of shadcn/ui with the SPDX line of MIT and no line of the project licence, and NOTICE holds the MIT licence of shadcn/ui

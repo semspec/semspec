@@ -623,10 +623,35 @@
               },
               "secondaryPrefix": {
                 "type": "string"
+              },
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "label",
+                    "path"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    }
+                  }
+                }
               }
             }
           },
-          "description": "A list of objects with a main text and a second text."
+          "description": "A list of objects as cards: a main text, a second text, and optional rows. The rows read dotted paths in the object, and a row value that is the id of a node links to it."
         },
         "sourceSections": {
           "type": "array",

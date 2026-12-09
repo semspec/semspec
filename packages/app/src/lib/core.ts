@@ -3,9 +3,9 @@
 // The app reads the pure logic through this module. It binds the profile of the page, so a
 // component asks for a label or a role and does not name a kind.
 import * as C from '@semspec/core';
-import type { Chip, ExternalLink, FieldFilterSpec, Filters, Groups, Index, Model, NodeStatus, Profile, StatusTone, Summary, VEdge, VNode, Vocabulary, Walk } from '@semspec/core';
+import type { Chip, ExternalLink, OptionSectionSpec, TaggedNode, FieldFilterSpec, Filters, Groups, Index, Model, NodeStatus, Profile, StatusTone, Summary, VEdge, VNode, Vocabulary, Walk } from '@semspec/core';
 
-export type { Chip, ExternalLink, FieldFilterSpec, Filters, Groups, Index, Model, NodeStatus, Profile, StatusTone, Summary, VEdge, VNode, Vocabulary, Walk };
+export type { Chip, ExternalLink, OptionSectionSpec, TaggedNode, FieldFilterSpec, Filters, Groups, Index, Model, NodeStatus, Profile, StatusTone, Summary, VEdge, VNode, Vocabulary, Walk };
 export type Kind = string;
 
 let profile: Profile;
@@ -82,6 +82,8 @@ export const Core = {
   checkLinks: (check: unknown): ExternalLink[] => C.checkLinks(profile, check),
   getPath: C.getPath,
   taggedLines: C.taggedLines,
+  optionCard: C.optionCard,
+  optionSectionsFor: C.optionSectionsFor,
   // The properties of an edge as a line. A code shows as its label.
   formatEdgeProps: (p: VEdge['p'], edge?: string) => C.formatEdgeProps(withoutProvenance(p), edge === undefined ? undefined : (k, v) => C.propertyLabel(profile, edge, k, v)),
   // The properties of an edge without the provenance parts. The panel shows those in their own section.

@@ -1,0 +1,28 @@
+id: req-idiom-check
+kind: requirement
+title: Check the code against its idioms
+state: draft
+priority: next
+statement: "Semspec checks each element that the selector of an idiom finds against the constraints of the idiom. A violation names the element, the idiom and the constraint, and a baseline ratchets the old violations."
+rationale: "A shape that no check enforces drifts again. The checks run in the gates of the project, and the baseline lets a project start with its current code."
+capabilities:
+  - cap-idioms
+area:
+  - core
+  - cli
+acceptance:
+  - id: native
+    text: "Semspec checks the structural constraints itself with its scanner: annotation or attribute, base type or trait, name, placement, members, companion file and size."
+    status: open
+  - id: external
+    text: "A constraint can name a rule of an outside tool instead, such as an ArchUnit test, an ESLint rule or a dependency-cruiser rule. The result of the rule comes through the evidence port, as for a test."
+    status: open
+  - id: conformance
+    text: "The coverage report gives, for each idiom, the number of matching elements and the number that conform, and lists the violations."
+    status: open
+  - id: baseline
+    text: "A baseline file lists the current violations by idiom, element and constraint. A violation not in the baseline fails semspec check, and a fixed violation must leave the baseline."
+    status: open
+  - id: changed
+    text: "semspec check --changed reports a changed file that breaks a constraint of an idiom, or that 2 idioms match."
+    status: open
