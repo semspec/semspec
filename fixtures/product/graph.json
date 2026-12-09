@@ -15,6 +15,10 @@
       "source": "src-market-study",
       "retrieved": "2026-02-10",
       "agent": "Ana",
+      "rules": [
+        { "name": "Charge once", "statement": "A card pays a basket one time.", "owner": { "team": "web" }, "active": true, "regions": ["EU", "UK"], "max": 3, "basis": { "std": "std-card-data" }, "ref": { "other": "hz-fire" }, "limits": { "perDay": 2, "currency": "EUR" } },
+        { "name": "Keep the basket", "active": false, "basis": { "std": "no-such-node" } }
+      ],
       "complies": [{ "std": "std-card-data", "since": "2024-03", "audited": true }, { "std": "std-card-data", "since": "2025" }],
       "scenarios": [
         { "key": "declined", "text": "A declined card shows a message.", "result": "pass", "tests": [{ "type": "unit", "file": "tests/pay.test.ts", "name": "showsDeclineMessage" }] },
