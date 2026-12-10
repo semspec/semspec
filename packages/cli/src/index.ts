@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 // The command line tool.
-//   semspec serve --graph <file> --profile <file> [--port 4173] [--host 127.0.0.1] [--exclude <pattern>]...
-//   semspec build --graph <file> --profile <file> --out <file.html> [--exclude <pattern>]... [--sources]
-//   semspec serve --workspace <file> [--port 4173] [--host 127.0.0.1]
-//   semspec build --workspace <file> --out <file.html> [--sources]
+//   semspec serve --graph <file> --profile <file> [--port 4173] [--host 127.0.0.1] [--exclude <pattern>]... [--base <revision>]
+//   semspec build --graph <file> --profile <file> --out <file.html> [--exclude <pattern>]... [--base <revision>] [--sources]
+//   semspec serve --workspace <file> [--port 4173] [--host 127.0.0.1] [--base <revision>]
+//   semspec build --workspace <file> --out <file.html> [--base <revision>] [--sources]
 //   semspec mcp --graph <file> --profile <file> [--exclude <pattern>]...
 //   semspec mcp --workspace <file>
 //   semspec search --graph <file> --profile <file> "<query>" [--kind <kind>]... [--scope <id>] [--limit <n>] [--mode keyword|hybrid|vector] [--json]
@@ -18,6 +18,8 @@
 //   semspec deliverables --workspace <file> [--in <graph>] [--scope <id>] [--kind <kind>]... [--json]
 //   semspec coverage --graph <file> --profile <file> [--scope <id>] [--kind <kind>]... [--lifecycle <state>]... [--delivery <value>]... [--status <value>]... [--marker <value>]... [--field <name>=<value>]... [--group <kind|field>] [--list <status|no-status|no-check|differ|stale>]... [--status-source authored|derived] [--limit <n>] [--gate <tone>]... [--json]
 //   semspec coverage --workspace <file> [--in <graph>] [same options]
+//   semspec diff --graph <file> --profile <file> (--base <revision> | --base-graph <path>) [--exclude <pattern>]... [--json]
+//   semspec diff --workspace <file> [--in <graph>] (--base <revision> | --base-graph <path>) [--json]
 //   semspec spec --graph <file> --profile <file> <template.md>... [--check] [--json]
 //   semspec spec --workspace <file> --out <dir> [--roots <kind,...>] [--glossary <graph>] [--check] [--json]
 //   semspec check --graph <file> --profile <file> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict]
@@ -34,13 +36,16 @@ import { createServer } from 'node:http';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { EXPORT_FORMATS, sliceMarkdown, buildModel, exportModel, exportWorkspace, isExportFormat, kindSchemas, type ExportOptions } from '@semspec/core';
+import { EXPORT_FORMATS, sliceMarkdown, buildModel, exportModel, exportWorkspace, isExportFormat, kindSchemas, type ExportOptions, type PageDiff, type Profile, type WorkspaceData } from '@semspec/core';
 import { serveStdio } from '@semspec/mcp';
 import { UsageError, checkInputs, exitCode, formatFindings, formatJson, parseCheckArgs, sortFindings } from './check';
 import { setPermissions } from './embeddings';
 import { evalSearch, parseEvalArgs } from './eval';
 import { indexInputs, parseIndexArgs } from './indexcmd';
 import { coverageInputs, formatCoverage, parseCoverageArgs } from './coverage';
+import { diffInputs, formatDiff, parseDiffArgs } from './diff';
+import { listRefs } from './git-base';
+import { pageDiff, type DiffOptions, type DiffView } from './page-diff';
 import { deliverablesInputs, formatDeliverables, parseDeliverablesArgs } from './deliverables';
 import { loadInputs, loadProfile } from './inputs';
 import { readInput } from './input';
@@ -65,10 +70,10 @@ const SINGLE_GRAPH = 'main';
 const USAGE = `Semspec
 
 Usage:
-  semspec serve --graph <file> --profile <file> [--port 4173] [--host 127.0.0.1] [--exclude <pattern>]...
-  semspec build --graph <file> --profile <file> --out <file.html> [--exclude <pattern>]... [--sources]
-  semspec serve --workspace <file> [--port 4173] [--host 127.0.0.1]
-  semspec build --workspace <file> --out <file.html> [--sources]
+  semspec serve --graph <file> --profile <file> [--port 4173] [--host 127.0.0.1] [--exclude <pattern>]... [--base <revision>]
+  semspec build --graph <file> --profile <file> --out <file.html> [--exclude <pattern>]... [--base <revision>] [--sources]
+  semspec serve --workspace <file> [--port 4173] [--host 127.0.0.1] [--base <revision>]
+  semspec build --workspace <file> --out <file.html> [--base <revision>] [--sources]
   semspec mcp --graph <file> --profile <file> [--exclude <pattern>]...
   semspec mcp --workspace <file>
   semspec search --graph <file> --profile <file> "<query>" [--kind <kind>]... [--scope <id>] [--limit <n>] [--mode keyword|hybrid|vector] [--json]
@@ -82,6 +87,8 @@ Usage:
   semspec deliverables --workspace <file> [--in <graph>] [--scope <id>] [--kind <kind>]... [--json]
   semspec coverage --graph <file> --profile <file> [--scope <id>] [--kind <kind>]... [--lifecycle <state>]... [--delivery <value>]... [--status <value>]... [--marker <value>]... [--field <name>=<value>]... [--group <kind|field>] [--list <status|no-status|no-check|differ|stale>]... [--status-source authored|derived] [--limit <n>] [--gate <tone>]... [--json]
   semspec coverage --workspace <file> [--in <graph>] [same options]
+  semspec diff --graph <file> --profile <file> (--base <revision> | --base-graph <path>) [--exclude <pattern>]... [--json]
+  semspec diff --workspace <file> [--in <graph>] (--base <revision> | --base-graph <path>) [--json]
   semspec spec --graph <file> --profile <file> <template.md>... [--check] [--json]
   semspec spec --workspace <file> --out <dir> [--roots <kind,...>] [--glossary <graph>] [--check] [--json]
   semspec check --graph <file> --profile <file> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict]
@@ -97,6 +104,7 @@ Usage:
 
 The graph is a JSON file, a YAML file or a folder of YAML files. The profile is a JSON or YAML file.
 --exclude skips the folders and files of a graph folder that match a pattern. The option can repeat.
+--base sets the git revision that the Changes mode of the page compares with. The serve page can pick another base. See docs/reference/cli.md.
 The test-record command snapshots source inputs before tests and collects fresh JUnit reports after tests. See docs/guide/test-records.md.
 A pattern matches a path relative to the graph folder. It supports *, ** and ?.
 --sources puts the text of the source files of the nodes into the built page. Without it, the built page shows the paths only.
@@ -111,6 +119,7 @@ The eval-search command prints recall at 5 and MRR of the keyword and the hybrid
 The slice command prints the brief for a task on 1 node. See docs/reference/cli.md.
 The deliverables command lists the nodes that miss a deliverable of the profile. See docs/reference/cli.md.
 The coverage command reports the status of the conditions in a selection. It exits with 0, with 1 when --gate finds a condition, and with 2 for a wrong use. See docs/reference/cli.md.
+The diff command reports the nodes and conditions that the graph adds, changes or removes against a git revision or a second graph, with a Mermaid diagram. See docs/reference/cli.md.
 The spec command fills the marked sections of Markdown templates from the graph. See docs/guide/specs.md.
 The schema command writes 1 JSON Schema for each kind of the profile. See docs/reference/schemas.md.
 The export command writes the graph as RDF (turtle, jsonld), as SHACL shapes (shacl) or as a Cypher script (cypher).
@@ -141,6 +150,10 @@ export function exportText(flags: Record<string, string>, exclude: string[] = []
   return { text: exportModel(buildModel(graph, profile), format, options), warnings };
 }
 
+// What the page needs from the command: the base of the Changes mode and whether the page can pick another base (`DiffOptions`),
+// whether serve runs it (`live`) and whether the built page holds the source texts (`sources`).
+export type PageOptions = DiffOptions & PageChoice;
+
 export interface PageChoice {
   // serve sets it. The page opens the event channel and asks serve for the source texts.
   live?: boolean;
@@ -155,22 +168,26 @@ interface Rendered {
   files: SourceIndex;
 }
 
-export async function pageFor(graphPath: string, profilePath: string, exclude: string[] = [], choice: PageChoice = {}): Promise<Rendered> {
+export async function pageFor(graphPath: string, profilePath: string, exclude: string[] = [], options: PageOptions = {}): Promise<Rendered> {
   const { graph, profile, files, warnings } = loadInputs(graphPath, profilePath, exclude);
   // The paths are relative to the profile. The source root is the folder of the profile.
   const base = dirname(resolve(profilePath));
   const found = nodeFiles(graph, profile, files, base);
   const index: SourceIndex = { root: base, base, graphs: new Map([[SINGLE_GRAPH, found]]) };
   const model = { ...buildModel(graph, profile), files: relativeFiles(found, base) };
-  return { html: await renderPage(model, { live: choice.live, sources: choice.sources ? sourceTexts(index) : undefined }), warnings, files: index };
+  const diff = pageDiff([{ id: 'main', graph, profile, graphPath, exclude }], options);
+  return { html: await renderPage(model, { live: options.live, sources: options.sources ? sourceTexts(index) : undefined, diff }), warnings: [...warnings, ...(diff.warnings ?? [])], files: index };
 }
 
-export async function workspacePageFor(workspacePath: string, choice: PageChoice = {}): Promise<Rendered> {
-  const { data, warnings, files } = loadWorkspace(workspacePath);
-  return { html: await renderPage(data, { live: choice.live, sources: choice.sources ? sourceTexts(files) : undefined }), warnings, files };
-}
+// The views with their own model, for the diff part of the page.
+const diffViews = (data: WorkspaceData, profiles: Map<string, Profile>): DiffView[] =>
+  (data.views ?? []).flatMap((v) => (profiles.has(v.id) ? [{ id: v.id, graph: v.graph, profile: profiles.get(v.id)! }] : []));
 
-type Render = () => Promise<Rendered>;
+export async function workspacePageFor(workspacePath: string, options: PageOptions = {}): Promise<Rendered> {
+  const { data, warnings, files, sources, viewProfiles } = loadWorkspace(workspacePath);
+  const diff = pageDiff(data.graphs.map((g) => ({ id: g.id, ...sources.get(g.id)! })), options, diffViews(data, viewProfiles));
+  return { html: await renderPage(data, { live: options.live, sources: options.sources ? sourceTexts(files) : undefined, diff }), warnings: [...warnings, ...(diff.warnings ?? [])], files };
+}
 
 // The paths that serve watches for a graph and a profile: the graph, the profile and its vocabulary files.
 const inputPaths = (graph: string, profile: string) => [resolve(graph), resolve(profile), ...vocabularyPaths(profile)];
@@ -193,18 +210,60 @@ function workspacePaths(workspacePath: string): string[] {
   return out;
 }
 
+// What the server asks of a graph or a workspace.
+interface Source {
+  // The page for a base. The base of the request wins over the base of the command.
+  render: (options: PageOptions) => Promise<Rendered>;
+  // The diff part for a base, as the page endpoint returns it.
+  diff: (base: string) => PageDiff;
+  // The path that holds the repository of the graph.
+  repoPath: () => string;
+  // The paths that serve watches: the inputs, not the files of the nodes.
+  paths: () => string[];
+}
+
+const graphSource = (graphPath: string, profilePath: string, exclude: string[]): Source => ({
+  render: (options) => pageFor(graphPath, profilePath, exclude, options),
+  diff: (base) => {
+    const { graph, profile } = loadInputs(graphPath, profilePath, exclude);
+    return pageDiff([{ id: 'main', graph, profile, graphPath, exclude }], { base, choose: true });
+  },
+  repoPath: () => graphPath,
+  paths: () => inputPaths(graphPath, profilePath),
+});
+
+const workspaceSource = (workspacePath: string): Source => ({
+  render: (options) => workspacePageFor(workspacePath, options),
+  diff: (base) => {
+    const { data, sources, viewProfiles } = loadWorkspace(workspacePath);
+    return pageDiff(data.graphs.map((g) => ({ id: g.id, ...sources.get(g.id)! })), { base, choose: true }, diffViews(data, viewProfiles));
+  },
+  // The branches and the tags come from the repository of the first graph.
+  repoPath: () => {
+    const { data, sources } = loadWorkspace(workspacePath);
+    return sources.get(data.graphs[0].id)!.graphPath;
+  },
+  paths: () => workspacePaths(workspacePath),
+});
+
 // Serves the page. serve reads the files again on each request and pushes a reload to each open page when a file changes.
-export async function startServer(graphPath: string, profilePath: string, port: number, host: string, exclude: string[] = []): Promise<{ url: string; close: () => Promise<void> }> {
-  return serve(() => pageFor(graphPath, profilePath, exclude, { live: true }), () => inputPaths(graphPath, profilePath), port, host);
+// With `base`, the Changes mode of the page compares with that revision. The page can pick another base.
+export async function startServer(graphPath: string, profilePath: string, port: number, host: string, exclude: string[] = [], base?: string): Promise<{ url: string; close: () => Promise<void> }> {
+  return serve(graphSource(graphPath, profilePath, exclude), port, host, base);
 }
 
 // Serves a workspace page. It reads all inputs again on each request and on each change.
-export async function startWorkspaceServer(workspacePath: string, port: number, host: string): Promise<{ url: string; close: () => Promise<void> }> {
-  return serve(() => workspacePageFor(workspacePath, { live: true }), () => workspacePaths(workspacePath), port, host);
+export async function startWorkspaceServer(workspacePath: string, port: number, host: string, base?: string): Promise<{ url: string; close: () => Promise<void> }> {
+  return serve(workspaceSource(workspacePath), port, host, base);
 }
 
-async function serve(render: Render, paths: () => string[], port: number, host: string): Promise<{ url: string; close: () => Promise<void> }> {
-  let last = await render();
+const json = (res: import('node:http').ServerResponse, status: number, body: unknown) =>
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(body));
+
+async function serve(source: Source, port: number, host: string, base?: string): Promise<{ url: string; close: () => Promise<void> }> {
+  // The base of the command must read, or the server does not start.
+  const render = (requested: { base: string | null; lenient?: boolean }) => source.render({ ...requested, choose: true, live: true });
+  let last = await render({ base: base ?? null });
   last.warnings.forEach((w) => console.warn(`warning: ${w}`));
   const channel = new Channel();
   // The files that a change event reads again run 1 at a time.
@@ -212,7 +271,7 @@ async function serve(render: Render, paths: () => string[], port: number, host: 
   const refresh = () => {
     queue = queue.then(async () => {
       try {
-        last = await render();
+        last = await render({ base: base ?? null });
         // The origin files of the nodes can differ in the new data.
         watcher.rewatch();
         channel.reload();
@@ -224,9 +283,10 @@ async function serve(render: Render, paths: () => string[], port: number, host: 
   };
   // The files of the nodes are watched too, because an origin file can lie outside the graph folder.
   // A file inside a watched folder gets no watcher of its own. A change of the set of directory watchers can lose events on some platforms, so serve keeps that set stable.
-  const watcher = watchFiles(() => [...paths(), ...[...last.files.graphs.values()].flatMap((m) => [...m.values()])], refresh);
+  const watcher = watchFiles(() => [...source.paths(), ...[...last.files.graphs.values()].flatMap((m) => [...m.values()])], refresh);
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
+    const query = url.searchParams.get('base');
     if (req.method === 'GET' && url.pathname === '/events') {
       channel.add(res);
       return;
@@ -237,18 +297,33 @@ async function serve(render: Render, paths: () => string[], port: number, host: 
       else res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(text);
       return;
     }
-    if (url.pathname !== '/' && url.pathname !== '/index.html') {
-      res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
-      return;
-    }
     try {
-      last = await render();
-      watcher.rewatch();
+      if (url.pathname === '/' || url.pathname === '/index.html') {
+        // A base of the request that cannot be read shows as an error in the page, and the page still loads.
+        const requested = query === null ? { base: base ?? null, lenient: false } : { base: query === '' ? null : query, lenient: true };
+        let page: Rendered;
+        try {
+          page = await render(requested);
+          last = page;
+          watcher.rewatch();
+        } catch (e) {
+          // The last valid page is the answer. The open pages show the error.
+          channel.invalid((e as Error).message);
+          page = last;
+        }
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(page.html);
+      } else if (url.pathname === '/api/diff') {
+        if (!query) json(res, 400, { error: 'The query "base" is required.' });
+        else json(res, 200, source.diff(query));
+      } else if (url.pathname === '/api/refs') {
+        json(res, 200, listRefs(source.repoPath()));
+      } else {
+        res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
+      }
     } catch (e) {
-      // The last valid page is the answer. The open pages show the error.
-      channel.invalid((e as Error).message);
+      if (url.pathname.startsWith('/api/')) json(res, 500, { error: (e as Error).message });
+      else res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' }).end((e as Error).message);
     }
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(last.html);
   });
   await new Promise<void>((ok, fail) => {
     server.once('error', fail);
@@ -392,6 +467,18 @@ export async function run(rawArgv: string[]): Promise<number> {
       return 2;
     }
   }
+  if (command === 'diff') {
+    try {
+      const args = parseDiffArgs(argv.slice(1));
+      const { reports, base, warnings } = diffInputs(args);
+      warnings.forEach((w) => console.error(`warning: ${w}`));
+      console.log(formatDiff(reports, base, args.json));
+      return 0;
+    } catch (e) {
+      console.error(e instanceof UsageError ? `${e.message}\n\n${USAGE}` : (e as Error).message);
+      return e instanceof UsageError ? 2 : 1;
+    }
+  }
   if (command === 'spec') {
     try {
       const args = parseSpecArgs(argv.slice(1));
@@ -477,8 +564,8 @@ export async function run(rawArgv: string[]): Promise<number> {
         console.error(`The option --out is required.\n\n${USAGE}`);
         return 1;
       }
-      const choice = { sources: rawArgv.includes('--sources') };
-      const { html, warnings } = flags.workspace !== undefined ? await workspacePageFor(flags.workspace, choice) : await pageFor(flags.graph, flags.profile, exclude, choice);
+      const options = { base: flags.base ?? null, sources: rawArgv.includes('--sources') };
+      const { html, warnings } = flags.workspace !== undefined ? await workspacePageFor(flags.workspace, options) : await pageFor(flags.graph, flags.profile, exclude, options);
       warnings.forEach((w) => console.warn(`warning: ${w}`));
       mkdirSync(dirname(resolve(flags.out)), { recursive: true });
       writeFileSync(flags.out, html);
@@ -487,7 +574,7 @@ export async function run(rawArgv: string[]): Promise<number> {
     }
     const port = Number(flags.port ?? 4173);
     const host = flags.host || '127.0.0.1';
-    const { url } = flags.workspace !== undefined ? await startWorkspaceServer(flags.workspace, port, host) : await startServer(flags.graph, flags.profile, port, host, exclude);
+    const { url } = flags.workspace !== undefined ? await startWorkspaceServer(flags.workspace, port, host, flags.base) : await startServer(flags.graph, flags.profile, port, host, exclude, flags.base);
     console.log(`Semspec is at ${url}`);
     return await new Promise<number>(() => undefined);
   } catch (e) {

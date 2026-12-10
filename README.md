@@ -10,7 +10,7 @@ What Semspec does today:
 - A graph folder can also hold Markdown pages with YAML front matter, when the profile sets `source.markdown`. A wiki, docs, ADRs or RFCs can be a graph.
 - A profile defines kinds, edges, parts and checks. It also defines a status with a roll-up from the nodes below (good, warn, bad), and filters on any list field.
 - You explore the graph with a hierarchy tree, a scope by any node, a walk of the graph by expansion, and Graph, Cards and Table views with a details panel.
-- A status colour mode colours the graph by status. Filters select nodes by status and by profile fields. The table exports to CSV.
+- A status colour mode colours the graph by status. A Changes mode colours it by the change against a git base: new, changed or removed. Filters select nodes by status and by profile fields. The table exports to CSV.
 - `semspec schema` writes a JSON Schema for each kind, so editors and agents can check the YAML files.
 - `serve` runs a live local page. `build` writes 1 self-contained HTML file.
 - A workspace holds several graphs, each with its own profile, on 1 page. A node of 1 graph can link to a node of another graph.

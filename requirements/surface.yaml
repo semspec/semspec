@@ -18,8 +18,11 @@ cli-command:
   version: req-build-info
   export: req-export-rdf-cypher
   plugins: req-plugin-packages
+  diff: req-graph-diff
 cli-flag:
   "--sources": req-node-source
+  "--base": req-graph-diff
+  "--base-graph": req-graph-diff
   "--graph": req-mcp-serve
   "--profile": req-mcp-serve
   "--exclude": req-exclude-patterns
@@ -51,6 +54,7 @@ mcp-tool:
   walk: req-navigate-walk
   slice: req-context-slice
   coverage: req-coverage-query
+  diff: req-graph-diff
 mcp-resource:
   "semspec://<graph>/profile": req-mcp-resources
   "semspec://<graph>/vocabularies": req-mcp-resources
@@ -94,3 +98,11 @@ app-control:
   Expand: req-walk-reversible
   Collapse: req-walk-reversible
   CSV: req-csv-safe
+  Colour the nodes by change: req-graph-diff-view
+  Changes: req-graph-diff-view
+  Show the changes: req-graph-diff-view
+  Choose the base of the Changes mode: req-graph-diff-view
+  Branch or tag: req-graph-diff-view
+  Revision: req-graph-diff-view
+  Use: req-graph-diff-view
+  Clear the base: req-graph-diff-view

@@ -119,6 +119,8 @@ export interface WorkspaceSource {
   // The absolute paths of the graph and of the profile.
   graphPath: string;
   profilePath: string;
+  // The exclude patterns of the graph.
+  exclude: string[];
 }
 
 // The page data of a view. The graph is loaded once. A view with its own profile, parents rule or
@@ -132,16 +134,16 @@ export function viewGraphProblem(v: ViewFile, graph: Graph, base: string): strin
   return `The graph is not valid for the profile "${v.profile}":\n  ${checked.errors.slice(0, 20).join('\n  ')}`;
 }
 
-function loadView(v: ViewFile, source: WorkspaceSource, base: string): WorkspaceView {
+function loadView(v: ViewFile, source: WorkspaceSource, base: string): { view: WorkspaceView; profile?: Profile } {
   const out: WorkspaceView = { id: v.id, label: v.label, graph: v.graph, ...(v.filters ? { filters: v.filters } : {}) };
-  if (v.profile === undefined && !v.parents && !v.layout) return out;
+  if (v.profile === undefined && !v.parents && !v.layout) return { view: out };
   const profile = viewProfile(v.profile === undefined ? source.profile : loadProfile(resolve(base, v.profile)), v);
   const problem = viewGraphProblem(v, source.graph, base);
   if (problem !== undefined) throw new Error(problem);
-  return { ...out, model: buildModel(source.graph, profile) };
+  return { view: { ...out, model: buildModel(source.graph, profile) }, profile };
 }
 
-export function loadWorkspace(path: string, options: { evidenceErrors?: 'throw' | 'warn' } = {}): { data: WorkspaceData; warnings: string[]; sources: Map<string, WorkspaceSource>; files: SourceIndex; embeddings?: unknown } {
+export function loadWorkspace(path: string, options: { evidenceErrors?: 'throw' | 'warn' } = {}): { data: WorkspaceData; warnings: string[]; sources: Map<string, WorkspaceSource>; viewProfiles: Map<string, Profile>; files: SourceIndex; embeddings?: unknown } {
   const file = readInput(path, 'workspace');
   const base = dirname(resolve(path));
   const problems = validateWorkspace(file, undefined, base);
@@ -161,18 +163,23 @@ export function loadWorkspace(path: string, options: { evidenceErrors?: 'throw' 
       const found = nodeFiles(inputs.graph, inputs.profile, inputs.files, base);
       files.graphs.set(g.id, found);
       loaded.push({ id: g.id, label: g.label, model: { ...buildModel(inputs.graph, inputs.profile), files: relativeFiles(found, base) } });
-      sources.set(g.id, { graph: inputs.graph, profile: inputs.profile, graphPath, profilePath });
+      sources.set(g.id, { graph: inputs.graph, profile: inputs.profile, graphPath, profilePath, exclude: g.exclude ?? [] });
     } catch (e) {
       errors.push(`Graph "${g.id}": ${(e as Error).message}`);
     }
   }
   const loadedViews: WorkspaceView[] = [];
+  // The profile of each view that has its own model, by view id.
+  const viewProfiles = new Map<string, Profile>();
   for (const v of views ?? []) {
     const source = sources.get(v.graph);
     // A graph that failed to load has its own message.
     if (!source) continue;
     try {
-      loadedViews.push(loadView(v, source, base));
+      const loadedView = loadView(v, source, base);
+      loadedViews.push(loadedView.view);
+      // A view with only a layout of its own has the removed nodes of its graph.
+      if (loadedView.profile && (v.profile !== undefined || v.parents)) viewProfiles.set(v.id, loadedView.profile);
     } catch (e) {
       errors.push(`View "${v.id}": ${(e as Error).message}`);
     }
@@ -183,5 +190,5 @@ export function loadWorkspace(path: string, options: { evidenceErrors?: 'throw' 
     warnings.push(...checked.warnings);
   }
   if (errors.length) throw new Error(`The workspace "${path}" is not valid:\n  ${errors.join('\n  ')}`);
-  return { data: { title, graphs: loaded, ...(views ? { views: loadedViews } : {}) }, warnings, sources, files, embeddings: search?.embeddings };
+  return { data: { title, graphs: loaded, ...(views ? { views: loadedViews } : {}) }, warnings, sources, viewProfiles, files, embeddings: search?.embeddings };
 }

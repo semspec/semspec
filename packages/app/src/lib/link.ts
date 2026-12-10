@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
-// The link to a view: the hash of the page address holds the graph, the scope and the node.
-// Format: #graph=<id>&scope=<id>&node=<id>, each value URL-encoded.
+// The link to a view: the hash of the page address holds the graph, the scope, the node, the base and the colour mode.
+// Format: #graph=<id>&scope=<id>&node=<id>&base=<revision>&colour=changes, each value URL-encoded.
+// The part base is there when the page can pick a base. The part colour is there in the Changes mode only.
 
 export interface LinkValues {
   graph?: string;
   scope?: string;
   node?: string;
+  base?: string;
+  colour?: 'changes';
 }
 
-const PARTS = ['graph', 'scope', 'node'] as const;
+const PARTS = ['graph', 'scope', 'node', 'base', 'colour'] as const;
 
 export function formatLink(values: LinkValues): string {
   const parts = PARTS.filter((k) => values[k]).map((k) => `${k}=${encodeURIComponent(values[k]!)}`);
@@ -26,7 +29,10 @@ export function parseLink(hash: string): LinkValues {
     if (!PARTS.includes(name)) continue;
     try {
       const value = decodeURIComponent(part.slice(eq + 1));
-      if (value) out[name] = value;
+      if (!value) continue;
+      if (name === 'colour') {
+        if (value === 'changes') out.colour = value;
+      } else out[name] = value;
     } catch {
       // A broken escape. Skip the part.
     }

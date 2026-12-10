@@ -3,7 +3,7 @@
 // The tools of the MCP server. Each tool maps its input to 1 function of the core.
 import Ajv from 'ajv/dist/2020.js';
 import { parse } from 'yaml';
-import { DEFAULT_LIMIT, QueryError, TONES, coverage, coverageMarkdown, describeSchema, gaps, graphById, impact, indexGraphs, kindSchemas, nodeDetail, searchSemantic, SEARCH_MODES, slice, sliceMarkdown, DEFAULT_SLICE_BUDGET, MAX_SLICE_DEPTH, trace, validateNode, walk, MAX_WALK_DEPTH, type GraphIndex, type Graph, type StatusTone, type StatusSource, type SearchMode, type SearchResult, type SemanticSource, type Model, type Profile } from '@semspec/core';
+import { DEFAULT_LIMIT, QueryError, TONES, coverage, coverageMarkdown, describeSchema, diffGraphs, diffMarkdown, gaps, graphById, impact, indexGraphs, kindSchemas, nodeDetail, searchSemantic, SEARCH_MODES, slice, sliceMarkdown, DEFAULT_SLICE_BUDGET, MAX_SLICE_DEPTH, trace, validateNode, walk, MAX_WALK_DEPTH, type GraphIndex, type Graph, type StatusTone, type StatusSource, type SearchMode, type SearchResult, type SemanticSource, type Model, type Profile } from '@semspec/core';
 
 // A graph as the loader returns it. `graph` is the raw graph, and `profile` is the profile with its vocabulary files read.
 export interface LoadedGraph {
@@ -14,6 +14,8 @@ export interface LoadedGraph {
   model: Model;
   // The model and the index of vectors for the meaning search. Missing when the graph has no embedding setting.
   embedding?: SemanticSource;
+  // Reads the raw graph at a git revision of the repository of the graph. Missing when the server cannot read a base version.
+  readBase?: (revision: string) => { graph: Graph; warnings: string[] };
 }
 
 export interface Loaded {
@@ -275,6 +277,32 @@ export const TOOLS: Tool[] = [
         gate: gate as StatusTone[] | undefined,
       });
       return format === 'json' ? found : coverageMarkdown(found);
+    },
+  },
+  {
+    name: 'diff',
+    description:
+      'Report what the current graph adds, changes and removes against a base version. The base is a git revision of the repository of the graph, for example "origin/main". The answer lists each added, changed and removed node, gives a Mermaid flowchart for each connected part of the affected subgraph (the nodes and their direct neighbours, with the classes new, changed and removed), and a table of the added, changed and removed conditions with their owner, text, checks and status. With evidence, the status is the derived status with the outcome and the stale flag. When no node changes, the answer is 1 line. The server reads the revision where it runs, so the graph must be in a git repository. The tool writes nothing.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        base: { type: 'string', description: 'The git revision of the base version: a branch, a tag or a commit.' },
+        graph: graphProp,
+        format: { type: 'string', enum: ['markdown', 'json'], description: 'markdown: text for the body of a pull request (the default). json: the structured answer.' },
+      },
+      required: ['base'],
+      additionalProperties: false,
+    },
+    run: (loaded, graphs, args) => {
+      const format = text(args, 'format', false) ?? 'markdown';
+      if (format !== 'markdown' && format !== 'json') throw new QueryError('The input "format" must be "markdown" or "json".');
+      const base = text(args, 'base', true)!;
+      const g = graphById(graphs, text(args, 'graph', false));
+      const source = loaded.graphs.find((x) => x.id === g.id)!;
+      if (!source.readBase) throw new QueryError('This server cannot read a base version of the graph.');
+      const found = source.readBase(base);
+      const result = diffGraphs(found.graph, source.graph, source.profile);
+      return format === 'json' ? { graph: g.id, base, ...result, ...(found.warnings.length ? { warnings: found.warnings } : {}) } : diffMarkdown(result);
     },
   },
   {

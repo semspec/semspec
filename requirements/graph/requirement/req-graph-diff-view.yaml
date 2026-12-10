@@ -1,0 +1,222 @@
+id: req-graph-diff-view
+kind: requirement
+title: Show the change against a base on the graph
+statement: "The page has a Changes mode that colours each node as new, changed, removed or unchanged against a chosen base revision. It works as the status colour mode does, as an alternative to the kind colours."
+rationale: "A reviewer wants to see where a branch changes the graph, in the graph itself, and not only in a table of the pull request."
+capabilities:
+  - cap-change-report
+area:
+  - app
+  - cli
+acceptance:
+  - id: base
+    text: "serve --base <rev> and build --base <rev> set the base. In serve, the page also offers a choice of the branches and tags of the repository and a field for a revision, and a new choice reads the diff again. With no base, the Changes mode is off and says why."
+    status: verified
+    tests:
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: embeds the diff part of the base in the page of build --base and leaves a page with no base as it was
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: computes the diff on each request of serve --base, lists the branches and the tags, and reads a new base
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: serves a page with the choice of a base and no diff when the command has no base
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: refuses a base that starts with a dash or holds a control character, and keeps the page when a request holds a wrong base
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: disables the Changes toggle with a tooltip that says why when the page has no base
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: shows the base of a built page and offers no choice
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: offers the branches and the tags of a served page and a field for a revision, and a new choice reads the diff again
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: refuses a revision that starts with a dash, and keeps the old base when the server cannot read a new one
+  - id: colours
+    text: "In the Changes mode, the Graph, Cards, Table and tree views colour each node by its change: new, changed or removed. An unchanged node is muted. The kind colours turn neutral, and the legend shows the 4 values."
+    status: verified
+    tests:
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: sets the change of each node and of each condition in the model, and leaves an unchanged node with none
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: names no kind of a project in the source of the Changes mode
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: colours each node of the Graph by its change, mutes the unchanged nodes and turns the kind colours neutral
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: shows a legend with the 4 values new, changed, removed and unchanged
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: colours the cards, the rows of the table and the rows of the tree by change
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: "keeps 1 colour mode on: the Changes mode turns the status colours off and the status colours turn it off"
+  - id: find
+    text: "In the Changes mode, the cards of the start page and the rows of the tree show the number of new, changed and removed nodes below them, rolled up through the hierarchy. With no scope, or a scope too large for the canvas, the page offers Show the changes. It sets the Change filter to new, changed and removed, and draws those nodes with their direct neighbours."
+    status: verified
+    tests:
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: counts the new, changed and removed nodes below a node once, without the node itself, for 2 profiles
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: counts nothing for a model with no change
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: makes a walk of the changed nodes and their direct neighbours, and keeps an unchanged neighbour for context
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: shows the counts of new, changed and removed nodes on the cards of the start page and on the tree rows, in the Changes mode only
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: offers Show the changes only in the Changes mode, and draws the changed nodes with their neighbours
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: offers Show the changes when the scope is too large for the canvas, and draws only the changed nodes with their neighbours
+  - id: compact-counts
+    text: "A count indicator on a tree row or a card never hides the title and never overlaps another element. The title keeps a minimum width, and when the row is too narrow for words, the indicator shows only the numbers in their colours, with the words in a tooltip and in the accessible name. A count of 0 does not show. A row counts only the nodes below it, so a leaf shows its own change tag and no count."
+    status: verified
+    tests:
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: counts the new, changed and removed nodes below a node once, without the node itself, for 2 profiles
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: holds the words in the accessible name and in the markup, and shows them only when the row is wide, in the colour of each change
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: shows the words of the counts in a tooltip
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: hides a count of 0, and renders nothing when all counts are 0
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: shows a leaf with its own change tag and no count
+  - id: removed
+    text: "A removed node shows from the base with a dashed outline and its base edges. A person can select it, and the details panel shows its base fields."
+    status: verified
+    tests:
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: adds a removed node with its base fields and its base edges to the model, and only when the Changes mode asks for it
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: keeps only the parents and the edges to nodes that the model has
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: draws a removed node with a dashed outline and its base edges, and only in the Changes mode
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: selects a removed node and shows its base fields in the details panel
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: ends the selection and the scope of a removed node when the Changes mode ends
+  - id: details
+    text: "The details panel of a changed node shows each changed field with its base value and its new value, and the added, changed and removed conditions."
+    status: verified
+    tests:
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: lists each changed field with its base value and its new value, and the added, changed and removed conditions
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: holds only the changed items, so a small change of a large graph gives a small diff part
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: reads the fields of 2 profiles
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: shows each changed field with its base value and its new value, and the added, changed and removed conditions
+  - id: filter
+    text: "A Change filter selects the nodes by their change, with a count for each value, and works with the scope and the other filters."
+    status: verified
+    tests:
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: counts new, changed, removed and unchanged nodes, for 2 profiles
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: works with the scope and the other filters
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: offers a Change filter with a count for each value in the Changes mode, and applies it with the scope and the other filters
+  - id: live
+    text: "With the live reload of serve, a save reads the diff again, and the page keeps the mode, the base and the selection."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: reads the diff again on a reload event of serve and keeps the mode, the base and the selection
+  - id: state
+    text: "The page keeps the mode and the base in its state and in the address, so a link opens the same view of the change."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: keeps the mode and the base in the store, in the browser storage and in the hash
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: opens the same view from a link with the base and the mode, and an old link still works
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: reads an old stored state with no mode and no base, and a link with no base part
+  - id: link-shown
+    text: "An address that names a node which the view does not show sets no scope and no selection. The view shows a removed node in the Changes mode only."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: "ignores a link to a removed node while the view is not in the Changes mode, and opens it in the Changes mode"
+  - id: clear-base
+    text: "When the reader clears the base, the page drops the diff and the Change filter."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: "drops the Change filter when the base is cleared"
+  - id: open-reads
+    text: "Each change of the wanted base, also to no base, ends the open reads of the diff. A read that ends later changes nothing."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: "drops a read of the diff that a newer choice of the base has replaced, also a choice of no base"
+  - id: cleared-base-kept
+    text: "After the reader clears the base that serve gave, the page stays with no base when it opens again. A new base of serve wins."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: "keeps the choice of the reader to clear the base of the command after a reload"
+  - id: view-diff
+    text: "A view with its own parents rule or its own profile has its own diff, built with the profile of the view. The removed nodes of the view have the parents of the view."
+    status: verified
+    tests:
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: "builds the removed nodes of a view with its own parents rule from the profile of that view"
+      - type: unit
+        file: test/app/changes.test.tsx
+        name: "uses the diff of a view that has its own model, so a removed node has the parents of that view"
+  - id: embedded-fields
+    text: "The details of an embedded object that the change marks as changed list each changed field with its base value and its new value."
+    status: verified
+    tests:
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: "lists the changed fields of an embedded object that the change marks as changed"
+  - id: null-field
+    text: "A field that goes from missing to null, or from null to missing, counts as a changed field with its base value and its new value."
+    status: verified
+    tests:
+      - type: unit
+        file: test/graph-diff-view.test.ts
+        name: "lists a field that goes from missing to null as a change of the field"

@@ -5,7 +5,7 @@ title: MCP server
 description: The command semspec mcp, its tools and its resources.
 order: 9
 related: [cli, workspace, provenance, vocabularies]
-documents: [req-mcp-serve, req-mcp-read-tools, req-mcp-check-tools, req-mcp-resources, req-navigate-walk, req-navigate-search, req-search-keyword, req-search-synonyms, req-search-context, req-context-slice, req-embed-hybrid, req-coverage-query]
+documents: [req-mcp-serve, req-mcp-read-tools, req-mcp-check-tools, req-mcp-resources, req-navigate-walk, req-navigate-search, req-search-keyword, req-search-synonyms, req-search-context, req-context-slice, req-embed-hybrid, req-coverage-query, req-graph-diff]
 ---
 ## Command
 
@@ -325,6 +325,22 @@ A group by a hierarchy kind has a row for each node of the kind that has a condi
 
 ```json
 {"scope":null,"filters":{},"total":{"conditions":2,"statuses":[{"value":"pass","label":"Pass","tone":"good","count":1,"percent":50},{"value":"partial","label":"Partial","tone":"warn","count":0,"percent":0},{"value":"fail","label":"Fail","tone":"bad","count":1,"percent":50}],"noStatus":{"count":0,"percent":0},"noCheck":{"count":1,"percent":50}},"graphs":[{"graph":"req","label":"Requirements","conditions":2,"statuses":[{"value":"pass","label":"Pass","tone":"good","count":1,"percent":50},{"value":"partial","label":"Partial","tone":"warn","count":0,"percent":0},{"value":"fail","label":"Fail","tone":"bad","count":1,"percent":50}],"noStatus":{"count":0,"percent":0},"noCheck":{"count":1,"percent":50}}]}
+```
+
+### diff
+
+Reports what the current graph adds, changes and removes against a base version. The server reads the base from git where it runs, so the graph must be in a git repository. The tool writes no file. The command `semspec diff` gives the same answer. See [Command line](cli.md#diff).
+
+| Input | Meaning |
+| --- | --- |
+| `base` | The git revision of the base: a branch, a tag or a commit. A revision that starts with `-` is not valid. |
+| `graph` | Optional. The id of the graph in the workspace. The default is the first graph. |
+| `format` | `markdown` (the default) or `json`. |
+
+The Markdown answer is the report of the command. The JSON answer has `graph`, `base`, `none` (true when no node is added, changed or removed), `nodes`, `conditions`, `diagrams` and, when the base graph has a problem, `warnings`. A node has `id`, `kind`, `kindLabel`, `title` and `change` (`added`, `changed` or `removed`). A condition has `id`, `owner`, `name`, `text`, `checks`, `status`, `statusLabel`, `change` and, with evidence, `outcome` and `stale`. A diagram has `title`, `mermaid` and `nodes`.
+
+```json
+{"graph":"graph","base":"origin/main","none":false,"nodes":[{"id":"story-2","kind":"story","kindLabel":"Story","title":"Story 2","change":"added"}],"conditions":[],"diagrams":[{"title":"Story 2","mermaid":"flowchart TD\n  %% s2: story-2\n  ...","nodes":["story-2","epic-1"]}]}
 ```
 
 ### validate

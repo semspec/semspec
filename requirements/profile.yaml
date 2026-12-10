@@ -14,11 +14,11 @@ lifecycle:
     retired: { muted: true }
 kinds:
   - { id: product, label: Product, plural: products, prefix: prd-, role: hierarchy, color: { light: "#5f3dc4", dark: "#b197fc" }, chips: [lifecycle, members] }
-  - { id: feature, label: Feature, plural: features, prefix: feat-, role: hierarchy, parents: [[products]], color: { light: "#1971c2", dark: "#74c0fc" }, chips: [lifecycle, { field: priority }, members] }
-  - { id: capability, label: Capability, plural: capabilities, prefix: cap-, role: hierarchy, parents: [[features]], color: { light: "#0b7285", dark: "#66d9e8" }, chips: [lifecycle, members] }
-  - { id: requirement, label: Requirement, plural: requirements, prefix: req-, role: hierarchy, parents: [[capabilities]], color: { light: "#d9480f", dark: "#ffa94d" }, chips: [lifecycle, { field: priority }, coverage] }
+  - { id: feature, label: Feature, plural: features, prefix: feat-, role: hierarchy, shape: subroutine, parents: [[products]], color: { light: "#1971c2", dark: "#74c0fc" }, chips: [lifecycle, { field: priority }, members] }
+  - { id: capability, label: Capability, plural: capabilities, prefix: cap-, role: hierarchy, shape: hexagon, parents: [[features]], color: { light: "#0b7285", dark: "#66d9e8" }, chips: [lifecycle, members] }
+  - { id: requirement, label: Requirement, plural: requirements, prefix: req-, role: hierarchy, shape: box, diagramPrefix: false, parents: [[capabilities]], color: { light: "#d9480f", dark: "#ffa94d" }, chips: [lifecycle, { field: priority }, coverage] }
   - { id: condition, label: Condition, plural: conditions, role: part, color: { light: "#c2255c", dark: "#f783ac" }, chips: [verified, verifyTypes] }
-  - { id: decision, label: Decision, plural: decisions, prefix: dec-, role: linked, color: { light: "#495057", dark: "#adb5bd" }, chips: [lifecycle] }
+  - { id: decision, label: Decision, plural: decisions, prefix: dec-, role: linked, shape: parallelogram, color: { light: "#495057", dark: "#adb5bd" }, chips: [lifecycle] }
   - { id: test, label: Test, plural: tests, role: check, color: { light: "#2b8a3e", dark: "#69db7c" }, chips: [checkType] }
 edges:
   products: { labels: [In product, Contains], down: true }

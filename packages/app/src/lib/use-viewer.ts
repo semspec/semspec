@@ -3,8 +3,9 @@
 // The state of the viewer: scope, filters, view, selection and the walk on the canvas.
 // The rules live in the core module. This hook only holds the state and calls them.
 import { useCallback, useMemo, type SetStateAction } from 'react';
+import { withChanges } from '@semspec/core';
 import { Core, type Model, type VEdge, type Walk } from './core';
-import { EMPTY_FILTERS, patchGraph, positionsOf, useAppStore, type CanvasMode, type GraphState, type Panel, type Scope, type View, type Viewport } from './store';
+import { EMPTY_FILTERS, diffOfView, patchGraph, positionsOf, setChangesMode, setStatusMode, useAppStore, type CanvasMode, type GraphState, type Panel, type Scope, type View, type Viewport } from './store';
 import { revealed } from './tree-open';
 
 export type { Panel, Scope, View };
@@ -23,7 +24,12 @@ function useField<K extends keyof GraphState>(graph: string, key: K) {
 
 // The state of a viewer: scope, filters, view, selection and the walk on the canvas. The store holds
 // it for each graph. The hook reads and writes through the store.
-export function useViewer(model: Model, graph: string) {
+export function useViewer(plain: Model, graph: string) {
+  // The Changes mode needs a diff of the graph. It adds the change of each node and the removed nodes to the model.
+  const [changesChosen] = useField(graph, 'changes');
+  const graphDiff = useAppStore((s) => diffOfView(s.diff, graph));
+  const changes = changesChosen && !!graphDiff;
+  const model = useMemo(() => (changes ? withChanges(plain, graphDiff, { removed: true }) : plain), [plain, graphDiff, changes]);
   const index = useMemo(() => Core.buildIndex(model), [model]);
   const [scope] = useField(graph, 'scope');
   const [depth, setDepth] = useField(graph, 'depth');
@@ -37,8 +43,10 @@ export function useViewer(model: Model, graph: string) {
   const [layoutTick] = useField(graph, 'layoutTick');
   const [layoutChoice, setLayoutChoice] = useField(graph, 'layoutChoice');
   const [dock, setDock] = useField(graph, 'dock');
-  // The canvas colours each node by its status. It is off by default.
-  const [statusColour, setStatusColour] = useField(graph, 'statusColour');
+  // The canvas colours each node by its status. It is off by default. The Changes mode and the status colours exclude each other.
+  const [statusColour] = useField(graph, 'statusColour');
+  const setStatusColour = useCallback((on: boolean) => setStatusMode(graph, on), [graph]);
+  const setChanges = useCallback((on: boolean) => setChangesMode(graph, on), [graph]);
   const [panel, setPanel] = useField(graph, 'panel');
   const [open] = useField(graph, 'open');
   const [widths, setWidths] = useField(graph, 'widths');
@@ -138,6 +146,18 @@ export function useViewer(model: Model, graph: string) {
     patchGraph(graph, (g) => ({ walk: null, walkRoot: null, history: [], viewport: {}, layoutTick: g.layoutTick + 1 }));
   }, [graph]);
 
+  // The Show the changes action. It keeps the scope, or takes the whole graph when there is none.
+  // It sets the Change filter to new, changed and removed, and draws those nodes with their direct neighbours.
+  const showChanges = useCallback(() => {
+    patchGraph(graph, (g) => {
+      const next: Scope = g.scope ?? { type: 'all' };
+      const ids = next.type === 'all' ? model.nodes.map((n) => n.id) : Array.from(Core.computeScope(index, { id: next.id, maxDepth: g.depth }).ids);
+      const filters = { ...g.filters, changes: ['new', 'changed', 'removed'] };
+      const kept = Core.applyFilters(index, ids, filters);
+      return { scope: next, filters, walk: Core.changeWalk(index, kept), walkRoot: null, history: [], viewport: {}, layoutTick: g.layoutTick + 1 };
+    });
+  }, [graph, index, model]);
+
   const relayout = useCallback(() => patchGraph(graph, (g) => ({ viewport: {}, layoutTick: g.layoutTick + 1 })), [graph]);
   const toggleOpen = useCallback(
     (key: string) => {
@@ -187,12 +207,16 @@ export function useViewer(model: Model, graph: string) {
     hide,
     startFrom,
     resetWalk,
+    showChanges,
     layoutTick,
     relayout,
     dock,
     setDock,
-    statusColour: statusColour && !!model.profile.status,
+    statusColour: statusColour && !changes && !!model.profile.status,
     setStatusColour,
+    changes,
+    setChanges,
+    diff: changes ? graphDiff : undefined,
     panel,
     setPanel,
     open,

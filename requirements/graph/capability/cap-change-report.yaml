@@ -1,0 +1,6 @@
+id: cap-change-report
+kind: capability
+title: Change report
+statement: "Semspec reports what a change of the graph touches: a diagram of the affected part of the graph and a table of the conditions with their verification status, ready for the body of a pull request."
+features:
+  - feat-harness

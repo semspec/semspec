@@ -7,11 +7,13 @@ import { ArrowRight, ChevronsLeft, EyeOff, ExternalLink as ExternalLinkIcon, Net
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { ChipView, KindBadge, KindDot, NodeSummaryView, StatusCounts, StatusDot } from '@/components/kind';
+import type { ConditionChange, GraphDiff } from '@semspec/core';
+import { ChangeTag, ChipView, KindBadge, KindDot, NodeSummaryView, StatusCounts, StatusDot, changeOf } from '@/components/kind';
 import { Core, type ExternalLink, type OptionSectionSpec, type TaggedNode, type VEdge } from '@/lib/core';
 import { hasSourceText, loadSourceText } from '@/lib/source';
 import { useWorkspace } from '@/lib/workspace';
 import type { Viewer } from '@/lib/use-viewer';
+import { useAppStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -74,6 +76,68 @@ function Prop({ label, children }: { label: string; children: ReactNode }) {
     <>
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
+    </>
+  );
+}
+
+// The text of a field value of the graph file.
+const valueText = (value: unknown): string => (value === undefined ? '' : typeof value === 'string' ? value : JSON.stringify(value, null, 1));
+
+function ChangeValueBox({ label, value, tone }: { label: string; value: unknown; tone: 'base' | 'new' }) {
+  const text = valueText(value);
+  return (
+    <div className="flex gap-2 text-[13px]" data-change-value={tone}>
+      <span className="w-10 shrink-0 text-xs text-muted-foreground">{label}</span>
+      <pre className={cn('max-h-40 min-w-0 flex-1 overflow-auto rounded-md px-2 py-1 font-sans break-words whitespace-pre-wrap', tone === 'base' ? 'bg-change-removed/10' : 'bg-change-new/10')}>{text === '' ? 'none' : text}</pre>
+    </div>
+  );
+}
+
+function ConditionChangeItem({ c }: { c: ConditionChange }) {
+  return (
+    <li className="flex flex-col gap-1 rounded-md border p-2" data-condition-change={c.change}>
+      <div className="flex items-center gap-2">
+        <ChangeTag change={c.change} />
+        <code className="font-mono text-[11px] text-muted-foreground">{c.name || c.id}</code>
+        {c.status && <span className="text-xs text-muted-foreground">{c.baseStatus !== undefined && c.baseStatus !== c.status ? `${c.baseStatus ?? 'none'} to ${c.status}` : c.status}</span>}
+      </div>
+      {c.change === 'changed' && c.baseText !== undefined && c.baseText !== c.text ? (
+        <>
+          <ChangeValueBox label="Base" value={c.baseText} tone="base" />
+          <ChangeValueBox label="New" value={c.text} tone="new" />
+        </>
+      ) : (
+        <Text>{c.text}</Text>
+      )}
+    </li>
+  );
+}
+
+// The Changes section of a node: each changed field with its base value and its new value, then the added, changed and removed conditions.
+function ChangesSection({ diff, id }: { diff: GraphDiff; id: string }) {
+  const fields = diff.fields[id] ?? [];
+  const conditions = diff.conditions[id] ?? [];
+  if (!fields.length && !conditions.length) return null;
+  const label = (field: string) => Core.profile.details?.properties?.find((p) => p.field === field)?.label ?? field;
+  return (
+    <>
+      <Section title="Changes" count={fields.length + conditions.length}>
+        {fields.map((f) => (
+          <div key={f.field} className="flex flex-col gap-1" data-field-change={f.field}>
+            <div className="text-xs font-semibold">{label(f.field)}</div>
+            <ChangeValueBox label="Base" value={f.base} tone="base" />
+            <ChangeValueBox label="New" value={f.value} tone="new" />
+          </div>
+        ))}
+        {conditions.length > 0 && (
+          <ul className="flex flex-col gap-2">
+            {conditions.map((c) => (
+              <ConditionChangeItem key={`${c.change}:${c.id}`} c={c} />
+            ))}
+          </ul>
+        )}
+      </Section>
+      <Separator />
     </>
   );
 }
@@ -299,6 +363,7 @@ function EdgeDetails({ v, edge }: { v: Viewer; edge: VEdge }) {
 
 export function DetailsPanel({ v }: { v: Viewer }) {
   const { index } = v;
+  const base = useAppStore((s) => s.diff.base);
   const P = Core.profile;
   const D = P.details ?? {};
   if (v.selectedEdge) return <EdgeDetails v={v} edge={v.selectedEdge} />;
@@ -368,7 +433,8 @@ export function DetailsPanel({ v }: { v: Viewer }) {
     <div className="px-4 pb-6" data-testid="details-panel">
       <div className="flex flex-col gap-2 pt-3 pb-3">
         <div className="flex items-center gap-2">
-          <KindBadge kind={n.kind} />
+          <KindBadge kind={n.kind} neutral={v.changes} />
+          {v.changes && <ChangeTag change={changeOf(n)} />}
           {summary.chips.slice(0, 2).map((c, i) => (
             <ChipView key={i} chip={c} />
           ))}
@@ -387,7 +453,14 @@ export function DetailsPanel({ v }: { v: Viewer }) {
           </Button>
         </div>
       </div>
+      {n.removed && (
+        <div className="mb-2 rounded-md bg-change-removed/10 px-2 py-1.5 text-xs" data-testid="removed-note">
+          This node is removed. The page shows it from the base{base ? ` ${base}` : ''}, with its base fields.
+        </div>
+      )}
       <Divider />
+
+      {v.diff && !n.removed && <ChangesSection diff={v.diff} id={n.id} />}
 
       <Section title="Properties">
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">

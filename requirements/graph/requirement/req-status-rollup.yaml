@@ -55,3 +55,19 @@ acceptance:
       - type: unit
         file: test/app/graph.test.tsx
         name: turns the kind header of a card neutral when the status colour is on
+  - id: tree-counts
+    text: "In the status colour mode, each tree row shows the number of nodes below it for each status value, in the colour of its tone, in the same indicator and with the same compact form as the counts of the Changes mode."
+    status: verified
+    tests:
+      - type: unit
+        file: test/core.test.ts
+        name: counts the nodes below a node for each status value, without the node itself, for 2 profiles
+      - type: unit
+        file: test/core.test.ts
+        name: leaves out a node with a muted lifecycle from the counts below a node
+      - type: unit
+        file: test/app/graph.test.tsx
+        name: shows the number of nodes below a row for each status value, in the colour of its tone, only when the status colour is on
+      - type: unit
+        file: test/app/graph.test.tsx
+        name: shows the status counts with the values and tones of another profile

@@ -3,7 +3,7 @@
 // Builds the 1-file page: the bundled app, its style, the colours of the kinds and the model.
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { kindColorCss as coreKindColorCss, type Model, type WorkspaceData } from '@semspec/core';
+import { kindColorCss as coreKindColorCss, type Model, type PageDiff, type WorkspaceData } from '@semspec/core';
 import { THEME_KEY } from '@semspec/app/lib/theme';
 import { generatorLabel } from './version';
 
@@ -58,9 +58,12 @@ export interface PageOptions {
   live?: boolean;
   // The source texts of `build --sources`: for each graph id, the text of each file by its relative path.
   sources?: Record<string, Record<string, string>>;
+  // The base of the Changes mode and the change of each node. The page has no diff element without it.
+  diff?: PageDiff;
 }
 
 // A workspace page holds `{ title, graphs }`. A page of 1 graph holds the model itself.
+// The diff part is a second element. A page with no base and no choice of a base has none, so the page data stays as it was.
 export async function renderPage(data: Model | WorkspaceData, options: PageOptions = {}): Promise<string> {
   const { js, css } = await loadAssets();
   const workspace = 'graphs' in data;
@@ -83,6 +86,7 @@ export async function renderPage(data: Model | WorkspaceData, options: PageOptio
     '<div id="root"></div>',
     `<script type="application/json" id="graph-data">${jsonForHtml(data)}</script>`,
     ...(options.sources ? [`<script type="application/json" id="source-data">${jsonForHtml(options.sources)}</script>`] : []),
+    ...(options.diff && (options.diff.base !== null || options.diff.choose || options.diff.error) ? [`<script type="application/json" id="diff-data">${jsonForHtml(options.diff)}</script>`] : []),
     `<script>${inlineScript(js)}</script>`,
     '</body>',
     '</html>',

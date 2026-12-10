@@ -5,7 +5,7 @@ title: Gates
 description: Block a change that breaks the graph with semspec check, an agent hook, a pre-commit hook and a CI step.
 order: 8
 related: [cli, profile, specs]
-documents: [feat-harness, cap-gate, req-gate-check, req-gate-hooks, req-deliverables, req-spec-check, req-coverage-query]
+documents: [feat-harness, cap-gate, req-gate-check, req-gate-hooks, req-deliverables, req-spec-check, req-coverage-query, req-graph-diff, req-graph-diff-view]
 ---
 The command `semspec check` reads the graph and the profile with the rules of `build`. It exits with a code that a hook or a CI step can use. The examples on this page are copies for your project. Semspec installs none of them.
 
@@ -66,6 +66,29 @@ semspec coverage --graph <graph> --profile <profile> --field area=core --status 
 ```
 
 The exit code is 0 when no condition has such a tone, 1 when the gate fails, and 2 for a wrong use of the command. A condition with no status has no tone, so it never fails the gate. Run the command next to `semspec check` in a hook or a CI step. See [Command line](../reference/cli.md#coverage).
+
+## The change report in a pull request
+
+`semspec diff` writes the requirement part of a pull request body from the graph. It compares the graph of the branch with the graph at the base revision. The author pastes the output, or a CI step writes it. A change with no requirement node shows as a 1 line report, so the missing requirement is visible.
+
+```
+semspec diff --graph <graph> --profile <profile> --base origin/main
+```
+
+The output has a table of the nodes that the change adds, changes and removes, 1 Mermaid diagram for each connected part, and a table of the conditions with their status. Put it under the heading of the requirement graph in the body. Run the command after the tests, so that the status of each condition is the derived status of the fresh evidence. The agent can call the MCP tool `diff` with `base` for the same report. See [Command line](../reference/cli.md#diff).
+
+## The Changes mode of the page
+
+The page can show the change in the graph itself. Start `semspec serve --base origin/main` or write a page with `semspec build --base origin/main`. The header then has a Changes toggle. The toggle is one of 3 colour modes next to the kind colours and the status colours. Only 1 mode is on at a time. Without a base the toggle is off, and its tooltip says why.
+
+In the Changes mode, a node is new, changed, removed or unchanged against the base.
+
+- The Graph, Cards and tree show a new node in green, a changed node in amber and a removed node in red. Each state also has a word. The Table has a Change column. An unchanged node is muted, and the kind colours turn grey. The legend lists the 4 values.
+- A removed node comes from the base graph. It has a dashed outline and dashed base edges. You can select it, and the details panel shows its base fields. The page shows removed nodes in the Changes mode only.
+- The details panel of a changed node has a Changes section. It lists each changed field with its base value and its new value, and the added, changed and removed conditions.
+- The Change filter selects nodes by their change and shows a count for each value. It works with the scope and the other filters.
+- A served page offers the branches and the tags of the repository and a field for a revision. A new base reads the change again.
+- The page keeps the mode and the base in the browser storage and in the hash, for example `#graph=main&scope=epic-1&base=origin%2Fmain&colour=changes`. A link opens the same view of the change.
 
 ## Agent hook
 
