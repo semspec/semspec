@@ -1,6 +1,6 @@
 {
   "name": "semspec",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "AI-native requirements engineering harness.",
   "license": "Apache-2.0",
   "homepage": "https://semspec.dev",

@@ -1,6 +1,6 @@
 {
   "name": "@semspec/adapter-go-test-json",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A Semspec evidence adapter for the JSON output of go test.",
   "keywords": ["semspec", "semspec-adapter", "semspec-plugin"],
   "license": "Apache-2.0",
@@ -35,7 +35,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@semspec/plugin-api": "0.0.0"
+    "@semspec/plugin-api": "0.1.0"
   },
   "devDependencies": {
     "@types/node": "26.6.5",
