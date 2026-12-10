@@ -142,8 +142,7 @@ acceptance:
         name: "keeps the review in the stored state of the view, and shows no review after the page loses the server"
   - id: fit
     text: "For each link from a condition to a check, a person or an agent records a fit verdict: decides, partial or unrelated. The verdict holds a fingerprint of the condition and of the check, and goes stale when either changes."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: revision
     text: "A return for revision is an entry in a list field of the node with the person, the date, the fingerprint and the comment. A later change of the node marks the entry as answered."
     status: verified
