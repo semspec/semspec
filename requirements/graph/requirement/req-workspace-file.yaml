@@ -51,5 +51,5 @@ acceptance:
         name: serves the workspace page with the serve command
   - id: submodule
     text: "A graph or a profile in the folder of a git submodule loads like any other folder."
-    status: partial
-    note: "Not built yet. No test covers a submodule."
+    status: open
+    note: "No test covers a submodule."

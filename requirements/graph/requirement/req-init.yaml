@@ -12,17 +12,13 @@ area:
 acceptance:
   - id: starter
     text: "semspec init writes a profile, a graph folder with 1 example node of each kind, and the JSON Schema of each kind."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: choose
     text: "A flag picks the starter: a requirements graph, or the domain model example of req-model-view-example."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: safe
     text: "semspec init writes no file that exists already, and it lists each file that it writes."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: check
     text: "The files that semspec init writes pass semspec check at once."
-    status: partial
-    note: "Not built yet."
+    status: open

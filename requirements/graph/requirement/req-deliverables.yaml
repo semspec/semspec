@@ -85,5 +85,4 @@ acceptance:
         name: leaves the section out when the profile states no deliverable for the node
   - id: lifecycle
     text: "The profile can name lifecycle states whose nodes the deliverables skip, such as draft, so a planned node does not fail the gate."
-    status: partial
-    note: "Not built yet."
+    status: open

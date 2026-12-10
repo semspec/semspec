@@ -13,17 +13,13 @@ area:
 acceptance:
   - id: map
     text: "The map of an event model names the kind of the flow nodes, the list field of the steps, the key of the node of a step, the key of its example data, and the lane of each kind of node that a step can name."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: timeline
     text: "The diagram has 1 timeframe for each step, in the order of the list, in the lane of the kind of its node."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: data
     text: "A step with example data draws a data block with that data. A node with a list of fields draws a data block with the name and the type of each field."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: check
     text: "The check reports a step that names a node that does not exist, and a step whose node has a kind with no lane."
-    status: partial
-    note: "Not built yet."
+    status: open

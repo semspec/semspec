@@ -12,17 +12,13 @@ area:
 acceptance:
   - id: write
     text: "A flag of the check command writes the current findings of the gate kinds to a baseline file."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: compare
     text: "With a baseline file, the check fails only on a finding that the baseline does not hold, and lists the findings that are fixed."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: shrink
     text: "A new write removes the fixed findings from the baseline. The command never adds a new finding to the baseline without the write flag."
-    status: partial
-    note: "Not built yet."
+    status: open
   - id: stable-key
     text: "Each finding has a key that does not depend on the order of the files or on a line number, so a move of a node does not make it a new finding."
-    status: partial
-    note: "Not built yet."
+    status: open
