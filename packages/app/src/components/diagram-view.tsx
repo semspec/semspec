@@ -2,12 +2,13 @@
 // Copyright 2026 The Semspec Authors
 // A Mermaid diagram of the graph, drawn by pele. The core writes the text. A box and a label that names a node open that node.
 // A diagram that pele cannot draw shows the error of pele. The colours come from the theme tokens (see index.css).
-import { useId, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent } from 'react';
-import { TriangleAlert } from 'lucide-react';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { Maximize, TriangleAlert, ZoomIn, ZoomOut } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { DiagramText } from '@/lib/core';
 import { draw } from '@/lib/pele';
+import { fit, panBy, pinchStep, toTransform, zoomAt, type Point, type View } from '@/lib/pan-zoom';
 import type { Viewer } from '@/lib/use-viewer';
 import { cn } from '@/lib/utils';
 
@@ -31,7 +32,8 @@ function mark(root: HTMLElement, diagram: DiagramText, title: (id: string) => st
   }
 }
 
-export function DiagramView({ v, diagram, className }: { v: Viewer; diagram: DiagramText; className?: string }) {
+// With `free`, the SVG keeps its natural size and the parent moves and scales it. Without it, the SVG fits the width.
+export function DiagramView({ v, diagram, className, free }: { v: Viewer; diagram: DiagramText; className?: string; free?: boolean }) {
   const prefix = `d${useId().replace(/[^A-Za-z0-9]/g, '')}`;
   const drawn = useMemo(() => draw(diagram.mermaid, prefix), [diagram.mermaid, prefix]);
   const ref = useRef<HTMLDivElement>(null);
@@ -68,7 +70,7 @@ export function DiagramView({ v, diagram, className }: { v: Viewer; diagram: Dia
         ) : (
           <div
             ref={ref}
-            className="semspec-diagram max-w-full overflow-auto"
+            className={cn('semspec-diagram', free ? 'semspec-diagram-free' : 'max-w-full overflow-auto')}
             onClick={(e: MouseEvent) => open(e.target)}
             onKeyDown={onKey}
             // The SVG is the output of pele for text that the core escaped.
@@ -83,14 +85,19 @@ export function DiagramView({ v, diagram, className }: { v: Viewer; diagram: Dia
           <pre className="font-mono break-words whitespace-pre-wrap">{(drawn as { error: string }).error}</pre>
         </div>
       )}
-      {problems.length > 0 && (
-        <ul className="flex flex-col gap-1 text-xs text-warn" data-testid="diagram-problems">
-          {problems.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
-      )}
+      {!free && <DiagramProblems problems={problems} />}
     </div>
+  );
+}
+
+function DiagramProblems({ problems, className }: { problems: string[]; className?: string }) {
+  if (problems.length === 0) return null;
+  return (
+    <ul className={cn('flex flex-col gap-1 text-xs text-warn', className)} data-testid="diagram-problems">
+      {problems.map((p) => (
+        <li key={p}>{p}</li>
+      ))}
+    </ul>
   );
 }
 
@@ -126,13 +133,170 @@ export function DiagramSwitch({ v }: { v: Viewer }) {
   );
 }
 
-// The diagram in place of the canvas of the Graph view.
+const ZOOM_STEP = 1.25;
+const DRAG_LIMIT = 4;
+
+// The natural size of the drawn SVG, from its width and height or its viewBox.
+function naturalSize(svg: SVGSVGElement): { width: number; height: number } {
+  const box = svg.viewBox?.baseVal;
+  const width = parseFloat(svg.getAttribute('width') ?? '') || box?.width || 0;
+  const height = parseFloat(svg.getAttribute('height') ?? '') || box?.height || 0;
+  return { width, height };
+}
+
+// The diagram in place of the canvas of the Graph view. The reader zooms it with the wheel, a pinch and the buttons, and pans it with a drag.
 export function DiagramCanvas({ v, diagram }: { v: Viewer; diagram: DiagramText }) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
+  const pending = useRef(false);
+  const drag = useRef<{ id: number; startX: number; startY: number; lastX: number; lastY: number; moved: boolean } | null>(null);
+  const dragged = useRef(false);
+  // The pointers that are down, with their last positions. 2 pointers make a pinch.
+  const pointers = useRef(new Map<number, Point>());
+
+  const fitNow = useCallback(() => {
+    const el = viewport.current;
+    const svg = el?.querySelector('svg');
+    if (!el || !svg) return;
+    const size = { width: el.clientWidth, height: el.clientHeight };
+    // A viewport with no size has no layout yet. The observer fits the diagram when the size comes.
+    pending.current = !(size.width > 0 && size.height > 0);
+    if (!pending.current) setView(fit(naturalSize(svg), size));
+  }, []);
+
+  // Opens fitted, and fits again when the diagram changes.
+  useLayoutEffect(() => {
+    fitNow();
+  }, [diagram.id, diagram.mermaid, fitNow]);
+
+  useEffect(() => {
+    const el = viewport.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (pending.current) fitNow();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fitNow]);
+
+  // A native listener is not passive, so preventDefault stops the page from scrolling. A pinch of a trackpad is a wheel event with ctrlKey.
+  useEffect(() => {
+    const el = viewport.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+      const factor = Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.002));
+      setView((cur) => zoomAt(cur, factor, { x: e.clientX - rect.left, y: e.clientY - rect.top }));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  const zoomBy = (factor: number) => {
+    const el = viewport.current;
+    setView((cur) => zoomAt(cur, factor, { x: (el?.clientWidth ?? 0) / 2, y: (el?.clientHeight ?? 0) / 2 }));
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    dragged.current = false;
+    if (e.button !== 0) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size >= 2) {
+      // A gesture of 2 pointers is a drag, so the click after it opens no node.
+      dragged.current = true;
+      for (const id of pointers.current.keys()) if (!e.currentTarget.hasPointerCapture(id)) e.currentTarget.setPointerCapture(id);
+      drag.current = null;
+      return;
+    }
+    drag.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false };
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const map = pointers.current;
+    const before = map.get(e.pointerId);
+    if (before && map.size === 2) {
+      const old = [...map.values()] as [Point, Point];
+      map.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const now = [...map.values()] as [Point, Point];
+      setView((cur) => pinchStep(cur, old, now));
+      return;
+    }
+    if (before) map.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    if (!d.moved) {
+      if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) <= DRAG_LIMIT) return;
+      d.moved = true;
+      dragged.current = true;
+      // The capture starts with the first real move, so a click with no move still reaches the box.
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    const dx = e.clientX - d.lastX;
+    const dy = e.clientY - d.lastY;
+    d.lastX = e.clientX;
+    d.lastY = e.clientY;
+    setView((cur) => panBy(cur, dx, dy));
+  };
+  const onPointerEnd = (e: PointerEvent<HTMLDivElement>) => {
+    const map = pointers.current;
+    if (!map.delete(e.pointerId)) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (map.size === 1) {
+      // The pointer that stays starts a pan from its own position, so the view does not jump.
+      const [[id, at]] = [...map.entries()];
+      drag.current = { id, startX: at.x, startY: at.y, lastX: at.x, lastY: at.y, moved: true };
+      return;
+    }
+    drag.current = null;
+  };
+  // The click that ends a drag opens no node.
+  const onClickCapture = (e: MouseEvent<HTMLDivElement>) => {
+    if (!dragged.current) return;
+    dragged.current = false;
+    e.stopPropagation();
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === '+' || e.key === '=') zoomBy(ZOOM_STEP);
+    else if (e.key === '-') zoomBy(1 / ZOOM_STEP);
+    else if (e.key === '0') fitNow();
+    else return;
+    e.preventDefault();
+  };
+
   return (
-    <ScrollArea className="h-full" data-testid="diagram-canvas">
-      <div className="p-4">
-        <DiagramView v={v} diagram={diagram} />
+    <div className="relative h-full" data-testid="diagram-canvas">
+      <div
+        ref={viewport}
+        role="group"
+        aria-label="Diagram canvas"
+        tabIndex={0}
+        data-testid="diagram-viewport"
+        className="absolute inset-0 cursor-grab touch-none overflow-hidden outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        onClickCapture={onClickCapture}
+        onKeyDown={onKeyDown}
+      >
+        <div data-testid="diagram-transform" className="absolute top-0 left-0 w-max origin-top-left" style={{ transform: toTransform(view), transformOrigin: '0 0' }}>
+          <DiagramView v={v} diagram={diagram} free />
+        </div>
       </div>
-    </ScrollArea>
+      <DiagramProblems problems={diagram.problems} className="absolute top-2 right-2 left-2 rounded-md border bg-card/95 p-2" />
+      <div className="absolute bottom-11.5 left-2.5 flex flex-col gap-1" data-testid="diagram-controls">
+        <Button variant="outline" size="icon" aria-label="Zoom in" onClick={() => zoomBy(ZOOM_STEP)}>
+          <ZoomIn />
+        </Button>
+        <Button variant="outline" size="icon" aria-label="Zoom out" onClick={() => zoomBy(1 / ZOOM_STEP)}>
+          <ZoomOut />
+        </Button>
+        <Button variant="outline" size="icon" aria-label="Fit the diagram" onClick={fitNow}>
+          <Maximize />
+        </Button>
+      </div>
+    </div>
   );
 }

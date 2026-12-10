@@ -181,6 +181,8 @@ pele draws the diagram. When pele cannot draw the text, the section shows the er
 
 When the scope is a node that owns a diagram, the Graph view shows a switch above the canvas. The switch has the items Graph and 1 item for each diagram. A diagram takes the place of the canvas. The page keeps the choice in the state of the view, so a reload shows the same part. The Cards view and the Table have no switch.
 
+The diagram opens fitted to the canvas. Zoom it with the wheel, with a pinch of the trackpad, or with the buttons Zoom in and Zoom out. Pan it with a drag. On a touch screen, pinch with 2 fingers to zoom and move the fingers to pan. The button Fit the diagram fits it again. When the canvas has the focus, the keys + and = zoom in, the key - zooms out, and the key 0 fits the diagram. A drag does not open a node. A click on a box opens its node.
+
 ## The theme
 
 pele takes its colours from CSS variables. The page maps them to the theme tokens of the app, for example `--pele-bg` to `--card` and `--pele-border` to `--ring`. A switch between the light and the dark theme changes the colours of a drawn diagram with no new drawing.

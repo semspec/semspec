@@ -107,6 +107,91 @@ acceptance:
       - type: unit
         file: test/app/diagrams-changes.test.tsx
         name: "drops the choice of the diagram when the Show the changes action starts a walk"
+  - id: pan-zoom
+    text: "The diagram in the Graph view opens fitted to the canvas. The reader zooms it with the wheel, a pinch and the zoom buttons, and pans it with a drag, as on the graph canvas. A fit button fits it again. A drag does not open a node. A click on a box still opens its node."
+    status: verified
+    tests:
+      - type: unit
+        file: test/pan-zoom.test.ts
+        name: "clamps the scale to the range from 0.1 to 4"
+      - type: unit
+        file: test/pan-zoom.test.ts
+        name: "fits a wide content into the viewport and centres it"
+      - type: unit
+        file: test/pan-zoom.test.ts
+        name: "does not grow a small content, and centres it"
+      - type: unit
+        file: test/pan-zoom.test.ts
+        name: "keeps at least the minimum scale for a huge content"
+      - type: unit
+        file: test/pan-zoom.test.ts
+        name: "returns the identity view for an empty content or an empty viewport"
+      - type: unit
+        file: test/pan-zoom.test.ts
+        name: "zooms about a point so that the content under the point stays still"
+      - type: unit
+        file: test/pan-zoom.test.ts
+        name: "stops the zoom at the limits and keeps the point still there too"
+      - type: unit
+        file: test/pan-zoom.test.ts
+        name: "pans by a delta and keeps the scale"
+      - type: unit
+        file: test/pan-zoom.test.ts
+        name: "writes the view as a CSS transform"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "opens the diagram fitted to the canvas with the natural size of the SVG"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "shows the buttons Zoom in, Zoom out and Fit the diagram in the canvas"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "zooms about the centre with the zoom buttons, and fits again with the fit button"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "zooms with the wheel about the cursor and keeps the point under the cursor"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "zooms by a finer factor for a pinch of a trackpad, which is a wheel event with the key Control"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "pans with a drag and opens no node with the click that ends the drag"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "opens the node of a box with a click that moves 4 pixels or less"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "opens the node of a box with a click after an earlier drag"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "zooms in with + and =, zooms out with -, and fits with 0, when the viewport has the focus"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "opens the node of a box with Enter on the box, as before"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "keeps the selected state of the box in the canvas"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "fits again when the reader switches to another diagram"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "shows no zoom button in the details panel and keeps the fit to the width there"
+      - type: unit
+        file: test/pan-zoom.test.ts
+        name: "zooms by the ratio of the distances and moves with the midpoint in a pinch of 2 fingers"
+      - type: unit
+        file: test/pan-zoom.test.ts
+        name: "keeps the scale in the limits and ignores a pinch of 2 fingers at the same point"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "zooms about the midpoint with a pinch of 2 fingers"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "opens no node with the click after a pinch of 2 fingers"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "keeps the problems of the diagram outside the moved and scaled part of the canvas"
   - id: spec
     text: "A section marker of a Markdown spec can name a diagram and a node, and the section holds the Mermaid text in a fenced block, so a code host draws it."
     status: verified

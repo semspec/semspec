@@ -44,6 +44,10 @@
   --pele-series-7: var(--destructive);
   --pele-series-8: var(--muted-foreground);
 }
+/* In the Graph view the SVG keeps its natural size. The inline style of pele has max-width 100%. */
+.semspec-diagram-free svg {
+  max-width: none !important;
+}
 /* A box or a label that opens a node. */
 .semspec-diagram [data-node] {
   cursor: pointer;
