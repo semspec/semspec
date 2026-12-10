@@ -55,11 +55,14 @@ mcp-tool:
   slice: req-context-slice
   coverage: req-coverage-query
   diff: req-graph-diff
+  decide: req-decision-request
+  decisions: req-decision-request
 mcp-resource:
   "semspec://<graph>/profile": req-mcp-resources
   "semspec://<graph>/vocabularies": req-mcp-resources
 profile-key:
   crossLinks: req-cross-links
+  decisions: req-decision-record
   deliverables: req-deliverables
   embedded: req-embedded-nodes
   fieldFilters: req-spec-options
@@ -106,3 +109,10 @@ app-control:
   Revision: req-graph-diff-view
   Use: req-graph-diff-view
   Clear the base: req-graph-diff-view
+  Decisions: req-decision-dashboard
+  Back to the explorer: req-decision-dashboard
+  Concerned nodes: req-decision-dashboard
+  Options: req-decision-dashboard
+  Earlier answers: req-decision-dashboard
+  Decide as a person: req-decision-dashboard
+  Cancel: req-decision-dashboard

@@ -89,9 +89,11 @@ export interface PageState {
   // The base that the reader wants. The diff holds the base that it was read for. They differ while the page reads a new base.
   base: string | null;
   diff: DiffState;
+  // True while the decision dashboard shows in place of the explorer. It belongs to the page, not to a view.
+  dashboard: boolean;
 }
 
-export const useAppStore = create<PageState>(() => ({ active: '', epoch: 0, graphs: {}, base: null, diff: NO_DIFF }));
+export const useAppStore = create<PageState>(() => ({ active: '', epoch: 0, graphs: {}, base: null, diff: NO_DIFF, dashboard: false }));
 
 // ---------- the workspace of the page ----------
 
@@ -303,7 +305,7 @@ function serialize(state: PageState) {
   }
   // `cleared` names the base of the command that the reader cleared, so a reload keeps the choice of the reader.
   const cleared = state.base === null && ctx?.pageBase ? { cleared: ctx.pageBase } : {};
-  return { version: STORE_VERSION, active: state.active, base: state.base, ...cleared, graphs };
+  return { version: STORE_VERSION, active: state.active, base: state.base, ...cleared, ...(state.dashboard ? { dashboard: true } : {}), graphs };
 }
 
 // ---------- the load ----------
@@ -366,7 +368,7 @@ export function hydrate(data: WorkspaceData, hash = currentHash(), page?: PageDi
   const kept = typeof stored?.base === 'string' && !baseProblem(stored.base) ? stored.base : null;
   const cleared = diff.base !== null && stored?.cleared === diff.base;
   const wanted = !diff.choose ? diff.base : link.base ?? (cleared ? null : diff.base ?? kept);
-  const pre: PageState = { active, epoch, graphs: state, base: wanted, diff };
+  const pre: PageState = { active, epoch, graphs: state, base: wanted, diff, dashboard: stored?.dashboard === true };
   for (const id of Object.keys(state)) state[id] = prune(state[id], visible(id, state[id], pre));
   useAppStore.setState(pre);
   // A link to a node of another base waits for the diff of that base.
@@ -555,6 +557,28 @@ function applyDiff(page: PageDiff): void {
   if (pending) applyLink(pending);
 }
 
+// ---------- the decision dashboard ----------
+
+// Opens or closes the decision dashboard. The page keeps the choice in the stored state, so a reload shows the same part.
+export function setDashboard(open: boolean): void {
+  if (useAppStore.getState().dashboard !== open) useAppStore.setState({ dashboard: open });
+}
+
+// The id of the first view of a graph, or undefined when the workspace shows no view of it. A view id can equal the id of another graph, so the lookup goes by the graph of each view.
+export function viewOfGraph(graph: string): string | undefined {
+  if (!ctx) return undefined;
+  for (const [id, v] of ctx.graphs) if (v.graph === graph) return id;
+  return undefined;
+}
+
+// Closes the dashboard and shows a node in the first view of its graph. It does nothing when the graph has no view.
+export function openNodeInExplorer(graph: string, node: string): void {
+  const view = viewOfGraph(graph);
+  if (view === undefined) return;
+  setDashboard(false);
+  applyLink({ graph: view, scope: node, node });
+}
+
 // ---------- the update of a graph ----------
 
 export function setActive(id: string): void {
@@ -596,7 +620,7 @@ function schedule(): void {
 // Writes each change to the storage, after a short delay. The returned function writes at once and stops.
 export function attachPersistence(): () => void {
   const unsubscribe = useAppStore.subscribe((s, prev) => {
-    if (s.graphs !== prev.graphs || s.active !== prev.active || s.base !== prev.base) schedule();
+    if (s.graphs !== prev.graphs || s.active !== prev.active || s.base !== prev.base || s.dashboard !== prev.dashboard) schedule();
   });
   const flush = () => {
     if (dirty) writeNow();
@@ -615,7 +639,7 @@ export function resetStored(): void {
   const graphs: Record<string, GraphState> = {};
   for (const [id, { model, index, filters }] of ctx.graphs) graphs[id] = freshGraph(model, filters ? cleanFilters(filters, index) : EMPTY_FILTERS);
   positionStores.clear();
-  useAppStore.setState((s) => ({ active: ctx!.first, epoch: s.epoch + 1, graphs, base: s.diff.choose ? ctx!.pageBase : s.base }));
+  useAppStore.setState((s) => ({ active: ctx!.first, epoch: s.epoch + 1, graphs, base: s.diff.choose ? ctx!.pageBase : s.base, dashboard: false }));
   if (timer) clearTimeout(timer);
   timer = null;
   dirty = false;

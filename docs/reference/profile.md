@@ -5,7 +5,7 @@ title: The profile
 description: The keys of a profile.
 order: 2
 related: [external-links, markdown-folder, kinds-and-roles, edges, vocabularies, provenance, export, layouts, cross-links, specs]
-documents: [feat-author, req-profile-only, req-validate-profile, req-deliverables, req-embed-provider, req-spec-presets, req-external-links]
+documents: [feat-author, req-profile-only, req-validate-profile, req-deliverables, req-embed-provider, req-spec-presets, req-external-links, req-decision-record, req-decision-routing]
 ---
 The profile is a JSON or YAML object. See [`schema/profile.schema.json`](../../schema/profile.schema.json) and the 2 examples in [`fixtures/`](../../fixtures/).
 
@@ -129,6 +129,33 @@ A spec with neither `kinds` nor `checkTypes` applies to every node and every che
 Semspec URL-encodes each value with `encodeURIComponent`, so `/` becomes `%2F`. The author of the template places each placeholder where an encoded value is valid. A link whose placeholder has no value does not show. After it fills the template, Semspec accepts only an `http` or `https` address.
 
 `semspec check` reports a template with no placeholder and no fixed URL, a template that does not start with `http://` or `https://`, an unknown kind or check type, and a protocol other than `http` or `https`. See [Links to outside tools](../guide/external-links.md).
+
+## Decisions
+
+The key `decisions` turns on the MCP tools `decide` and `decisions`. An agent asks for a decision, the rules route it, and each answer becomes a decision node. See [Decisions on the go](../guide/decisions.md).
+
+```yaml
+decisions:
+  kind: decision
+  log: decisions/log.jsonl
+  folder: decisions
+  links: governs
+  routing:
+    - match: { kind: naming }
+      to: agent
+```
+
+| Part | Meaning |
+| --- | --- |
+| `kind` | Required. The kind of the decision nodes. It must be a kind of the profile, with the role `linked` or `hierarchy`. |
+| `log` | Required. The path of the event log, relative to the folder of the profile file. |
+| `folder` | Required. The folder of the node files, relative to the graph folder. |
+| `links` | Required. The link field of a decision node. It names the nodes that the decision concerns. It must be one of `links`. |
+| `fields` | The names of the node fields that an answer writes: `options`, `choice`, `reason`, `takenBy`, `by`, `at`, `askedBy` and `decisionKind`. Each name has a default of the same text. Each name is different, and none is the id key, the kind key, the title, the statement, the link field or a provenance field. |
+| `routing` | A list of rules. A rule has `match` and `to`. `match` has at least 1 of `kind`, `field` (`name` and `value`), `node` and `lifecycle`. `to` is `agent`, `{ person: <name> }` or `{ role: <name> }`. |
+| `marker` | `agent` and `person`: the provenance marker codes of a decision node. It needs `provenance.marker`. |
+
+`semspec check` reports an unknown kind, a link field that is not in `links`, a rule with no `match` part, a wrong `to`, a field name used twice, an unknown marker code, and a `log` or `folder` that leaves its root.
 
 ## Deliverables
 

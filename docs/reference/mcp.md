@@ -5,7 +5,7 @@ title: MCP server
 description: The command semspec mcp, its tools and its resources.
 order: 9
 related: [cli, workspace, provenance, vocabularies]
-documents: [req-mcp-serve, req-mcp-read-tools, req-mcp-check-tools, req-mcp-resources, req-navigate-walk, req-navigate-search, req-search-keyword, req-search-synonyms, req-search-context, req-context-slice, req-embed-hybrid, req-coverage-query, req-graph-diff]
+documents: [req-mcp-serve, req-mcp-read-tools, req-mcp-check-tools, req-mcp-resources, req-navigate-walk, req-navigate-search, req-search-keyword, req-search-synonyms, req-search-context, req-context-slice, req-embed-hybrid, req-coverage-query, req-graph-diff, req-decision-request]
 ---
 ## Command
 
@@ -356,6 +356,46 @@ The tool checks the node against the JSON Schema of its kind. It also checks the
 
 ```json
 {"graph":"req","valid":false,"errors":["The node/epics must be array"],"warnings":[]}
+```
+
+### decide
+
+Asks for a decision and returns at once. The tool needs the key `decisions` in the profile and writes to the log of the decisions. See [Decisions on the go](../guide/decisions.md).
+
+| Input | Meaning |
+| --- | --- |
+| `agent` | Required. The name of the agent that asks. |
+| `question` | Required. The question. |
+| `options` | Required. 2 or more objects with `id`, `label` and an optional `description`. Each id is different. |
+| `recommended` | Required. An object with `option` (the id of an option) and `reason`. |
+| `concerns` | Optional. The ids of the nodes that the decision concerns. Each id must exist in the graph. |
+| `kind` | Optional. The kind of the decision. The routing rules can match it. |
+| `blocking` | Required. True when the decision blocks the work of the agent. |
+| `meanwhile` | What the agent does while the decision is open. Required when `blocking` is true. |
+| `graph` | As above. The graph needs the key `decisions`. |
+
+The answer has `graph`, `id`, `status` (`open` or `answered`), `route`, `joined` and, for an answered decision, `answer`. A decision that a rule routes to the agent is answered at once with the recommended option. A request with the same question about the same nodes as an open decision joins it, and `joined` is true. A request for an answered decision returns the answer and records nothing.
+
+```json
+{"graph":"graph","id":"dec-how-do-we-write-the-labels-of-the-badges-5b0c1d2e","status":"open","route":{"to":"person"},"joined":false}
+```
+
+### decisions
+
+Reads decisions. The tool needs the key `decisions` in the profile.
+
+| Input | Meaning |
+| --- | --- |
+| `id` | Optional. The id of 1 decision. The answer is that decision with its `options`, `recommended`, `blocking`, `meanwhile`, `askedAt` and `history`. |
+| `agent` | Optional. Return only the decisions that this agent asked. |
+| `status` | Optional. `open` or `answered`. |
+| `graph` | Optional. The default is all graphs that have the key `decisions`. |
+| `limit` | As above. |
+
+Without `id`, the answer has `total`, `decisions` (newest first) and `truncated` when the tool cuts the list. Each decision has `graph`, `id`, `status`, `question`, `kind`, `concerns`, `askedBy`, `route` and `answer`. `answer.by` names who took the decision: `{ "type": "agent" | "person", "name": ... }`.
+
+```json
+{"total":1,"decisions":[{"graph":"graph","id":"dec-how-do-we-write-the-labels-of-the-badges-5b0c1d2e","status":"open","question":"How do we write the labels of the badges?","concerns":["story-badges"],"askedBy":["builder-1"],"route":{"to":"person"}}]}
 ```
 
 ## Resources

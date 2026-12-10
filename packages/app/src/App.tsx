@@ -18,6 +18,7 @@ import { TableView } from '@/components/table-view';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { TreePanel } from '@/components/tree-panel';
 import { BaseControl } from '@/components/base-control';
+import { DecisionDashboard, DecisionsEntry } from '@/components/decision-dashboard';
 import { incomingCrossLinks, kindColorCss, workspaceViews, type PageDiff, type WorkspaceData } from '@semspec/core';
 import { fetchDiff } from '@/lib/base-source';
 import { Core, setProfile, type Model } from '@/lib/core';
@@ -26,6 +27,8 @@ import { useTheme } from '@/lib/use-theme';
 import type { ThemeChoice } from '@/lib/theme';
 import { useViewer, type View, type Viewer } from '@/lib/use-viewer';
 import { attachAddress } from '@/lib/address';
+import { hasDecisionsToken } from '@/lib/decisions-source';
+import { loadDecisions, useDecisionsStore } from '@/lib/decisions-store';
 import { useLiveError } from '@/lib/live';
 import { attachPersistence, diffOfView, hydrate, loadDiff, patchGraph, resetStored, setActive, useAppStore, type GraphState } from '@/lib/store';
 import { WorkspaceContext, type WorkspaceApi } from '@/lib/workspace';
@@ -197,6 +200,13 @@ export function App({ data, diff }: { data: WorkspaceData; diff?: PageDiff }) {
   useEffect(() => {
     if (wanted !== shown) void loadDiff(fetchDiff);
   }, [wanted, shown]);
+  // A page that serve gave reads the decisions. A page with no token of serve has no dashboard.
+  useEffect(() => {
+    void loadDecisions();
+  }, [data]);
+  const dashboard = useAppStore((s) => s.dashboard);
+  const decisionsStatus = useDecisionsStore((s) => s.status);
+  const showDashboard = dashboard && hasDecisionsToken() && decisionsStatus !== 'unavailable';
   useEffect(() => {
     const detach = attachPersistence();
     const detachAddress = attachAddress();
@@ -254,7 +264,7 @@ export function App({ data, diff }: { data: WorkspaceData; diff?: PageDiff }) {
   };
   return (
     <>
-      <GraphApp key={`${view.id}:${epoch}`} graph={view.id} label={view.label} model={view.model} root={root} focus={focus} />
+      {showDashboard ? <DecisionDashboard data={data} /> : <GraphApp key={`${view.id}:${epoch}`} graph={view.id} label={view.label} model={view.model} root={root} focus={focus} />}
       <LiveError />
     </>
   );
@@ -405,6 +415,7 @@ function GraphApp({
             )}
             <ChangesToggle v={v} />
             <BaseControl />
+            <DecisionsEntry />
             <Tabs value={v.view} onValueChange={(val) => v.setView(val as View)}>
               <TabsList aria-label="View">
                 <TabsTrigger value="graph">Graph</TabsTrigger>
@@ -536,6 +547,7 @@ function PhoneHeader({
         <Button variant="outline" size="icon" className="size-10" aria-label="Open the details" onClick={onDetails}>
           <Info />
         </Button>
+        <DecisionsEntry phone />
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" size="icon" className="size-10" aria-label="Menu" />}>
             <Menu />

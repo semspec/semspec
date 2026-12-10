@@ -1,24 +1,285 @@
 id: req-decision-dashboard
 kind: requirement
 title: Answer the open decisions of all projects in 1 place
-state: draft
-priority: next
 statement: "A dashboard shows the open decisions of all projects that a person follows, with the question, the options, the recommendation and the context, and the person answers each one there."
 capabilities:
   - cap-decisions
   - cap-remote-review
 area:
   - app
+  - cli
 acceptance:
   - id: across
     text: "The dashboard lists the open decisions of several projects, newest and blocking first, with a filter by project, kind and agent."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "lists the open decisions of all graphs, the blocking one first and then the newest first"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "shows on each card the question, the kind, the agents, the time, the blocking badge with its meanwhile text and the route"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "filters the open decisions by project, kind and agent"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "says so when the filters match no open decision"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "reports the error of 1 graph and still lists the decisions of the other graph"
+      - type: unit
+        file: test/decisions-dashboard-logic.test.ts
+        name: "lists the open decisions with the blocking ones first and then the newest first"
+      - type: unit
+        file: test/decisions-dashboard-logic.test.ts
+        name: "leaves out a graph with an error and counts the open and the blocking decisions"
+      - type: unit
+        file: test/decisions-dashboard-logic.test.ts
+        name: "writes the route, the time and the answer in plain words"
+      - type: unit
+        file: test/decisions-dashboard-logic.test.ts
+        name: "filters by project, by kind and by agent, and the filters combine"
+      - type: unit
+        file: test/decisions-dashboard-logic.test.ts
+        name: "offers the values that the open decisions have, and drops a filter value that no decision has"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "lists the decisions of the graphs that have the key decisions and leaves out a graph with no such key"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "reports the error of 1 graph and still lists the other graphs"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "lists nothing for a server whose graphs have no key decisions, and 1 graph is a workspace with 1 graph"
+  - id: entry
+    text: "The header has an entry Decisions with the count of the open decisions and the blocking ones. It shows only on a page that serve gave, when the server lists at least 1 graph with decisions. It opens the dashboard as a full view with a way back to the explorer."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "shows the entry with the count of the open decisions and marks the blocking ones"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "shows no entry and makes no request on a page without the token of the server"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "shows no entry when the server lists no graph with decisions"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "shows no entry when the server has no endpoint of decisions"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "opens the dashboard as a full view with a way back to the explorer, and shows the person"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "keeps the list when a new read fails"
   - id: answer
     text: "A person picks an option or writes another answer with a reason, and the answer reaches the agent that asked."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "marks the recommended option with its reason and keeps the Answer button off until the answer is valid"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "sends the chosen option with the token, and the card leaves the Open tab"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "sends another answer with its reason"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "shows the error of the server on the card and keeps the input"
+      - type: unit
+        file: test/decisions-dashboard-logic.test.ts
+        name: "accepts an option, and another answer only with a reason"
+      - type: unit
+        file: test/decisions-dashboard-logic.test.ts
+        name: "lets an option and another answer exclude each other"
+      - type: unit
+        file: test/decisions-dashboard-logic.test.ts
+        name: "builds the body with no name and no empty reason"
+      - type: unit
+        file: test/decisions-dashboard-logic.test.ts
+        name: "replaces 1 decision in the list with the decision that the server returned"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "records the choice of a person, writes the node file and the log, and returns the updated decision"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "records another answer with a reason and refuses another answer with no reason"
+      - type: unit
+        file: test/decisions-dashboard-e2e.test.ts
+        name: "lets an agent ask, the page of serve list it, a person answer through the endpoint, the agent read the answer and the graph have the node"
   - id: context
     text: "Each decision shows the nodes it concerns, with their statements and status, so a person decides without opening the project."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "shows the nodes that each decision concerns with the kind, the statement and the status of their own graph"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "shows a node that the graph no longer has as missing"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "opens a concerned node in the explorer"
+      - type: unit
+        file: test/decisions-dashboard-logic.test.ts
+        name: "joins each concerned node with its kind, statement and status, in the words of its own profile"
+      - type: unit
+        file: test/decisions-dashboard-logic.test.ts
+        name: "marks a node that the graph no longer has as missing, and every node when the graph is unknown"
+      - type: unit
+        file: test/decisions-dashboard-logic.test.ts
+        name: "differ, so a card never uses the words of the other graph"
+  - id: history
+    text: "The History tab lists the answered decisions, newest first, with who took each one, when, the choice and the reason. A person can replace the answer of an agent with the action Decide as a person. The earlier answers stay in the history of the decision."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "lists the answered decisions in the History tab, the newest answer first, with who took each one"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "replaces the answer of an agent with Decide as a person and keeps the old answer in the history"
+      - type: unit
+        file: test/decisions-dashboard-logic.test.ts
+        name: "lists the answered decisions with the newest answer first"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "shows an answered decision of the agent after an open one is answered"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "replaces the answer of an agent and keeps the old answer in the history"
+  - id: live
+    text: "A new request of an agent reaches the open page without a reload by hand. The dashboard keeps its open state and the text that a person typed."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "sends the event reload to an open page when an agent adds a request to the log, and the list shows it"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "sends the event reload after an answer, because the node file lands in the graph folder"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "keeps the open dashboard and the typed draft after a reload, and reads the decisions again"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "reloads the page on the event reload, so the dashboard reads the decisions again"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "shows the dashboard again after a reload only on a page that has the dashboard"
   - id: any-device
     text: "The dashboard works on a phone."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "uses 1 column, wraps its text and gives every control a touch target on a phone"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "shows the entry as an icon with the count on a phone, and it opens the dashboard"
+  - id: person
+    text: "The server decides who the person is, and the page never sends a name. The order is the option of the server, then git config user.name in the folder of the profile, then the user name of the operating system. The dashboard shows the name."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "uses the person of the option of the server and records it on an answer"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "reads git config user.name in the folder of the profile when the server has no option"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "serves the name of the git configuration of the profile folder"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "falls back to the user name of the operating system when git has no name"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "never gives the name a control character or more than 100 characters"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "sends the chosen option with the token, and the card leaves the Open tab"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "opens the dashboard as a full view with a way back to the explorer, and shows the person"
+  - id: safe-origin
+    text: "The answer endpoint refuses with the status 403, and writes nothing, a request whose Host header is not the host and port of the server and a request with an Origin header that is not the origin of the server. The other endpoints of the API check the Host and the Origin too."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "refuses a request whose Host header is not the host and the port of the server, and writes nothing"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "refuses a request with an Origin header that is not the origin of the server, and writes nothing"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "takes a request from the origin of the server"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "applies the same check of the Host header to the other endpoints of the API"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "answers to localhost for a server on 127.0.0.1"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "names the hosts that a server on a given address answers to"
+  - id: safe-token
+    text: "The server makes a secret token at its start and puts it into the page that it serves. The answer endpoint refuses with the status 403, and writes nothing, a request with no token or with a wrong token. The check takes the same time for each token."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "refuses a request without the token of the server run or with a wrong token, and writes nothing"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "refuses a token of another server run"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "compares the token with no difference in the work for a wrong token and never accepts an empty token"
+  - id: safe-input
+    text: "The answer endpoint refuses, and writes nothing, a method other than POST (405), a content type other than application/json (415), a body over 64 KB (413), a body that is not a JSON object with the expected fields (400), an unknown graph or decision (404), and an answer that the core refuses (400 with its message)."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "refuses a method other than POST with 405, and writes nothing"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "refuses a content type other than application/json with 415, and writes nothing"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "takes a content type of application/json with a charset"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "refuses a body over 64 KB with 413, with or without a content length, and writes nothing"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "refuses a body that is not a JSON object with the expected fields with 400, and writes nothing"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "refuses an unknown graph, a graph with no key decisions and an unknown decision with 404, and writes nothing"
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "refuses an answer that the core refuses with 400 and the message of the core, and writes nothing"
+  - id: built-page
+    text: "A page that build writes has no token and no dashboard, because it has no server to take an answer."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-serve.test.ts
+        name: "puts the token into a served page only, so a built page has no dashboard"
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "shows no entry and makes no request on a page without the token of the server"
+  - id: reach
+    text: "A concerned node opens in the first view of its graph. A graph that the workspace leaves out of its views shows the node as not reachable and offers no link, even when a view has the id of that graph."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: "opens a concerned node in a view of its own graph, and offers no link when the workspace has no view of the graph"

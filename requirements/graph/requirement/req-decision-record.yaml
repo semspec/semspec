@@ -1,8 +1,6 @@
 id: req-decision-record
 kind: requirement
 title: Keep each answer as a decision node
-state: draft
-priority: next
 statement: "Each answered decision becomes a decision node of the graph of its project, with the question, the options, the choice, the reason, who took it and when, and links to the nodes it concerns."
 capabilities:
   - cap-decisions
@@ -11,10 +9,124 @@ area:
 acceptance:
   - id: node
     text: "An answer writes a decision node in the kind and the fields that the profile names for decisions, with the provenance of the answer."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions.test.ts
+        name: "builds the decision node in the kind and the fields that the profile names, with the provenance of the answer"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "writes the node file of a decision that the agent took into the folder of the graph"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "answers an open decision of a person and writes the node file"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "refuses a path outside its root and an id that is not safe as a file name"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "refuses a graph that is 1 file and writes nothing"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "serves the tools through a store with a clock that the caller sets"
+      - type: unit
+        file: test/decisions-mcp.test.ts
+        name: "refuses a decision node that is not valid and records nothing"
   - id: links
     text: "The decision node links to the nodes it concerns, so the explorer, the slice and the change report show it with them."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions.test.ts
+        name: "links the decision node to the nodes it concerns and passes the check of the graph"
+      - type: unit
+        file: test/decisions-mcp.test.ts
+        name: "lets an agent ask, a rule route, a person answer, and the graph show both decision nodes"
   - id: history
     text: "The decisions that an agent took itself are kept too, so a person can review them later and turn one into a decision of a person."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "keeps the decisions that the agent took in the log and in the graph, and a person replaces the answer"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "appends the events to a JSON Lines log, 1 line for each event, and reads them in order"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "names the line of a log that is not valid"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "writes nothing when the answer of a person is not valid"
+      - type: unit
+        file: test/decisions.test.ts
+        name: "replaces the answer of the agent by the answer of a person and keeps the old one in the history"
+      - type: unit
+        file: test/decisions.test.ts
+        name: "checks the answer of a person: the decision, the name and 1 of the choice and the other text"
+      - type: unit
+        file: test/decisions.test.ts
+        name: "reads an event of the log only when it has the parts that the fold needs"
+  - id: one-writer
+    text: "At most 1 writer works on a decision log at a time, across processes. A writer holds a lock file next to the log for the whole read, plan and write. A waiter tries again for a few seconds and then fails with a clear message. A lock whose file is old, or whose process no longer runs, is taken over. The tool decide and the answer of a person both hold the lock."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "waits for the lock of the log, fails with a clear message, and writes nothing while another process holds it"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "takes over a lock whose file is old or whose process no longer runs, and removes the lock at the end"
+      - type: unit
+        file: test/decisions-mcp.test.ts
+        name: "runs the read, the plan and the write of the tool decide inside the lock of the store"
+  - id: choice-is-option
+    text: "An answer whose choice is not an option of its decision is refused when the store writes it. The fold skips it, and the reader of the log reports its line."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "refuses an answer whose choice is not an option, and reports such a line of the log"
+      - type: unit
+        file: test/decisions.test.ts
+        name: "skips an answer whose choice is not an option of the decision"
+  - id: log-shape
+    text: "The reader of the log accepts a line only when every part that the fold and the dashboard read has the right type: each option with its id and label, the recommendation, the node ids, the route, the actor of an answer and the times. A line that is not valid is the error of its graph only, and the other graphs stay in the dashboard."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions.test.ts
+        name: "reads an event of the log only when its nested parts have the right type"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "keeps the error of a log line with a bad nested part to its own graph"
+  - id: keep-foreign-file
+    text: "The store replaces a node file only when the file holds 1 node with the id of the decision and the decision kind of the profile. When the file holds another node, several nodes or text that is not YAML, the store refuses and writes nothing."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "does not replace a file that is not the decision node, and writes nothing"
+  - id: log-is-truth
+    text: "The log and the node file agree. The store writes the node to a temporary file, appends the log, and then renames the temporary file. When the append fails, the old node stays and no temporary file stays. When the log holds an answer that the node file lacks or holds only an older one, the next write under the lock and the read of serve write the node again from the log."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "keeps the old node and leaves no temporary file when the append to the log fails"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "writes the node again from the log when the node file is missing or holds an older answer"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "writes the node again from the log when serve reads the decisions"
+  - id: excluded-path
+    text: "The store refuses an answer, and writes nothing, when an exclude pattern of the graph matches the decision folder or the node file, because the next load of the graph would skip the file. The message names the pattern. The load of a workspace names it too."
+    status: verified
+    tests:
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "refuses to write a node file that an exclude pattern of the graph matches, and names the pattern"
+      - type: unit
+        file: test/decisions-store.test.ts
+        name: "names the exclude pattern that matches the decision folder when the workspace loads"
