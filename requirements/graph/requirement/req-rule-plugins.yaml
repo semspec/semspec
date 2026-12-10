@@ -1,0 +1,22 @@
+id: req-rule-plugins
+kind: requirement
+title: Let a project bring its own rule types
+state: draft
+priority: later
+statement: "The plugin API has a rule port, so a project adds a rule type that the generic rule types do not cover."
+capabilities:
+  - cap-rules
+  - cap-plugins
+area:
+  - core
+  - cli
+acceptance:
+  - id: port
+    text: "The plugin API has a rule port. A rule plugin names its rule type, the JSON Schema of its parameters and a function that returns the findings."
+    status: open
+  - id: same
+    text: "A rule type of a plugin works in the profile like a rule type of Semspec, with the same selector, the same findings and the same gate."
+    status: open
+  - id: pure
+    text: "A rule function reads the model only. It does no I/O, so it runs in the browser and in the command line tool."
+    status: open

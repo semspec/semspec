@@ -1,0 +1,28 @@
+id: req-profile-rules
+kind: requirement
+title: Check the graph with rules of the profile
+state: draft
+priority: next
+statement: "The profile lists rules. Each rule picks a part of the graph and checks it with 1 rule type, and the check reports each node that breaks a rule."
+rationale: "A team needs checks of its own model, for example that a state machine has 1 start state. A few generic rule types that the profile composes cover these checks, so Semspec needs no code for a term of a project."
+capabilities:
+  - cap-rules
+area:
+  - core
+  - cli
+acceptance:
+  - id: declare
+    text: "The profile key rules lists rules. A rule has an id, a rule type, a selector of the nodes that it checks, the parameters of its type and a message."
+    status: open
+  - id: select
+    text: "A selector names a kind, and optionally a field value, a lifecycle state or an owner kind, so that a rule checks only a part of the graph."
+    status: open
+  - id: finding
+    text: "Each finding names the rule, the node, and the edge or the field that breaks the rule."
+    status: open
+  - id: gate
+    text: "A rule id can be a gate kind of gates.fail. The check command, the MCP tool validate and the deliverables report show the findings of each rule."
+    status: open
+  - id: profile-check
+    text: "The profile check refuses a rule with an unknown rule type, a selector with an unknown kind or field, and parameters that do not fit the rule type."
+    status: open

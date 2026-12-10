@@ -1,0 +1,32 @@
+id: req-model-view-example
+kind: requirement
+title: Show a domain model with events and state machines in its own view
+state: draft
+priority: next
+statement: "An example workspace keeps a domain model as a graph of its own, with a view next to the requirements. The example composes kinds, refs, edge properties, rules and diagrams, and Semspec has no code for a term of a domain model."
+rationale: "A team specifies the domain layer of a system with the same tool as its requirements, and reviews each state machine and each flow of events. The example shows how the generic parts compose, so a team copies it and changes the names."
+capabilities:
+  - cap-views
+  - cap-rules
+area:
+  - core
+  - app
+acceptance:
+  - id: data-nodes
+    text: "The commands, the queries, the events and the views of the example are plain data nodes of kinds that the profile declares. Their fields give the shape of their data."
+    status: open
+  - id: compose
+    text: "The example profile declares the states as nodes below their owner, the transitions as refs between state nodes with the event as an edge property, a state diagram for each owner of a state machine, and an event model for each flow."
+    status: open
+  - id: rules
+    text: "The rules of the example check exactly 1 start state for each state machine, each state reachable from the start state, no transition from an end state, the states and the event of each transition with the same owner, a parent state with the same owner, the payload of an event equal to the payload of the command that causes it, and each field resolved to a type node with a primitive type only on a leaf type node."
+    status: open
+  - id: view
+    text: "A workspace view shows the model next to the requirements. A requirement links to a node of the model by a cross link."
+    status: open
+  - id: second
+    text: "A second example with other kinds and other names, such as the life of a document in a review process, uses the same rule types and the same diagram types, so no name is fixed in the code."
+    status: open
+  - id: guide
+    text: "A guide page shows how to compose a model view from these parts, with both examples."
+    status: open

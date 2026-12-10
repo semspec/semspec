@@ -1,0 +1,10 @@
+id: dec-mermaid-renderer
+kind: decision
+title: Draw the Mermaid diagrams in the page with pele
+state: draft
+statement: "The page draws the Mermaid text of each diagram with the package pele at an exact version, and loads only the diagram types that the profile uses. A Markdown spec holds the same Mermaid text, so a code host draws it with its own Mermaid."
+rationale: "pele draws every diagram type of Mermaid 12.1.0, the types state and eventmodeling included. It has the MIT licence and no runtime dependency, draws in 1 synchronous call to SVG, takes its colours from CSS variables for the light and the dark theme, escapes the diagram text, and limits the size of the input and the output. The choice stays a draft until a first build of a diagram in the page confirms it."
+governs:
+  - req-mermaid-views
+  - req-state-diagram
+  - req-event-model

@@ -1,0 +1,35 @@
+id: req-rule-types
+kind: requirement
+title: Compose rules from generic rule types
+state: draft
+priority: next
+statement: "Semspec has a small set of rule types that know no term of a project. A rule of the profile gives each type its kinds, edges and fields."
+capabilities:
+  - cap-rules
+area:
+  - core
+acceptance:
+  - id: count
+    text: "The rule type count checks that the number of picked nodes below each owner node is in a range, for example exactly 1 start state in each state machine."
+    status: open
+  - id: reachable
+    text: "The rule type reachable checks that each picked node below an owner node is reachable from a start node along the edges of named kinds."
+    status: open
+  - id: no-out
+    text: "The rule type no-out checks that a picked node has no outgoing edge of a named kind, for example that no transition leaves an end state."
+    status: open
+  - id: same-owner
+    text: "The rule type same-owner checks that the 2 nodes of an edge of a named kind, and the node that a named edge property names, have the same owner node."
+    status: open
+  - id: equal
+    text: "The rule type equal checks that the 2 nodes of an edge of a named kind hold the same entries in a named field, for example the same payload."
+    status: open
+  - id: one-of
+    text: "The rule type one-of checks that a picked node holds exactly 1 field of a named set of fields."
+    status: open
+  - id: target-kind
+    text: "The rule type target-kind checks that each entry of a named field, or the value of a named edge property, names a node of a named kind."
+    status: open
+  - id: owner
+    text: "The owner of a node is the nearest node above it of the owner kind that the rule names, along the parent fields of the profile."
+    status: open

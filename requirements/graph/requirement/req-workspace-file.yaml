@@ -49,3 +49,7 @@ acceptance:
       - type: unit
         file: test/workspace.test.ts
         name: serves the workspace page with the serve command
+  - id: submodule
+    text: "A graph or a profile in the folder of a git submodule loads like any other folder."
+    status: open
+    note: "No test covers a submodule."
