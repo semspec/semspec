@@ -102,7 +102,7 @@ File `package.json`:
   "exports": { ".": { "default": "./index.js" } },
   "files": ["index.js"],
   "scripts": { "test": "node --test" },
-  "dependencies": { "@semspec/plugin-api": "0.0.0" }
+  "dependencies": { "@semspec/plugin-api": "0.1.0" }
 }
 ```
 
