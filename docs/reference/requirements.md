@@ -97,40 +97,40 @@ The profile defines named section presets, and a marker uses a preset by name an
 
 | Requirement | Condition id | Status | Tests |
 | --- | --- | --- | --- |
-| <a id="req-spec-check"></a>Fail when a spec is stale | `stale` | Verified | Fails a stale section names the file and the section and writes nothing |
+| <a id="req-spec-check"></a>Fail when a spec is stale | `stale` | Verified | Fails a stale section, names the file and the section, and writes nothing |
 | Fail when a spec is stale | `edited` | Verified | Fails a section that an author changed by hand |
-| Fail when a spec is stale | `clean` | Verified | Exits with 0 on up to date files and changes no file; Does not write a file on check even when it is stale |
+| Fail when a spec is stale | `clean` | Verified | Exits with 0 on up-to-date files and changes no file; Does not write a file on --check even when it is stale |
 | Fail when a spec is stale | `gate` | Verified | Shows the spec check in the guide for gates and in the workflow of the repository |
-| <a id="req-spec-default"></a>Write default documents with no template | `per-root` | Verified | Writes 1 file for each root node of the kinds of the profile with a tree and a traceability section; Names the documents in a stable way with the graph as a prefix on a clash |
-| Write default documents with no template | `same-engine` | Verified | Is a template with generated sections so a second run and check pass and the author text stays |
-| Write default documents with no template | `glossary-doc` | Verified | Writes a glossary document and cross links from other documents point to its anchors |
+| <a id="req-spec-default"></a>Write default documents with no template | `per-root` | Verified | Writes 1 file for each root node of the kinds of the profile, with a tree and a traceability section; Names the documents in a stable way, with the graph as a prefix on a clash |
+| Write default documents with no template | `same-engine` | Verified | Is a template with generated sections, so a second run and --check pass and the author text stays |
+| Write default documents with no template | `glossary-doc` | Verified | Writes a glossary document, and cross links from other documents point to its anchors |
 | Write default documents with no template | `out-dir` | Verified | Writes the file of a root with a path in its id inside the output directory |
 | Write default documents with no template | `unique-files` | Verified | Gives each root its own file name when an id and a prefixed id of another graph collide |
-| Write default documents with no template | `quoted-scope` | Verified | Quotes the scope of a generated marker so the marker parses again |
-| <a id="req-spec-markers"></a>Fill the marked sections of a template in place | `markers` | Verified | Reads a section marker and a node marker with quoted values and lists; Ignores a marker inside a fenced code block |
-| Fill the marked sections of a template in place | `in-place` | Verified | Replaces the text between the markers and keeps the author text byte for byte; Keeps the line breaks of a template with crlf |
+| Write default documents with no template | `quoted-scope` | Verified | Quotes the scope of a generated marker, so the marker parses again |
+| <a id="req-spec-markers"></a>Fill the marked sections of a template in place | `markers` | Verified | Reads a section marker and a node marker, with quoted values and lists; Ignores a marker inside a fenced code block |
+| Fill the marked sections of a template in place | `in-place` | Verified | Replaces the text between the markers and keeps the author text byte for byte; Keeps the line breaks of a template with CRLF |
 | Fill the marked sections of a template in place | `idempotent` | Verified | Changes no byte on a second run |
-| Fill the marked sections of a template in place | `deterministic` | Verified | Gives the same text for two runs orders the nodes in a stable way and holds no time |
-| Fill the marked sections of a template in place | `header` | Verified | Starts each filled section with the generator line with no version |
+| Fill the marked sections of a template in place | `deterministic` | Verified | Gives the same text for two runs, orders the nodes in a stable way and holds no time |
+| Fill the marked sections of a template in place | `header` | Verified | Starts each filled section with the generator line, with no version |
 | Fill the marked sections of a template in place | `errors` | Verified | Names the line of an unknown option; Names the line of an unknown node id; Names the line of a marker that is not closed; Names the line of a nested marker and of an end marker without a start; Writes nothing and prints the file and the line of an error |
 | Fill the marked sections of a template in place | `node-marker` | Verified | Inserts 1 node with a node marker |
 | Fill the marked sections of a template in place | `unclosed` | Verified | Names the line of a marker comment that reaches the end of the file without the closing characters |
-| Fill the marked sections of a template in place | `graph-anchors` | Verified | Gives sections from 2 graphs with the same node id distinct anchors and each link goes to its own graph |
+| Fill the marked sections of a template in place | `graph-anchors` | Verified | Gives sections from 2 graphs with the same node id distinct anchors, and each link goes to its own graph |
 | Fill the marked sections of a template in place | `row-anchors` | Verified | Registers the anchor of a node in a traceability section only when it writes a row |
-| <a id="req-spec-options"></a>Select and shape the content of a section | `select` | Verified | Selects by kinds lifecycle status roll up priority and a field filter; Selects by scope with depth and by ids; Selects the nodes of the named graph of a workspace; Rejects a value that the profile does not know |
-| Select and shape the content of a section | `shapes` | Verified | Writes a tree with the headings in tree order; Writes a list; Writes a table; Writes a traceability table with the words of the profile; Writes a glossary with the definitions the synonyms and the coded labels; Writes the gaps the status that is not good the missing checks and the missing deliverables; Writes the missing deliverables |
+| <a id="req-spec-options"></a>Select and shape the content of a section | `select` | Verified | Selects by kinds, lifecycle, status roll-up, priority and a field filter; Selects by scope with depth and by ids; Selects the nodes of the named graph of a workspace; Rejects a value that the profile does not know |
+| Select and shape the content of a section | `shapes` | Verified | Writes a tree with the headings in tree order; Writes a list; Writes a table; Writes a traceability table with the words of the profile; Writes a glossary with the definitions, the synonyms and the coded labels; Writes the gaps: the status that is not good, the missing checks and the missing deliverables; Writes the missing deliverables |
 | Select and shape the content of a section | `detail` | Verified | Shows the parts that show names; Limits a tree with depth and sorts the nodes with sort |
 | Select and shape the content of a section | `level` | Verified | Sets the heading level of the first heading |
 | Select and shape the content of a section | `empty` | Verified | Writes the empty text for an empty selection |
 | Select and shape the content of a section | `labels` | Verified | Shows vocabulary labels for coded values and the labels of kinds and edges |
 | Select and shape the content of a section | `anchors` | Verified | Puts an anchor with the node id in each heading and links to it inside the document |
 | Select and shape the content of a section | `cross-links` | Verified | Links to the generated document of another graph and writes plain text otherwise |
-| Select and shape the content of a section | `columns` | Verified | Sets the columns of a table and of a traceability table; Shows the full text of a long cell in 1 line and escapes pipes and Markdown; Escapes Markdown characters and table pipes in values |
+| Select and shape the content of a section | `columns` | Verified | Sets the columns of a table and of a traceability table; Shows the full text of a long cell in 1 line, and escapes pipes and Markdown; Escapes Markdown characters and table pipes in values |
 | Select and shape the content of a section | `conditions-form` | Verified | Shows the acceptance conditions as a list or as a table |
-| Select and shape the content of a section | `filter-labels` | Verified | Matches a field filter value by the label of field filters values without a vocabulary |
+| Select and shape the content of a section | `filter-labels` | Verified | Matches a field filter value by the label of fieldFilters values without a vocabulary |
 | Select and shape the content of a section | `status-case` | Verified | Matches a status by its exact code or by its label without regard to case |
 | <a id="req-spec-presets"></a>Name section presets in the profile | `profile-key` | Verified | Accepts the spec key in a profile and rejects an unknown option in a preset |
-| Name section presets in the profile | `use` | Verified | Uses the options of a preset and the options of the marker win |
+| Name section presets in the profile | `use` | Verified | Uses the options of a preset, and the options of the marker win |
 | Name section presets in the profile | `unknown` | Verified | Names the line of an unknown preset |
 | Name section presets in the profile | `preset-graph` | Verified | Checks a preset that names another graph against the profile of that graph |
 <!-- semspec:end -->

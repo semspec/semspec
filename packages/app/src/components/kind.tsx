@@ -121,7 +121,7 @@ export function CountBadge({ count, className }: { count: number; className?: st
   if (count <= 0) return null;
   return (
     <span
-      title={`${count} neighbour${count === 1 ? '' : 's'} not on the canvas`}
+      title={`${Core.countText(count, 'neighbour', 'neighbours')} not on the canvas`}
       className={cn('inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 text-[10px] leading-none font-semibold text-background tabular-nums', className)}
     >
       {count}

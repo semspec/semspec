@@ -20,5 +20,6 @@ The graph is an object with a list of nodes. See [`schema/graph.schema.json`](..
 - A field that the profile names as a part field holds a list of parts. A part is an object. The explorer shows each part as a node of its own.
 - A field that the profile names as the check field holds a list of checks. A check is an object. 2 checks with the same type and key share 1 node.
 - A check gets its title from the first title field of its type that has a value. A value with a space is a text. The title keeps the text and gives the first letter a capital. A value with no space is an identifier. The title is a sentence made from it.
+- A check gets its title from the first title field of its type that has a value. A value with a space is a text. The title keeps the text and gives the first letter a capital. A value with no space is an identifier. The title is a sentence made from it.
 - A node with no `title` gets one from its id, in sentence case. The explorer takes the casing of each word from the texts of the graph, so an acronym that the texts write in capitals stays in capitals.
 - `disclosure` and `problems` are optional. A producer can use them to report what it found.

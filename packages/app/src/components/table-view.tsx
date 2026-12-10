@@ -70,7 +70,7 @@ function Coverage({ n }: { n: VNode }) {
   const pct = (n.cov.verified / n.cov.parts) * 100;
   const good = n.cov.verified === n.cov.parts;
   return (
-    <span className="flex items-center gap-2" title={`${n.cov.verified} of ${n.cov.parts} parts have a check`}>
+    <span className="flex items-center gap-2" title={`${n.cov.verified} of ${n.cov.parts} ${n.cov.parts === 1 ? 'part has' : 'parts have'} a check`}>
       <span className="tabular-nums">
         {n.cov.verified} of {n.cov.parts}
       </span>

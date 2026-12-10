@@ -38,3 +38,13 @@ acceptance:
       - type: unit
         file: test/core.test.ts
         name: turns a check name into a sentence
+  - id: check-text
+    text: A check title from a text keeps the text and gets a capital first letter. A check title from an identifier is a sentence.
+    status: verified
+    tests:
+      - type: unit
+        file: test/core.test.ts
+        name: keeps a check text as written and gives it a capital first letter
+      - type: unit
+        file: test/core.test.ts
+        name: turns a check identifier into a sentence
