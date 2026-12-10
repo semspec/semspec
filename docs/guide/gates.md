@@ -53,6 +53,8 @@ gates:
 | `unresolved-link` | A link that names a node that is not in the graph. Without this gate, the link is a warning. |
 | `broken-cross-link` | A cross link that names a node that is not in the other graph of the workspace. |
 | `missing-deliverable` | A node that misses a deliverable that the profile key `deliverables` states for its kind. One finding for each missing item. See [The profile](../reference/profile.md#deliverables). |
+| `outdated-signoff` | A sign-off entry whose fingerprint differs from the fingerprint of its node. One finding for each entry. See [Sign off a node](signoff.md). |
+| `no-signoff` | A node of a kind that the profile key `signoff` names, with no sign-off entry. See [Sign off a node](signoff.md). |
 
 These are the same gaps as the MCP tool `gaps`. `semspec deliverables` lists the missing deliverables with no gate. In a workspace, each graph uses the `gates` of its own profile.
 

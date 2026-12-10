@@ -5,7 +5,7 @@
 // so the 2 never drift apart.
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { CHANGE_LABEL, type ChangeValue } from '@semspec/core';
+import { CHANGE_LABEL, type ChangeValue, type SignoffBadge } from '@semspec/core';
 import { Core, type Chip, type Kind, type NodeStatus, type StatusTone, type Summary, type VNode } from '@/lib/core';
 
 export const kindColor = (kind: Kind) => `var(--kind-${kind})`;
@@ -116,6 +116,21 @@ export function ChipView({ chip }: { chip: Chip }) {
   );
 }
 
+const SIGNOFF_TONE: Record<SignoffBadge['state'], string> = {
+  signed: 'bg-good/10 text-good',
+  outdated: 'bg-warn/10 text-warn',
+  none: 'bg-muted text-muted-foreground',
+};
+
+// The sign-off badge of a node: Signed off by a person on a date, Out of date, or No sign-off.
+export function SignoffBadgeView({ badge, className }: { badge: SignoffBadge; className?: string }) {
+  return (
+    <span data-testid="signoff-badge" data-signoff={badge.state} title={badge.text} className={cn('inline-flex min-h-5 max-w-full items-center rounded-md px-1.5 py-0.5 text-[11px] leading-tight break-words', SIGNOFF_TONE[badge.state], className)}>
+      {badge.text}
+    </span>
+  );
+}
+
 // A small round count of the neighbours that are not on the canvas.
 export function CountBadge({ count, className }: { count: number; className?: string }) {
   if (count <= 0) return null;
@@ -155,13 +170,14 @@ export function NodeSummaryView({ summary, count, status, change, className }: {
         <div className="truncate font-mono text-[10px] text-muted-foreground" title={summary.id}>
           {summary.id}
         </div>
-        {(summary.chips.length > 0 || !!status?.total || (!!change && change !== 'unchanged')) && (
+        {(summary.chips.length > 0 || !!status?.total || !!summary.signoff || (!!change && change !== 'unchanged')) && (
           <div className="flex flex-wrap gap-1 pt-0.5">
             {change && <ChangeTag change={change} />}
             {status && <StatusChip status={status} />}
             {summary.chips.map((c, i) => (
               <ChipView key={i} chip={c} />
             ))}
+            {summary.signoff && <SignoffBadgeView badge={summary.signoff} />}
           </div>
         )}
       </div>

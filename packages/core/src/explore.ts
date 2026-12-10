@@ -5,6 +5,7 @@ import type { Chip, Filters, Groups, Index, NodeStatus, Profile, Summary, VEdge,
 import { filterValues } from './tagged.js';
 import { fieldLabel } from './vocabulary.js';
 import { markerOf } from './provenance.js';
+import { signoffBadge, signoffStateOf } from './signoff-page.js';
 import { rankIndexOf, rankQuery } from './rank.js';
 import { getPath, isMuted, kindLabel, kindOf, kindPlural, linkedKinds, treeKinds } from './profile.js';
 
@@ -257,9 +258,9 @@ export function statusCountsBelow(index: Index, id: string): Record<string, numb
 
 // ---------- filters ----------
 
-type FacetKey = 'kinds' | 'lifecycles' | 'deliveries' | 'modules' | 'statuses' | 'markers' | 'changes';
+type FacetKey = 'kinds' | 'lifecycles' | 'deliveries' | 'modules' | 'statuses' | 'markers' | 'changes' | 'signoffs';
 const NODE_FIELD = { kinds: 'kind', lifecycles: 'lifecycle', deliveries: 'delivery' } as const;
-const FACET_KEYS: FacetKey[] = ['kinds', 'lifecycles', 'deliveries', 'modules', 'statuses', 'markers', 'changes'];
+const FACET_KEYS: FacetKey[] = ['kinds', 'lifecycles', 'deliveries', 'modules', 'statuses', 'markers', 'changes', 'signoffs'];
 
 // A node has a lifecycle when its kind is a hierarchy or linked kind. Parts and checks have none.
 const hasLifecycle = (index: Index, n: VNode): boolean => {
@@ -286,6 +287,8 @@ function facetValues(index: Index, n: VNode, key: string, f: Filters, skip?: str
   if (key === 'modules') return Array.from(groupsOf(index, n.id));
   if (key === 'markers') return [markerOf(index.profile.provenance, n.d)];
   if (key === 'changes') return [n.change ?? 'unchanged'];
+  // A node of a kind that takes no sign-off has no value, so an active sign-off filter leaves it out.
+  if (key === 'signoffs') return n.signoff ? [signoffStateOf(n)!] : [];
   if (key === 'statuses') return [statusOf(index, n.id, Object.fromEntries(activeOf(f.fields, skip))).value ?? ''];
   return [(n[NODE_FIELD[key as keyof typeof NODE_FIELD]] as string) || ''];
 }
@@ -510,7 +513,8 @@ export function summaryOf(index: Index, n: VNode): Summary {
       chips.push({ text: spec.template ? spec.template.replace('{value}', text) : text, tone: spec.tone ?? 'plain' });
     }
   }
-  return { kind: n.kind, title: n.title, sub: n.sub, id: n.id, muted, chips };
+  const signoff = signoffBadge(n);
+  return { kind: n.kind, title: n.title, sub: n.sub, id: n.id, muted, chips, ...(signoff ? { signoff } : {}) };
 }
 
 // ---------- export ----------

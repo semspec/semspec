@@ -6,6 +6,7 @@ import { embeddedObjects, getPath, withDefaultKind } from './profile.js';
 import { endProblems, linkTargetKey, propertyProblems, readLinkItem } from './edges.js';
 import { nodeCodeProblems } from './vocabulary.js';
 import { provenanceFields, provenanceProblems } from './provenance.js';
+import { signoffNodeProblems } from './signoff.js';
 import type { Graph, Profile } from './types.js';
 
 // Returns the errors, and the warnings. A warning does not stop the build.
@@ -57,6 +58,8 @@ export function validateGraph(graph: Graph, profile: Profile, labels?: string[],
   });
   // A field with a vocabulary holds codes of the scheme.
   list.forEach((n, i) => nodeCodeProblems(profile, n).forEach((m) => errors.push(`${label(i, n[profile.source.id])} ${m}`)));
+  // The sign-off field and the fingerprint fields of a node that takes a sign-off.
+  list.forEach((n, i) => signoffNodeProblems(profile, n).forEach((m) => errors.push(`${label(i, n[profile.source.id])} ${m}`)));
   // 2 objects with the same id must hold the same fields. The model keeps the first one.
   for (const e of profile.embedded ?? []) {
     const nodes = list as Record<string, any>[];

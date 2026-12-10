@@ -4,8 +4,8 @@ kind: reference
 title: The profile
 description: The keys of a profile.
 order: 2
-related: [external-links, markdown-folder, kinds-and-roles, edges, vocabularies, provenance, export, layouts, cross-links, specs]
-documents: [feat-author, req-profile-only, req-validate-profile, req-deliverables, req-embed-provider, req-spec-presets, req-external-links, req-decision-record, req-decision-routing]
+related: [signoff, external-links, markdown-folder, kinds-and-roles, edges, vocabularies, provenance, export, layouts, cross-links, specs]
+documents: [feat-author, req-profile-only, req-validate-profile, req-deliverables, req-embed-provider, req-spec-presets, req-external-links, req-decision-record, req-decision-routing, req-signoff-attribute, req-signoff-fingerprint]
 ---
 The profile is a JSON or YAML object. See [`schema/profile.schema.json`](../../schema/profile.schema.json) and the 2 examples in [`fixtures/`](../../fixtures/).
 
@@ -30,8 +30,9 @@ The profile is a JSON or YAML object. See [`schema/profile.schema.json`](../../s
 | `fieldFilters` | Filters on a list field or a text field: the field, a label, labels for values, a separator that groups the values in the picker, and an optional `from`. A node without the field takes the values of the nodes above or below it. The table has a column for each field. |
 | `vocabularies`, `fieldVocabularies` | The codes that a field can take, and what each code means. See [Vocabularies](vocabularies.md). |
 | `search` | The words that the search reads. `synonymFields` names node fields with words that mean the same as the title, for example a list of words to avoid. `fields` names more node fields to index. `boost` maps a field name to a weight. The built-in names are `id`, `title`, `sub`, `statement` and `parts`, with the weights 2, 3, 1, 1 and 1. A coded field is indexed under its own name with the weight 1. `embeddings` names the optional model for meaning search: `provider` (`ollama`, `openai-compatible` or `command`), `model`, and the optional `endpoint`, `dimensions`, `batch`, `apiKeyEnv`, `command`, `documentPrefix`, `queryPrefix` and `index`. The workspace file can hold the same key, and then it wins. Semspec ships no model and has no default model. See [Meaning search](../guide/meaning-search.md) and [MCP server](mcp.md). |
-| `gates` | The gap kinds that fail `semspec check`: `gates.fail` lists any of `bad-status`, `no-check`, `no-source`, `unplaced`, `unresolved-link`, `broken-cross-link` and `missing-deliverable`. The default is none. See [Gates](../guide/gates.md). |
+| `gates` | The gap kinds that fail `semspec check`: `gates.fail` lists any of `bad-status`, `no-check`, `no-source`, `unplaced`, `unresolved-link`, `broken-cross-link`, `missing-deliverable`, `outdated-signoff` and `no-signoff`. The default is none. See [Gates](../guide/gates.md). |
 | `deliverables` | What a task on a node of a kind must deliver, by kind id. See [Deliverables](#deliverables). |
+| `signoff` | The sign-off of a node by a person: the kinds, the list field of the entries, the names of the fields of an entry and what goes into the fingerprint. See [Sign-off](#sign-off). |
 | `spec` | The settings of `semspec spec`. `roots` lists the kinds whose nodes get a default document. `presets` maps a name to the options of a section marker, for example `{ shape: table, status: [open] }`. A marker takes a set with `use=<name>`. An unknown option in a set is an error. See [Markdown specs](../guide/specs.md). |
 | `provenance` | Where a fact comes from: the fields of the marker, the source, the date, the agent and the note, and the markers that need a source. See [Provenance](provenance.md). |
 | `iri`, `fieldIris` | The IRIs of the export: a base, prefixes, the field that holds a node IRI, and the property of a field. A kind, an edge, an edge property, a vocabulary and a concept can name an `iri` too. See [Export](export.md). |
@@ -156,6 +157,40 @@ decisions:
 | `marker` | `agent` and `person`: the provenance marker codes of a decision node. It needs `provenance.marker`. |
 
 `semspec check` reports an unknown kind, a link field that is not in `links`, a rule with no `match` part, a wrong `to`, a field name used twice, an unknown marker code, and a `log` or `folder` that leaves its root.
+
+## Sign-off
+
+The key `signoff` lets a person sign off a node. The sign-off is an entry in a list field of the node. A profile with no key has no sign-off behaviour. See [Sign off a node](../guide/signoff.md).
+
+```yaml
+signoff:
+  kinds: [requirement]
+  field: signoffs
+  returnField: returns
+  entry:
+    name: name
+    email: email
+    date: date
+    fingerprint: fingerprint
+    comment: comment
+  fingerprint:
+    fields: [statement, rationale]
+    parts: true
+    testFiles: false
+```
+
+| Key | Meaning |
+|---|---|
+| `kinds` | The kinds that take a sign-off. Needed. Each is a kind of the profile, and none has the role `check`. |
+| `field` | The list field of the node that holds the entries. Needed. It must not be a field that another part of the profile uses. |
+| `returnField` | The list field of the node that holds the entries of the returns for revision. It must not be a field that another part of the profile uses, and not a fingerprint field. The default is `returns`. |
+| `entry` | The names of the fields of an entry: `name`, `email`, `date`, `fingerprint` and `comment`. The defaults are the same words. The 5 names differ. A return for revision uses all 5. A sign-off uses the first 4. |
+| `fingerprint.fields` | The node fields in the fingerprint. Each holds a text or a list of texts. The default is the statement fields of the profile. |
+| `fingerprint.parts` | The id, the text and the checks of each part go into the fingerprint. The default is `true`. |
+| `fingerprint.testFiles` | A hash of each test file goes into the evidence part of the fingerprint. It needs `evidence` with a `file-name` or `file-titlepath` key rule, or `checks.detail.file`. The default is `false`. |
+| `reviewMarkers` | The codes of the provenance marker that the review in `serve` lists as needing a look. Each is a code of the marker vocabulary. It needs `provenance.marker`. The default is the code `inferred`, when the vocabulary has it. |
+
+`semspec check` reports an unknown kind, a field that another part of the profile uses, an entry field name used twice, a return field that another part uses, a fingerprint field that is a part, a check, a link or the sign-off field, and a review marker that is not a code of the marker vocabulary.
 
 ## Deliverables
 

@@ -2,6 +2,7 @@
 // Copyright 2026 The Semspec Authors
 // The gates of the check command: the gaps of a graph that its profile marks as failing.
 import { gapLists, type GraphIndex } from './agent.js';
+import { signoffPerson } from './signoff.js';
 import type { GateKind } from './types.js';
 
 export interface GateFinding {
@@ -27,6 +28,11 @@ export function gateFindings(graphs: GraphIndex[]): GateFinding[] {
     lists.unresolvedLinks.forEach((u) => add('unresolved-link', u.from, `The edge "${u.edge}" names the node "${u.to}", which is not in the graph.`));
     lists.brokenCrossLinks.forEach((c) => add('broken-cross-link', c.from, `The cross link "${c.field}" names the node "${c.to}", which is not in the graph "${c.graph}".`));
     lists.missingDeliverables.forEach((d) => add('missing-deliverable', d.node, d.message));
+    for (const n of g.index.model.nodes) {
+      if (!n.signoff) continue;
+      if (!n.signoff.entries.length) add('no-signoff', n.id, `The ${n.kind} "${n.title}" has no sign-off.`);
+      for (const e of n.signoff.entries) if (e.state === 'outdated') add('outdated-signoff', n.id, `The sign-off of ${signoffPerson(e)} is out of date. The ${n.kind} "${n.title}" changed after the sign-off.`);
+    }
   }
   return found;
 }

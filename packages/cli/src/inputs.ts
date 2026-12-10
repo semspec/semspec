@@ -9,6 +9,7 @@ import { validateGraph, validateProfile } from './validate';
 import { resolveVocabularyFiles } from './vocabulary';
 import { readGraphFolder } from './yaml';
 import { staleGraph, verifiedGraph } from './test-record';
+import { withSignoffHashes } from './signoff';
 
 // Reads and checks the profile. It throws on an error.
 export function loadProfile(profilePath: string): Profile {
@@ -42,7 +43,7 @@ export function loadInputs(graphPath: string, profilePath: string, exclude: stri
   const checked = validateGraph(graph, profile, labels);
   if (checked.errors.length) throw new Error(`The graph "${graphPath}" is not valid:\n  ${checked.errors.slice(0, 20).join('\n  ')}`);
   const verified = options.evidenceErrors === 'warn' ? evidenceOrWarning(graph, profile, profilePath, graphPath) : verifiedGraph(graph, profile, profilePath, graphPath);
-  return { graph: verified.graph, profile, files, warnings: [...extra, ...checked.warnings, ...verified.warnings] };
+  return { graph: withSignoffHashes(verified.graph, profile, profilePath), profile, files, warnings: [...extra, ...checked.warnings, ...verified.warnings] };
 }
 
 function evidenceOrWarning(graph: Graph, profile: Profile, profilePath: string, graphPath: string): { graph: Graph; warnings: string[] } {

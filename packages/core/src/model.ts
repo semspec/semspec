@@ -12,6 +12,7 @@ import { allLinkFields, crossLinkTargets, embeddedObjects, firstOf, getPath, isM
 import { propsKey, readLinkItem, refProps, linkTargetKey } from './edges.js';
 import { derivedEdgeName } from './provenance.js';
 import { evidenceOf } from './evidence.js';
+import { nodeSignoff, SIGNOFF_FILE_HASHES_KEY } from './signoff.js';
 import { checkKey, checkTitle, citationTitle, deriveTitle, snippet, wordCasing } from './titles.js';
 
 // The items of a link field. A value that is not a list has none.
@@ -63,6 +64,8 @@ export function buildModel(graph: Graph, input: ProfileInput): Model {
   // Evidence is derived when a condition carries a verification. A load of the raw graph file stays authored.
   // The derived status alone cannot tell it, because a condition with no status and no answered check derives no status.
   const derived = !!evidenceOf(P) && P.parts!.some((part) => graphNodes.some((n) => n[kindKey] === part.owner && ((n[part.field] as Record<string, any>[]) ?? []).some((a) => a.verification !== undefined)));
+  // The hash of each test file, when the cli gives it. The fingerprint of a sign-off reads it.
+  const fileHashes = graph[SIGNOFF_FILE_HASHES_KEY] as Record<string, string> | undefined;
   const blank = { lifecycle: '', delivery: '', level: '', statement: '', parents: [] as string[], up: [] as string[] };
 
   for (const n of graphNodes) {
@@ -73,6 +76,7 @@ export function buildModel(graph: Graph, input: ProfileInput): Model {
     const raw: Record<string, any> = {};
     for (const key of Object.keys(n)) if (key !== idKey && key !== kindKey) raw[key] = n[key];
     for (const part of P.parts!) delete raw[part.field];
+    const signoff = nodeSignoff(P, n, fileHashes);
     let d = raw;
     for (const e of P.embedded!) if (n[kindKey] === e.owner) d = omitPath(d, e.field);
     addNode({
@@ -90,6 +94,7 @@ export function buildModel(graph: Graph, input: ProfileInput): Model {
       // With derived evidence, the conditions give the status of a node above them. The authored status stays visible.
       status: derived ? undefined : statusValue(n),
       ...(derived ? { authoredStatus: statusValue(n) } : {}),
+      ...(signoff ? { signoff } : {}),
     });
   }
 

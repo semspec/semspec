@@ -118,7 +118,9 @@ export interface StatusSpec {
 //   unresolved-link: a link that names a node that is not in the graph.
 //   broken-cross-link: a cross link that names a node that is not in the other graph of the workspace.
 //   missing-deliverable: a node that misses a deliverable that the profile states for its kind.
-export const GATE_KINDS = ['bad-status', 'no-check', 'no-source', 'unplaced', 'unresolved-link', 'broken-cross-link', 'missing-deliverable'] as const;
+//   outdated-signoff: a sign-off whose fingerprint differs from the fingerprint of its node.
+//   no-signoff: a node of a kind that takes a sign-off and has none.
+export const GATE_KINDS = ['bad-status', 'no-check', 'no-source', 'unplaced', 'unresolved-link', 'broken-cross-link', 'missing-deliverable', 'outdated-signoff', 'no-signoff'] as const;
 export type GateKind = (typeof GATE_KINDS)[number];
 export interface GateSpec {
   fail?: GateKind[];
@@ -190,6 +192,184 @@ export interface DecisionsSpec {
   routing?: DecisionRule[];
   // The marker codes of the provenance of a decision node, when the profile has a provenance marker.
   marker?: { agent?: string; person?: string };
+}
+
+// The names of the fields of 1 sign-off entry. A name that is left out has the default of DEFAULT_SIGNOFF_ENTRY_FIELDS.
+// `comment` is used by the entries of a return for revision only.
+export interface SignoffEntryFields {
+  name?: string;
+  email?: string;
+  date?: string;
+  fingerprint?: string;
+  comment?: string;
+}
+
+// The settings of the sign-off of a node. See signoff.ts.
+export interface SignoffSpec {
+  // The kinds that take a sign-off.
+  kinds: string[];
+  // The list field of the node that holds the sign-off entries.
+  field: string;
+  // The list field of the node that holds the entries of the returns for revision. The default is `returns`.
+  returnField?: string;
+  entry?: SignoffEntryFields;
+  fingerprint?: {
+    // The node fields that go into the fingerprint. The default is the statement fields of the profile.
+    fields?: string[];
+    // The text, the id and the checks of each part go into the fingerprint. The default is true.
+    parts?: boolean;
+    // A hash of each test file goes into the evidence part of the fingerprint. The default is false.
+    testFiles?: boolean;
+  };
+  // The codes of the provenance marker that the review lists as needing a look. Each is a code of the marker vocabulary.
+  // The default is the code `inferred`, when the vocabulary has it. It needs `provenance.marker`.
+  reviewMarkers?: string[];
+}
+
+// A sign-off entry with its state. `current` means the fingerprint of the entry equals the fingerprint of the node.
+export interface SignoffEntryState {
+  name: string;
+  email: string;
+  date: string;
+  fingerprint: string;
+  state: 'current' | 'outdated';
+}
+
+// An entry of a return for revision with its state. `open` means the fingerprint of the entry equals the fingerprint of the node.
+// `answered` means the node changed after the return.
+export interface ReturnEntryState {
+  name: string;
+  email: string;
+  date: string;
+  fingerprint: string;
+  comment: string;
+  state: 'open' | 'answered';
+}
+
+// The sign-offs of a node. `fingerprint` is the fingerprint of the node now. `signed` is true when 1 entry is current.
+// `returns` holds the returns for revision of the node.
+export interface NodeSignoff {
+  fingerprint: string;
+  entries: SignoffEntryState[];
+  returns: ReturnEntryState[];
+  signed: boolean;
+}
+
+// What a person decides for a node in a review.
+export type SignoffAction = 'signoff' | 'return';
+
+// A pending decision. It stays in the pending file of the repository until the commit.
+// `graph` is the path of the graph in the repository. `fingerprint` is the fingerprint of the node as the person saw it.
+export interface SignoffDecision {
+  graph: string;
+  node: string;
+  action: SignoffAction;
+  // The reason of a return. A return needs it. A sign-off has none.
+  comment?: string;
+  name: string;
+  email: string;
+  // A UTC time with seconds, for example 2026-01-31T09:30:00Z.
+  time: string;
+  fingerprint: string;
+}
+
+// A pending decision as the endpoint of serve lists it. `file` is the node file in the repository.
+// `clean` is false when the file has changes that git does not hold in HEAD. Such a file takes no commit.
+export interface SignoffPendingItem {
+  node: string;
+  action: SignoffAction;
+  comment?: string;
+  name: string;
+  email: string;
+  time: string;
+  fingerprint: string;
+  file: string;
+  clean: boolean;
+  // Why the decision cannot be committed now, when it cannot.
+  problem?: string;
+}
+
+// The sign-off part of 1 graph of the server.
+export interface SignoffGraphPayload {
+  id: string;
+  label: string;
+  pending: SignoffPendingItem[];
+  // The git identity of the repository of this graph, or why there is none. They are set only when they differ from the
+  // `person` or the `personError` of the whole answer, as for a graph in another repository.
+  person?: { name: string; email: string };
+  personError?: string;
+  // The ids of the nodes whose file has changes that git does not hold in HEAD.
+  changed: string[];
+  error?: string;
+}
+
+// The answer of `GET /api/signoff`. `person` is the git identity of the repository.
+export interface SignoffPayload {
+  person?: { name: string; email: string };
+  // Why there is no person: what the user must set in git.
+  personError?: string;
+  graphs: SignoffGraphPayload[];
+}
+
+// The body of `POST /api/signoff/decide`.
+export interface SignoffDecideBody {
+  graph: string;
+  node: string;
+  action: SignoffAction;
+  comment?: string;
+  // The fingerprint of the node as the page showed it. serve refuses the decision when the node has another fingerprint now.
+  fingerprint?: string;
+}
+
+// The body of `POST /api/signoff/withdraw`.
+export interface SignoffWithdrawBody {
+  graph: string;
+  node: string;
+}
+
+// The state of the sign-off of a node: signed (1 entry is current), outdated (entries, none current) or none (no entry).
+export type SignoffState = 'signed' | 'outdated' | 'none';
+
+// The badge of a node: the state and its text, for example "Signed off by Ada Example on 2026-01-31".
+export interface SignoffBadge {
+  state: SignoffState;
+  text: string;
+}
+
+// The changes of a node since the commit that added 1 out-of-date sign-off entry.
+// `fields` and `conditions` have the shape of the diff of the Changes mode. `commit` is missing when no commit holds the entry.
+export interface SignoffSinceEntry {
+  name: string;
+  email: string;
+  date: string;
+  fingerprint: string;
+  commit?: string;
+  fields: FieldChange[];
+  conditions: ConditionChange[];
+  // Why the changes are not known, when they are not.
+  problem?: string;
+}
+
+// The answer of `GET /api/signoff/since`: 1 item for each out-of-date entry of the node.
+export interface SignoffSincePayload {
+  graph: string;
+  node: string;
+  entries: SignoffSinceEntry[];
+}
+
+// The answer of `POST /api/signoff/decide`.
+export interface SignoffDecideResult {
+  graph: string;
+  decision: SignoffPendingItem;
+}
+
+// The commit that the commit endpoint or the command makes.
+export interface SignoffCommitResult {
+  commit: string;
+  signedOff: string[];
+  returned: string[];
+  // Problems after the commit, for example a node file that changed while the commit ran.
+  warnings: string[];
 }
 
 // A filter on a list field or a text field of a node.
@@ -417,6 +597,8 @@ export interface Profile {
   layout?: ProfileLayout;
   // The decisions that an agent asks for through the MCP server. See `DecisionsSpec`.
   decisions?: DecisionsSpec;
+  // The sign-off of a node by a person. See `SignoffSpec`.
+  signoff?: SignoffSpec;
 }
 
 // A graph is a list of nodes. Each node has an id, a kind and any other fields.
@@ -484,6 +666,8 @@ export interface VNode {
   change?: NodeChange;
   // True for a node that the base has and the current graph lacks. The page adds it in the Changes mode.
   removed?: boolean;
+  // The sign-offs of the node with their state. Set only when the profile has the key `signoff` and the kind takes a sign-off.
+  signoff?: NodeSignoff;
 }
 
 // The change of a node against a base: new, changed or removed. A node that is not in the diff is unchanged.
@@ -603,6 +787,8 @@ export interface Filters {
   fields?: Record<string, string[]>;
   // The selected changes of the Changes mode: new, changed, removed or unchanged.
   changes?: string[];
+  // The selected sign-off states: signed, outdated or none. A node of a kind that takes no sign-off matches none of them.
+  signoffs?: string[];
 }
 
 export interface Walk {
@@ -623,6 +809,8 @@ export interface Summary {
   id: string;
   muted: boolean;
   chips: Chip[];
+  // The sign-off badge of a node of a kind that takes a sign-off.
+  signoff?: SignoffBadge;
 }
 
 // The status of a node: its own value, or the roll-up of the nodes below it.

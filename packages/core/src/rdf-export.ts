@@ -7,6 +7,7 @@ import { structuralFields } from './export-fields.js';
 import { isIsoDate } from './edges.js';
 import { iriMap, type IriMap } from './iri.js';
 import { derivedEdgeName, provenanceFields, provenanceOf } from './provenance.js';
+import { signoffReturnField } from './signoff.js';
 import { DCT, OWL, PROV, RDFS, RDF_TYPE, SKOS, XSD, blank, iri, list, lit, mergePrefixes, typed, type PO, type RdfDataset, type RdfGraph, type Term, type Triple } from './rdf.js';
 import { fieldConcept, schemeOfField } from './vocabulary.js';
 import type { Model, PropertyType } from './types.js';
@@ -20,6 +21,15 @@ export interface GraphInput {
   // The name of the graph in the dataset. A single graph has none.
   name?: string;
   resolveCross?: CrossResolver;
+}
+
+// The role of the person of a sign-off in the export.
+export const SIGNER_ROLE = 'signer';
+
+// The time of a sign-off as a term: xsd:dateTime for a timestamp, an xsd date type for an ISO date, nothing for any other text.
+function signoffTime(v: string): Term | undefined {
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(v)) return typed(v, 'dateTime');
+  return isIsoDate(v) ? typed(v, dateType(v)) : undefined;
 }
 
 // The datatype of a date string: xsd:gYear, xsd:gYearMonth or xsd:date.
@@ -153,6 +163,7 @@ export function graphTriples(input: GraphInput, prefixes: Record<string, string>
   const skip = structuralFields(P);
   provenanceFields(P.provenance).forEach((f) => skip.add(f));
   if (P.iri?.field) skip.add(P.iri.field);
+  if (P.signoff) skip.add(P.signoff.field).add(signoffReturnField(P.signoff));
   const crossFields = new Set((P.crossLinks ?? []).map((c) => c.field));
   const coded = new Set(Object.keys(P.fieldVocabularies ?? {}).filter((f) => schemeOfField(P, f)));
   const fieldKinds = new Map<string, 'object' | 'datatype'>();
@@ -160,13 +171,14 @@ export function graphTriples(input: GraphInput, prefixes: Record<string, string>
   const body: Triple[] = [];
   const nodeIri = new Map(model.nodes.map((n) => [n.id, I.node(n.id, n.kind, n.d)]));
   const hasProvenance = P.provenance !== undefined;
+  let signers = false;
   const crossGraphOf = new Map((P.crossLinks ?? []).map((c) => [c.field, c.graph]));
 
   for (const n of model.nodes) {
     const s = nodeIri.get(n.id)!;
     const add = (p: string, o: Term, ann?: PO[]) => body.push({ s, p, o, ...(ann ? { ann } : {}) });
     add(RDF_TYPE, iri(I.kind(n.kind)));
-    if (hasProvenance) add(RDF_TYPE, iri(`${PROV}Entity`));
+    if (hasProvenance || n.signoff?.entries.length) add(RDF_TYPE, iri(`${PROV}Entity`));
     add(`${RDFS}label`, lit(n.title));
     add(`${DCT}identifier`, lit(n.id));
     // A link to an outside tool, of a node or of a check.
@@ -193,6 +205,16 @@ export function graphTriples(input: GraphInput, prefixes: Record<string, string>
       }
     }
     for (const po of provenanceProperties(model, I, n.d, agents)) add(po.p, po.o);
+    for (const e of n.signoff?.entries ?? []) {
+      // A person is known by the email. 2 people with the same name stay apart.
+      const who = I.agent(e.email || e.name);
+      agents.set(who, e.name || e.email);
+      signers = true;
+      const time = signoffTime(e.date);
+      add(`${PROV}qualifiedAttribution`, blank([{ p: RDF_TYPE, o: iri(`${PROV}Attribution`) }, { p: `${PROV}agent`, o: iri(who) }, { p: `${PROV}hadRole`, o: iri(I.role(SIGNER_ROLE)) }, ...(time ? [{ p: `${PROV}atTime`, o: time }] : [])]));
+      // An out-of-date sign-off does not attribute the node as it is now.
+      if (e.state === 'current') add(`${PROV}wasAttributedTo`, iri(who));
+    }
   }
 
   for (const e of model.edges) {
@@ -218,7 +240,8 @@ export function graphTriples(input: GraphInput, prefixes: Record<string, string>
     { s: agent, p: RDF_TYPE, o: iri(`${PROV}Agent`) },
     { s: agent, p: `${RDFS}label`, o: lit(name) },
   ]);
-  return [...ontologyTriples(model, I, fieldKinds), ...vocabularyTriples(model, I), ...body, ...agentTriples];
+  const roleTriples: Triple[] = signers ? [{ s: I.role(SIGNER_ROLE), p: RDF_TYPE, o: iri(`${PROV}Role`) }, { s: I.role(SIGNER_ROLE), p: `${RDFS}label`, o: lit(SIGNER_ROLE) }] : [];
+  return [...ontologyTriples(model, I, fieldKinds), ...vocabularyTriples(model, I), ...body, ...agentTriples, ...roleTriples];
 }
 
 // The RDF of 1 graph, or of a list of named graphs of a workspace.

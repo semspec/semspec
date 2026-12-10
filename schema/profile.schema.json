@@ -393,8 +393,8 @@
         "fail": {
           "type": "array",
           "uniqueItems": true,
-          "description": "The gap kinds that fail the check. bad-status: a node whose own status has the tone bad. no-check: a part with no check. no-source: a node that needs a source and has none. unplaced: a node that no parent field places. unresolved-link: a link to a node that is not in the graph. broken-cross-link: a cross link to a node that is not in the other graph. missing-deliverable: a node that misses a deliverable of its kind.",
-          "items": { "enum": ["bad-status", "no-check", "no-source", "unplaced", "unresolved-link", "broken-cross-link", "missing-deliverable"] }
+          "description": "The gap kinds that fail the check. bad-status: a node whose own status has the tone bad. no-check: a part with no check. no-source: a node that needs a source and has none. unplaced: a node that no parent field places. unresolved-link: a link to a node that is not in the graph. broken-cross-link: a cross link to a node that is not in the other graph. missing-deliverable: a node that misses a deliverable of its kind. outdated-signoff: a sign-off whose fingerprint differs from its node. no-signoff: a node of a kind that takes a sign-off and has none.",
+          "items": { "enum": ["bad-status", "no-check", "no-source", "unplaced", "unresolved-link", "broken-cross-link", "missing-deliverable", "outdated-signoff", "no-signoff"] }
         }
       }
     },
@@ -495,6 +495,40 @@
           "additionalProperties": false,
           "properties": { "agent": { "type": "string", "minLength": 1 }, "person": { "type": "string", "minLength": 1 } }
         }
+      }
+    },
+    "signoff": {
+      "type": "object",
+      "description": "Requirement sign-off. A person reviews a node and signs it off. The sign-off is an entry in a list field of the node. The signed git commit that adds the entry proves who signed.",
+      "required": ["kinds", "field"],
+      "additionalProperties": false,
+      "properties": {
+        "kinds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "The kinds that take a sign-off. Each must be a kind of the profile." },
+        "field": { "type": "string", "minLength": 1, "description": "The list field of the node that holds the sign-off entries. It must not be another field of the profile." },
+        "returnField": { "type": "string", "minLength": 1, "description": "The list field of the node that holds the entries of the returns for revision. It must not be another field of the profile. The default is returns." },
+        "entry": {
+          "type": "object",
+          "description": "The names of the fields of 1 entry. A name that is left out has its default.",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1, "description": "The name of the person, as git has it for the author. The default is name." },
+            "email": { "type": "string", "minLength": 1, "description": "The email of the person, as git has it for the author. The default is email." },
+            "date": { "type": "string", "minLength": 1, "description": "The date or the time of the sign-off. The default is date." },
+            "fingerprint": { "type": "string", "minLength": 1, "description": "The fingerprint of the node at the sign-off. The default is fingerprint." },
+            "comment": { "type": "string", "minLength": 1, "description": "The comment of a return for revision. The default is comment." }
+          }
+        },
+        "fingerprint": {
+          "type": "object",
+          "description": "What goes into the fingerprint of a node.",
+          "additionalProperties": false,
+          "properties": {
+            "fields": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "The node fields that go into the fingerprint. Each holds a text or a list of texts. The default is the statement fields of the profile." },
+            "parts": { "type": "boolean", "description": "The id, the text and the checks of each part go into the fingerprint. The default is true." },
+            "testFiles": { "type": "boolean", "description": "A hash of each test file goes into the evidence part of the fingerprint. The default is false." }
+          }
+        },
+        "reviewMarkers": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "The codes of the provenance marker that the review lists as needing a look. Each must be a code of the marker vocabulary. The default is the code inferred, when the vocabulary has it. It needs provenance.marker." }
       }
     },
     "deliverables": {

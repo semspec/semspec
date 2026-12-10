@@ -5,7 +5,7 @@ title: Command line
 description: The commands and options of the semspec command.
 order: 1
 related: [getting-started, yaml-folder, workspace, export, schemas, mcp, gates, meaning-search, specs]
-documents: [req-build-info, req-serve, req-build-html, req-serve-live, req-node-source, cap-validate, req-validate-graph, req-validate-profile, req-mcp-serve, req-search-keyword, req-gate-check, req-context-slice, req-deliverables, req-embed-provider, req-embed-index, req-embed-hybrid, req-spec-markers, req-spec-check, req-spec-default, req-coverage-query, req-plugin-packages, req-graph-diff]
+documents: [req-build-info, req-serve, req-build-html, req-serve-live, req-node-source, cap-validate, req-validate-graph, req-validate-profile, req-mcp-serve, req-search-keyword, req-gate-check, req-context-slice, req-deliverables, req-embed-provider, req-embed-index, req-embed-hybrid, req-spec-markers, req-spec-check, req-spec-default, req-coverage-query, req-plugin-packages, req-graph-diff, req-signoff-check, req-signoff-commit]
 ---
 ## Commands
 
@@ -33,6 +33,8 @@ semspec spec --graph <graph> --profile <profile> <template.md>... [--check] [--j
 semspec spec --workspace <file> --out <dir> [--roots <kind,...>] [--glossary <graph id>] [--check] [--json]
 semspec check --graph <graph> --profile <profile> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict]
 semspec check --workspace <file> [--changed <file>...] [--json] [--strict]
+semspec signoff --graph <graph> --profile <profile> (--commit | --patch [--out <file>] | --list) [--exclude <pattern>]...
+semspec signoff --workspace <file> (--commit | --patch [--out <file>] | --list)
 semspec schema --profile <profile> --out <dir>
 semspec export --graph <graph> --profile <profile> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
 semspec export --workspace <file> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
@@ -55,6 +57,7 @@ semspec version --json
 - `coverage` reports the status of the conditions in a selection. See below.
 - `diff` reports the nodes and conditions that the graph adds, changes or removes against a base version, with a Mermaid diagram. See below.
 - `spec` fills the marked sections of Markdown templates from the graph, or writes default documents. See below.
+- `signoff` commits the pending decisions of a review as 1 signed git commit, writes them as a patch, or lists them. See below.
 - `plugins` lists the plugins that the profile names. See below.
 - `schema` writes 1 JSON Schema for each kind of the profile. See [The schemas of the kinds](schemas.md).
 - `export` writes the graph for other tools. See [Export](export.md).
@@ -103,6 +106,22 @@ The details panel of a node that comes from a file has a Source section. It show
 | `--strict` | A warning also fails the check. |
 
 Each finding takes 1 line, `<level> <file or node id>: <message>`, sorted, and a summary line ends the output. The exit code is 0 when the check finds no error, 1 when it finds an error, and 2 for a wrong use of the command.
+
+The gate kinds of `gates.fail` are `bad-status`, `no-check`, `no-source`, `unplaced`, `unresolved-link`, `broken-cross-link`, `missing-deliverable`, `outdated-signoff` and `no-signoff`. A profile with the key `signoff` also gets a check of the commit of each sign-off entry. An entry whose commit has no valid signature of its person is an error. An entry that is not committed yet, and a repository that cannot verify signatures, are warnings. See [Sign off a node](../guide/signoff.md).
+
+## Signoff
+
+`semspec signoff` works on the decisions that a person took in the review of `serve`. It makes no decision. Only `serve` takes a decision, from a page on the same machine. See [Sign off a node](../guide/signoff.md#the-review-in-serve).
+
+| Option | Meaning |
+| --- | --- |
+| `--commit` | Make 1 signed git commit of the pending decisions. The commit holds the entries and no other change of the working tree. |
+| `--patch` | Print the pending decisions as a patch against HEAD. `git apply --cached` applies the patch to a clean node file. |
+| `--out <file>` | With `--patch`: write the patch to the file. Without it, the command prints the patch. |
+| `--list` | List the pending decisions. |
+| `--exclude <pattern>` | As for `build`. The option can repeat. |
+
+Use exactly 1 of `--commit`, `--patch` and `--list`. The commit uses the git identity and the signing setup of the repository. A failed commit keeps the pending decisions, changes no file and prints the error of git. The exit code is 0 for success, 1 for a failure and 2 for a wrong use of the command.
 
 ## Plugins
 

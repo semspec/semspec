@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 import { useMemo, useRef, useState, useEffect } from 'react';
-import { ArrowLeft, ChevronDown, GitCompare, Info, Layers, ListTree, Menu, Monitor, Moon, Network, Palette, RotateCcw, Sun, Table2, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ClipboardCheck, GitCompare, Info, Layers, ListTree, Menu, Monitor, Moon, Network, Palette, RotateCcw, Sun, Table2, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
@@ -19,6 +19,7 @@ import { ThemeSwitch } from '@/components/theme-switch';
 import { TreePanel } from '@/components/tree-panel';
 import { BaseControl } from '@/components/base-control';
 import { DecisionDashboard, DecisionsEntry } from '@/components/decision-dashboard';
+import { ReviewPanel, ReviewToggle, SignoffBar, useReviewAvailable } from '@/components/signoff-review';
 import { incomingCrossLinks, kindColorCss, workspaceViews, type PageDiff, type WorkspaceData } from '@semspec/core';
 import { fetchDiff } from '@/lib/base-source';
 import { Core, setProfile, type Model } from '@/lib/core';
@@ -29,7 +30,8 @@ import { useViewer, type View, type Viewer } from '@/lib/use-viewer';
 import { attachAddress } from '@/lib/address';
 import { hasDecisionsToken } from '@/lib/decisions-source';
 import { loadDecisions, useDecisionsStore } from '@/lib/decisions-store';
-import { useLiveError } from '@/lib/live';
+import { onLiveReload, useLiveError } from '@/lib/live';
+import { loadSignoff, useSignoffStore } from '@/lib/signoff-store';
 import { attachPersistence, diffOfView, hydrate, loadDiff, patchGraph, resetStored, setActive, useAppStore, type GraphState } from '@/lib/store';
 import { WorkspaceContext, type WorkspaceApi } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
@@ -162,6 +164,9 @@ function Welcome({ v, onStart }: { v: Viewer; onStart?: () => void }) {
 }
 
 function CenterView({ v, onStart, center, onCentered }: { v: Viewer; onStart?: () => void; center?: CenterTarget | null; onCentered?: (seq: number) => void }) {
+  // The review shows in place of the canvas. A stored review state does nothing on a page that has no review.
+  const reviewAvailable = useReviewAvailable(v.graph);
+  if (v.review && reviewAvailable) return <ReviewPanel v={v} />;
   if (!v.scope && !v.walk) return <Welcome v={v} onStart={onStart} />;
   if (v.view === 'table') return <TableView v={v} />;
   const mode = v.view === 'cards' ? 'cards' : 'graph';
@@ -204,6 +209,17 @@ export function App({ data, diff }: { data: WorkspaceData; diff?: PageDiff }) {
   useEffect(() => {
     void loadDecisions();
   }, [data]);
+  // A page that serve gave reads the sign-offs when a graph takes them. A page with no token of serve has no review.
+  // The page reads the list again after each reload event of serve.
+  const takesSignoff = data.graphs.some((g) => g.model.profile.signoff !== undefined);
+  useEffect(() => {
+    if (!takesSignoff) return undefined;
+    void loadSignoff();
+    return onLiveReload(() => {
+      useSignoffStore.setState({ since: {} });
+      void loadSignoff();
+    });
+  }, [data, takesSignoff]);
   const dashboard = useAppStore((s) => s.dashboard);
   const decisionsStatus = useDecisionsStore((s) => s.status);
   const showDashboard = dashboard && hasDecisionsToken() && decisionsStatus !== 'unavailable';
@@ -414,6 +430,7 @@ function GraphApp({
               </Toggle>
             )}
             <ChangesToggle v={v} />
+            <ReviewToggle v={v} />
             <BaseControl />
             <DecisionsEntry />
             <Tabs value={v.view} onValueChange={(val) => v.setView(val as View)}>
@@ -478,6 +495,7 @@ function GraphApp({
           </ResizablePanel>
         </ResizablePanelGroup>
         )}
+        <SignoffBar v={v} />
         {phone && (
           <>
             <Sheet open={treeOpen} onOpenChange={setTreeOpen}>
@@ -532,6 +550,7 @@ function PhoneHeader({
   const { choice, setChoice } = useTheme();
   const status = model.profile.status;
   const hasDiff = useAppStore((s) => s.diff.base !== null && !!diffOfView(s.diff, v.graph));
+  const reviewAvailable = useReviewAvailable(v.graph);
   return (
     <header className="flex shrink-0 flex-col gap-1.5 border-b bg-card px-2 py-1.5" data-testid="phone-header">
       <div className="flex items-center gap-1.5">
@@ -581,6 +600,11 @@ function PhoneHeader({
             <DropdownMenuCheckboxItem checked={v.changes} disabled={!hasDiff} onCheckedChange={v.setChanges}>
               <GitCompare /> Colour by change{hasDiff ? '' : ' (needs a base)'}
             </DropdownMenuCheckboxItem>
+            {reviewAvailable && (
+              <DropdownMenuCheckboxItem checked={v.review} onCheckedChange={v.setReview} data-testid="review-menu-item">
+                <ClipboardCheck /> Review
+              </DropdownMenuCheckboxItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuLabel>Theme</DropdownMenuLabel>

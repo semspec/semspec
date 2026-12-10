@@ -11,7 +11,8 @@ import { markdownLink, nodeLinks } from './external-links.js';
 import { statusOf } from './explore.js';
 import { getPath, refsOf } from './profile.js';
 import { derivedEdgeName, provenanceFields, provenanceOf } from './provenance.js';
-import type { Concept, ExternalLink, Index, Profile, VNode } from './types.js';
+import { signoffPerson } from './signoff.js';
+import type { Concept, ExternalLink, Index, NodeSignoff, Profile, VNode } from './types.js';
 
 export const DEFAULT_SLICE_BUDGET = 6000;
 export const MAX_SLICE_DEPTH = 5;
@@ -100,6 +101,8 @@ export interface Slice {
   status?: SliceStatus & { own: boolean };
   fields: Record<string, unknown>;
   provenance?: Record<string, unknown>;
+  // The sign-offs of the node with their state. Absent when the profile has no key `signoff` or the kind takes none.
+  signoff?: NodeSignoff;
   // From the root down to the parent of the node. Each item has an id, a kind and a title.
   path: Brief[];
   parts: SlicePart[];
@@ -308,6 +311,7 @@ function build(graphs: GraphIndex[], g: GraphIndex, n: VNode, depth: number, sha
     ...(status?.value ? { status: { ...statusOfNode(p, status.value, status.tone)!, own: n.status !== undefined } } : {}),
     fields: plainFields(p, n),
     ...(Object.keys(prov).length ? { provenance: { ...prov, ...(sourceNode ? { sourceTitle: sourceNode.title } : {}) } } : {}),
+    ...(n.signoff ? { signoff: n.signoff } : {}),
     path,
     ...(nodeLinks(p, n).length ? { links: nodeLinks(p, n) } : {}),
     parts,
@@ -398,6 +402,12 @@ export function sliceMarkdown(s: Slice): string {
   if (s.provenance) {
     section('Provenance');
     for (const [k, v] of Object.entries(s.provenance)) line(`- ${k}: ${oneLine(valueText(v))}`);
+  }
+  if (s.signoff) {
+    section('Sign-offs');
+    line(s.signoff.entries.length ? (s.signoff.signed ? 'Signed off.' : 'Not signed off: no sign-off is current.') : 'Not signed off: no sign-off.');
+    for (const e of s.signoff.entries) line(`- ${e.state === 'current' ? 'Current' : 'Out of date'}: ${signoffPerson(e)}`);
+    for (const r of s.signoff.returns) line(`- ${r.state === 'open' ? 'Returned for revision' : 'Returned for revision, answered'}: ${signoffPerson(r)}: ${oneLine(r.comment)}`);
   }
   if (s.path.length) {
     section('Path to the root');

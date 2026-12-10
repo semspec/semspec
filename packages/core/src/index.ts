@@ -37,3 +37,5 @@ export * from './evidence.js';
 export * from './diff.js';
 export * from './changes.js';
 export * from './decisions.js';
+export * from './signoff.js';
+export * from './signoff-page.js';

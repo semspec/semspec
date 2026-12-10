@@ -18,9 +18,12 @@ cli-command:
   version: req-build-info
   export: req-export-rdf-cypher
   plugins: req-plugin-packages
+  signoff: req-signoff-commit
   diff: req-graph-diff
 cli-flag:
   "--sources": req-node-source
+  "--commit": req-signoff-commit
+  "--patch": req-signoff-commit
   "--base": req-graph-diff
   "--base-graph": req-graph-diff
   "--graph": req-mcp-serve
@@ -73,6 +76,7 @@ profile-key:
   provenance: req-provenance
   refs: req-refs-list
   search: req-search-synonyms
+  signoff: req-signoff-attribute
   spec: req-spec-presets
   supersededBy: req-schema-fields
   verification: req-test-record
@@ -116,3 +120,14 @@ app-control:
   Earlier answers: req-decision-dashboard
   Decide as a person: req-decision-dashboard
   Cancel: req-decision-dashboard
+  Review: req-signoff-review
+  Review the nodes that need a person: req-signoff-review
+  Review groups: req-signoff-review
+  Show the changes since the sign-off: req-signoff-review
+  Sign off: req-signoff-review
+  Return for revision: req-signoff-review
+  Withdraw: req-signoff-review
+  Pending decisions: req-signoff-commit
+  Patch: req-signoff-commit
+  Copy: req-signoff-commit
+  Download: req-signoff-commit

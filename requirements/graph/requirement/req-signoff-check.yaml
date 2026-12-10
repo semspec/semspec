@@ -1,8 +1,6 @@
 id: req-signoff-check
 kind: requirement
 title: Fail on out-of-date or forged sign-offs
-state: draft
-priority: next
 statement: "The check verifies each sign-off and reports the nodes that need a person."
 capabilities:
   - cap-signoff
@@ -11,16 +9,69 @@ area:
 acceptance:
   - id: outdated
     text: "A node whose fingerprint differs from its sign-off is a finding of the gate kind outdated-signoff."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff.test.ts
+        name: "outdated: a sign-off whose fingerprint differs from the node is a finding of the gate kind outdated-signoff with the person and the date"
+      - type: unit
+        file: test/signoff-check.test.ts
+        name: "outdated: reports a node whose fingerprint differs from its sign-off as an error of the gate outdated-signoff"
+      - type: unit
+        file: test/signoff.test.ts
+        name: "gives no finding for a profile with no key signoff, even when all gate kinds are listed"
+      - type: unit
+        file: test/signoff-check.test.ts
+        name: "gives no sign-off finding and starts no git process for a profile with no key signoff"
   - id: no-signoff
     text: "A node of a kind that needs a sign-off and has none is a finding of the gate kind no-signoff."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff.test.ts
+        name: "no-signoff: a node of a kind that takes a sign-off and has none is a finding of the gate kind no-signoff"
+      - type: unit
+        file: test/signoff-check.test.ts
+        name: "no-signoff: reports a node of a kind that takes a sign-off and has none as an error of the gate no-signoff"
   - id: forged
     text: "A sign-off whose commit does not verify, as req-signoff-commit states, is an error."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff-check.test.ts
+        name: "forged: reports an error for an entry whose commit has no signature"
+      - type: unit
+        file: test/signoff-check.test.ts
+        name: "forged: reports an error for an entry whose commit another person signed, with a key that is not allowed or with a key that is allowed"
   - id: explorer
-    text: "The explorer shows a badge Signed off by a person on a date, or Out of date, a filter by sign-off state, and the sign-off in the details panel."
-    status: open
+    text: "The explorer shows on a node of a sign-off kind a badge: Signed off by a person on a date, Out of date, or No sign-off. A filter in the filter bar selects nodes by sign-off state. The details panel lists the sign-offs and the returns of the node with their state."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "the badge shows Signed off by a person on a date, Out of date or No sign-off on a node of a sign-off kind, and none on another kind"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "the filter by sign-off state counts each state, keeps the nodes of the chosen state and clears with its chip"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "the details panel lists the sign-offs and the returns of the node with their state, and says when a node has none"
+      - type: unit
+        file: test/app/review.test.tsx
+        name: "shows no badge, no filter and no section, and makes no request for a profile with no key signoff"
+      - type: unit
+        file: test/signoff-page.test.ts
+        name: "badge: a signed node names the last current person and the day, an out-of-date node and a node with no entry have their words, and a kind with no sign-off has none"
+      - type: unit
+        file: test/signoff-page.test.ts
+        name: "filter: the sign-off facet selects signed, outdated and none, counts each, and leaves out a node of a kind that takes no sign-off"
+      - type: unit
+        file: test/signoff-page.test.ts
+        name: "summary: carries the badge of a node of a sign-off kind and none for another kind or a profile with no key"
   - id: export
     text: "The RDF export writes each sign-off as a PROV attribution with the role signer and the time."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/signoff.test.ts
+        name: "export: writes each sign-off as a PROV attribution with the role signer and the time, in Turtle and in JSON-LD"
