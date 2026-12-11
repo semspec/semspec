@@ -210,6 +210,7 @@ export type Rule = CountRule | ReachableRule | NoOutRule | SameOwnerRule | Equal
 //   fields: these node fields have a value.
 //   links: for each edge or cross link field, the node has at least `min` links. `direction` is `out` (the default) or `in`.
 //   provenance: the node has the marker and the source that the profile provenance names.
+// `skip` is not a deliverable. It lists lifecycle states: a node of the kind in one of these states has no deliverable to meet.
 export const DELIVERABLE_KEYS = ['parts', 'checks', 'status', 'fields', 'links', 'provenance'] as const;
 export type DeliverableKey = (typeof DELIVERABLE_KEYS)[number];
 export interface DeliverableSpec {
@@ -219,6 +220,7 @@ export interface DeliverableSpec {
   fields?: string[];
   links?: Record<string, { min: number; direction?: 'out' | 'in' }>;
   provenance?: boolean;
+  skip?: string[];
 }
 
 export type StatusTone = 'good' | 'warn' | 'bad';

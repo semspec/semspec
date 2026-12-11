@@ -5,7 +5,7 @@ title: Command line
 description: The commands and options of the semspec command.
 order: 1
 related: [getting-started, yaml-folder, workspace, export, schemas, mcp, gates, meaning-search, specs]
-documents: [req-build-info, req-serve, req-build-html, req-serve-live, req-node-source, cap-validate, req-validate-graph, req-validate-profile, req-mcp-serve, req-search-keyword, req-gate-check, req-context-slice, req-deliverables, req-embed-provider, req-embed-index, req-embed-hybrid, req-spec-markers, req-spec-check, req-spec-default, req-coverage-query, req-plugin-packages, req-graph-diff, req-signoff-check, req-signoff-commit]
+documents: [req-build-info, req-serve, req-build-html, req-serve-live, req-node-source, cap-validate, req-validate-graph, req-validate-profile, req-mcp-serve, req-search-keyword, req-gate-check, req-context-slice, req-deliverables, req-embed-provider, req-embed-index, req-embed-hybrid, req-spec-markers, req-spec-check, req-spec-default, req-coverage-query, req-plugin-packages, req-graph-diff, req-check-baseline, req-init, req-signoff-check, req-signoff-commit]
 ---
 ## Commands
 
@@ -31,10 +31,11 @@ semspec deliverables --graph <graph> --profile <profile> [--scope <id>] [--kind 
 semspec deliverables --workspace <file> [--in <graph>] [--scope <id>] [--kind <kind>]... [--json]
 semspec spec --graph <graph> --profile <profile> <template.md>... [--check] [--json] [--exclude <pattern>]...
 semspec spec --workspace <file> --out <dir> [--roots <kind,...>] [--glossary <graph id>] [--check] [--json]
-semspec check --graph <graph> --profile <profile> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict]
-semspec check --workspace <file> [--changed <file>...] [--json] [--strict]
+semspec check --graph <graph> --profile <profile> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict] [--baseline <file> | --write-baseline <file>]
+semspec check --workspace <file> [--changed <file>...] [--json] [--strict] [--baseline <file> | --write-baseline <file>]
 semspec signoff --graph <graph> --profile <profile> (--commit | --patch [--out <file>] | --list) [--exclude <pattern>]...
 semspec signoff --workspace <file> (--commit | --patch [--out <file>] | --list)
+semspec init [--dir <folder>]
 semspec schema --profile <profile> --out <dir>
 semspec export --graph <graph> --profile <profile> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
 semspec export --workspace <file> --format turtle|jsonld|shacl|cypher --out <file> [--annotations annotation|reified]
@@ -59,6 +60,7 @@ semspec version --json
 - `spec` fills the marked sections of Markdown templates from the graph, or writes default documents. See below.
 - `signoff` commits the pending decisions of a review as 1 signed git commit, writes them as a patch, or lists them. See below.
 - `plugins` lists the plugins that the profile names. See below.
+- `init` writes a starter profile, a graph folder and the schemas. See [Init](#init).
 - `schema` writes 1 JSON Schema for each kind of the profile. See [The schemas of the kinds](schemas.md).
 - `export` writes the graph for other tools. See [Export](export.md).
 - `semspec --version` (or `-v`) prints `semspec <version> (<commit>)`, with ` dirty` after the commit when the tree was dirty at build time. `semspec version --json` prints `{ "name", "version", "commit", "dirty" }`. The page has the same text in `<meta name="generator">`.
@@ -104,10 +106,14 @@ The details panel of a node that comes from a file has a Source section. It show
 | `--changed <file>...` | Keep only the gate findings of the nodes in these files. A rule error always counts. The option takes all values up to the next option, and can take none. |
 | `--json` | Print the findings as 1 line of JSON. |
 | `--strict` | A warning also fails the check. |
+| `--baseline <file>` | Fail only on a gate finding that the baseline file does not hold. List the findings of the file that are fixed. The command never changes the file. |
+| `--write-baseline <file>` | Write the gate findings of the whole graph to the file, and drop the findings that are fixed. `--changed` does not limit the file. The command writes nothing when the graph has a rule error. A warning is not a baseline finding: the command still reports it, and with `--strict` it exits with 1. It cannot combine with `--baseline`. |
 
 Each finding takes 1 line, `<level> <file or node id>: <message>`, sorted, and a summary line ends the output. The exit code is 0 when the check finds no error, 1 when it finds an error, and 2 for a wrong use of the command.
 
 The gate kinds of `gates.fail` are `bad-status`, `no-check`, `no-source`, `unplaced`, `unresolved-link`, `broken-cross-link`, `missing-deliverable`, `outdated-signoff` and `no-signoff`. A profile with the key `signoff` also gets a check of the commit of each sign-off entry. An entry whose commit has no valid signature of its person is an error. An entry that is not committed yet, and a repository that cannot verify signatures, are warnings. See [Sign off a node](../guide/signoff.md).
+
+With `--baseline`, the summary line follows a line `baseline <file>: <n> known findings skipped, <m> findings fixed.` and 1 line `fixed <key>` for each fixed finding. A gate finding in the baseline is not an error. When the graph has a rule error, there is no comparison and no finding is fixed. `--json` adds `baseline: { file, known, fixed }`, and each gate finding has a `key`. A missing or wrong baseline file stops the command with exit code 1. See [Gates](../guide/gates.md#the-baseline) for the file and the key of a finding.
 
 ## Signoff
 
@@ -122,6 +128,18 @@ The gate kinds of `gates.fail` are `bad-status`, `no-check`, `no-source`, `unpla
 | `--exclude <pattern>` | As for `build`. The option can repeat. |
 
 Use exactly 1 of `--commit`, `--patch` and `--list`. The commit uses the git identity and the signing setup of the repository. A failed commit keeps the pending decisions, changes no file and prints the error of git. The exit code is 0 for success, 1 for a failure and 2 for a wrong use of the command.
+
+## Init
+
+`semspec init [--dir <folder>]` writes a starter into the folder `--dir`. The default is the current folder.
+
+| File | Content |
+| --- | --- |
+| `requirements/profile.yaml` | The starter profile of a requirements graph. |
+| `requirements/graph/<kind>/<id>.yaml` | 1 example node for each kind of the profile that has files: a product, a feature, a capability, a requirement and a decision. The requirement holds acceptance conditions, and each condition holds its tests. |
+| `requirements/schemas/<kind>.schema.json` | The JSON Schema of each kind, as `semspec schema` writes it. |
+
+The command lists each file that it writes. It writes no file that exists already: it stops, names each file that exists, and writes nothing. The files pass `semspec check` at once. The command exits with 0, with 1 when a file exists or cannot be written, and with 2 for a wrong use. See [Getting started](../guide/getting-started.md#start-a-new-graph).
 
 ## Plugins
 

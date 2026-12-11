@@ -4,7 +4,7 @@
 // tree below a node, the neighbours of a node, the impact of a node, the gaps of a scope, and the check of a new node.
 // Each answer is plain data. A list that exceeds the limit is cut, and `truncated` says by how much.
 import { nodeLinks } from './external-links.js';
-import { deliverableFindings, type DeliverableFinding } from './deliverables.js';
+import { deliverableFindings, isSkipped, type DeliverableFinding } from './deliverables.js';
 import { ruleFindings, type RuleFinding } from './rules.js';
 import { computeScope, statusOf } from './explore.js';
 import { buildModel, buildIndex } from './model.js';
@@ -535,7 +535,8 @@ export function deliverableReport(input: Model | GraphIndex[], options: Delivera
     const specs = g.index.profile.deliverables ?? {};
     nodes += ids.filter((id) => {
       const kind = g.index.byId.get(id)?.kind;
-      return kind !== undefined && specs[kind] !== undefined && (!options.kinds?.length || options.kinds.includes(kind));
+      const node = g.index.byId.get(id);
+      return kind !== undefined && specs[kind] !== undefined && !isSkipped(specs[kind], node!.lifecycle) && (!options.kinds?.length || options.kinds.includes(kind));
     }).length;
     findings.push(...deliverableFindings(g.index, g.id, ids, options.kinds));
     const inReport = new Set(ids);

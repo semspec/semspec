@@ -5,15 +5,15 @@ title: Gates
 description: Block a change that breaks the graph with semspec check, an agent hook, a pre-commit hook and a CI step.
 order: 8
 related: [cli, profile, specs, rules]
-documents: [feat-harness, cap-gate, req-gate-check, req-gate-hooks, req-deliverables, req-spec-check, req-coverage-query, req-graph-diff, req-graph-diff-view, req-profile-rules]
+documents: [feat-harness, cap-gate, req-gate-check, req-gate-hooks, req-deliverables, req-spec-check, req-coverage-query, req-graph-diff, req-graph-diff-view, req-profile-rules, req-check-baseline]
 ---
 The command `semspec check` reads the graph and the profile with the rules of `build`. It exits with a code that a hook or a CI step can use. The examples on this page are copies for your project. Semspec installs none of them.
 
 ## The check command
 
 ```
-semspec check --graph <graph> --profile <profile> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict]
-semspec check --workspace <file> [--changed <file>...] [--json] [--strict]
+semspec check --graph <graph> --profile <profile> [--exclude <pattern>]... [--changed <file>...] [--json] [--strict] [--baseline <file> | --write-baseline <file>]
+semspec check --workspace <file> [--changed <file>...] [--json] [--strict] [--baseline <file> | --write-baseline <file>]
 ```
 
 The command reports 2 kinds of finding:
@@ -49,15 +49,41 @@ gates:
 | `bad-status` | A node whose own status has the tone `bad`. |
 | `no-check` | A part with no check. |
 | `no-source` | A node that needs a source and has none. The profile `provenance.source` and the roles `hierarchy` and `linked` decide this. |
-| `unplaced` | A node of a kind with `placedUnder` that no parent field places under a node of that kind. |
+| `unplaced` | A node of a kind with `placedUnder` that has no node of that kind above it at any depth. |
 | `unresolved-link` | A link that names a node that is not in the graph. Without this gate, the link is a warning. |
 | `broken-cross-link` | A cross link that names a node that is not in the other graph of the workspace. |
-| `missing-deliverable` | A node that misses a deliverable that the profile key `deliverables` states for its kind. One finding for each missing item. See [The profile](../reference/profile.md#deliverables). |
+| `missing-deliverable` | A node that misses a deliverable that the profile key `deliverables` states for its kind. One finding for each missing item. A node in a lifecycle state of the entry `skip` has no finding. See [The profile](../reference/profile.md#deliverables). |
 | `outdated-signoff` | A sign-off entry whose fingerprint differs from the fingerprint of its node. One finding for each entry. See [Sign off a node](signoff.md). |
 | `no-signoff` | A node of a kind that the profile key `signoff` names, with no sign-off entry. See [Sign off a node](signoff.md). |
 | a rule id | A finding of a rule of the profile key `rules`. The rule id is the gate kind. Without this gate, the finding is a warning. See [Rules](rules.md). |
 
 These are the same gaps as the MCP tool `gaps`, except the rule findings, which the MCP tool `validate` and `semspec deliverables` show. `semspec deliverables` lists the missing deliverables and the rule findings with no gate. In a workspace, each graph uses the `gates` of its own profile.
+
+## The baseline
+
+A graph that a team moves from another format can have many old gaps. The team fixes them over time and blocks each new gap at once. A baseline file holds the gate findings that the team accepts for now.
+
+```
+semspec check --graph <graph> --profile <profile> --write-baseline check-baseline.json
+semspec check --graph <graph> --profile <profile> --baseline check-baseline.json
+```
+
+`--write-baseline <file>` writes the current gate findings of the whole graph to the file. Commit the file. `--baseline <file>` then fails only on a gate finding that the file does not hold. It lists each finding of the file that is fixed, as `fixed <key>`, and it exits with 0 when no new finding exists. A finding of the file is not an error. A rule error, a warning with `--strict` and any gate finding that is not in the file still fail.
+
+The command never adds a finding to the file without `--write-baseline`. A new write replaces the file with the current findings, so it removes the fixed findings. A write with a rule error in the graph writes nothing, because the graph has no gate findings then. With a rule error, `--baseline` runs no comparison and reports no finding as fixed. A warning is not a baseline finding. `--write-baseline` still reports each warning, and with `--strict` the command then exits with 1. `--baseline` and `--write-baseline` cannot combine.
+
+The file is a JSON object. Each name is a gate kind, and its value is the sorted list of the keys of the findings of that kind:
+
+```json
+{
+  "unplaced": ["unplaced:story-loose:"],
+  "unresolved-link": ["unresolved-link:story-pay:complies>nothing"]
+}
+```
+
+A key is `<gate kind>:<node id>:<detail 1>:<detail 2>...`. In a workspace it is `<gate kind>:<graph id>:<node id>:<detail 1>...`, so a node id can repeat in 2 graphs. Each part is percent-encoded, so a `:` or a `%` in an id cannot join 2 parts, and 2 different findings never share a key. The details tell apart 2 findings of 1 gate kind on 1 node: the status value of `bad-status`, the edge and the target of `unresolved-link`, the field, the graph and the target of `broken-cross-link`, and the kind of the deliverable and the missing item of `missing-deliverable`. A finding of a rule has 6 details: the edge (kind, source and target), the field, the kind of the violation and the entry or reference that breaks the rule. So 2 bad references in 1 field of 1 node have 2 keys. The details are empty when 1 finding of the kind is possible. A key holds no file name, no line number and no title, so it does not change when files change their order, a node moves to another file, a line shifts or a title changes. A key changes when a node id changes.
+
+With `--changed`, the command reports only the new findings of the changed files. It does not call a finding of another file fixed. `--write-baseline` with `--changed` still writes the findings of the whole graph. With `--json`, each gate finding has a `key`.
 
 ## The coverage gate
 

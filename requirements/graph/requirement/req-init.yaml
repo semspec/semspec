@@ -12,13 +12,41 @@ area:
 acceptance:
   - id: starter
     text: "semspec init writes a profile, a graph folder with 1 example node of each kind, and the JSON Schema of each kind."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/init.test.ts
+        name: writes a profile, a graph folder with 1 example node of each kind and the schema of each kind
+      - type: unit
+        file: test/init.test.ts
+        name: writes into the current folder without --dir, with the built command line tool
+      - type: unit
+        file: test/init.test.ts
+        name: ships the starter files in the package
   - id: choose
     text: "A flag picks the starter: a requirements graph, or the domain model example of req-model-view-example."
-    status: open
+    status: partial
+    note: "The domain model example is not built yet."
   - id: safe
     text: "semspec init writes no file that exists already, and it lists each file that it writes."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/init.test.ts
+        name: lists each file that it writes
+      - type: unit
+        file: test/init.test.ts
+        name: writes no file when a file exists already, names it and keeps it as it is
+      - type: unit
+        file: test/init.test.ts
+        name: names a file that blocks a folder of the starter, and writes nothing
+      - type: unit
+        file: test/init.test.ts
+        name: writes into the folder of --dir that does not exist yet, and refuses a wrong use
   - id: check
     text: "The files that semspec init writes pass semspec check at once."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/init.test.ts
+        name: passes semspec check at once, also with --strict

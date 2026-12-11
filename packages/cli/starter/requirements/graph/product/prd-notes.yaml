@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../../schemas/product.schema.json
+id: prd-notes
+kind: product
+title: Notes app
+statement: A small app where people write notes and find them again.
