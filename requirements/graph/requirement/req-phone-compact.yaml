@@ -1,0 +1,41 @@
+id: req-phone-compact
+kind: requirement
+title: Keep the phone layout slim
+statement: "Below 768 px the header, the filter bar and the table footer are as slim as in the medium layout. A control has the touch size only on a coarse pointer."
+capabilities:
+  - cap-phone-layout
+area:
+  - app
+acceptance:
+  - id: pointer-size
+    text: "A control has the touch size of 40 px only when the pointer is coarse. With a fine pointer, a control on a phone width has its normal size."
+    status: verified
+    note: The test reads the classes. jsdom computes no CSS and has no pointer media query, so no test measures the size. A browser check on 2026-12-11 measured 40 px controls with a coarse pointer at 553 px and normal controls with a fine pointer at 602 px.
+    tests:
+      - type: unit
+        file: test/app/phone.test.tsx
+        name: shows the touch size of a control on a coarse pointer only
+  - id: header-rows
+    text: "The phone header has at most 2 rows. The second row holds the view tabs at their natural width, the scope chip and the base picker. It wraps only when it does not fit."
+    status: verified
+    note: The test reads the classes. jsdom computes no CSS, so no test measures the rows. A browser check on 2026-12-11 measured a header of 85 px (2 rows) at 602 px.
+    tests:
+      - type: unit
+        file: test/app/phone.test.tsx
+        name: puts the view tabs, the scope and the base in 1 wrapping row below the title row
+  - id: filter-row
+    text: "On a phone the search and the Filters button share 1 row. The chips of the active filters show in a row below, only when a filter is active."
+    status: verified
+    note: The test reads the classes. jsdom computes no CSS, so no test measures the row. A browser check on 2026-12-11 measured a filter bar of 81 px at 602 px, with the search and the Filters button in 1 row.
+    tests:
+      - type: unit
+        file: test/app/phone.test.tsx
+        name: puts the search and the Filters button in 1 row on a phone
+  - id: table-footer
+    text: "With a fine pointer, the table footer fits on 1 row at 600 px wide. Below 768 px, Previous and Next are icon buttons and the Rows label is visible to a screen reader only."
+    status: verified
+    note: The test reads the classes. jsdom computes no CSS, so no test measures the footer. A browser check on 2026-12-11 showed the footer on 1 row at 602 px with a fine pointer.
+    tests:
+      - type: unit
+        file: test/app/phone.test.tsx
+        name: keeps the table footer on 1 row and shows Previous and Next as icon buttons

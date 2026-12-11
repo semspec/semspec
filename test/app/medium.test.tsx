@@ -144,15 +144,66 @@ describe('the header in the medium layout', () => {
 });
 
 describe('the filters in the medium layout', () => {
-  it('keeps the search and the filters on 1 row and scrolls the filters', () => {
+  const filtersButton = () => screen.getByRole('button', { name: 'Open the filters' });
+
+  it('shows the search and 1 Filters button with the count of the active facets', async () => {
     renderApp('product', { layout: 'medium' });
-    const row = screen.getByTestId('filter-bar').firstElementChild!;
-    expect(row.className).toMatch(/md:max-xl:flex-nowrap/);
-    const search = screen.getByRole('textbox', { name: 'Search id, title and statement' }).closest('[data-slot="input-group"]')!;
-    expect(search.className).toMatch(/md:max-xl:shrink-0/);
-    const facets = screen.getByRole('button', { name: 'Filter by kind' }).parentElement!;
-    expect(facets.className).toMatch(/md:max-xl:flex-1/);
-    expect(facets.className).toMatch(/md:max-xl:overflow-x-auto/);
-    expect(facets.className).toMatch(/xl:contents/);
+    await pickInTree('epic-checkout');
+    const row = screen.getByTestId('filter-row');
+    expect(within(row).getByRole('button', { name: 'Open the filters' })).toBeTruthy();
+    expect(within(row).queryAllByRole('button', { name: /^Filter by/ })).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Filter by kind' })).toBeNull();
+    expect(filtersButton().textContent).toBe('Filters');
+    const user = userEvent.setup();
+    await user.click(filtersButton());
+    await user.click(await screen.findByRole('button', { name: 'Show the values of kind' }));
+    await user.click(await screen.findByRole('option', { name: /Epic/ }));
+    await settle();
+    expect(filtersButton().textContent).toBe('Filters1');
+  });
+
+  it('lists the facets with their selected counts and shows the values of a pick with a back button', async () => {
+    renderApp('product', { layout: 'medium' });
+    await pickInTree('epic-checkout');
+    const user = userEvent.setup();
+    await user.click(filtersButton());
+    const popover = await screen.findByTestId('filters-popover');
+    const rows = within(popover).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(rows).toContain('Show the values of kind');
+    expect(rows.length).toBeGreaterThan(1);
+    await user.click(within(popover).getByRole('button', { name: 'Show the values of kind' }));
+    expect(await within(popover).findByRole('option', { name: /Epic/ })).toBeTruthy();
+    expect(within(popover).queryByRole('button', { name: 'Show the values of status' })).toBeNull();
+    await user.click(within(popover).getByRole('button', { name: 'Back to the facets' }));
+    expect(within(popover).getByRole('button', { name: 'Show the values of kind' })).toBeTruthy();
+    await user.click(within(popover).getByRole('button', { name: 'Show the values of kind' }));
+    await user.click(await within(popover).findByRole('option', { name: /Epic/ }));
+    await user.click(within(popover).getByRole('button', { name: 'Back to the facets' }));
+    expect(within(within(popover).getByRole('button', { name: 'Show the values of kind' })).getByText('1')).toBeTruthy();
+  });
+
+  it('sets the same filter as a facet button and shows it as a chip', async () => {
+    renderApp('product', { layout: 'medium' });
+    await pickInTree('epic-checkout');
+    const user = userEvent.setup();
+    await user.click(filtersButton());
+    await user.click(await screen.findByRole('button', { name: 'Show the values of kind' }));
+    await user.click(await screen.findByRole('option', { name: /Epic/ }));
+    await settle();
+    await user.keyboard('{Escape}');
+    await settle();
+    const viaPopover = screen.getAllByRole('button', { name: /^Remove the filter / }).map((b) => b.getAttribute('aria-label'));
+    expect(viaPopover).toEqual(['Remove the filter Kind: Epic']);
+    // The wide layout shows the same filter on its facet button.
+    act(() => setLayout('wide'));
+    await settle();
+    expect(within(screen.getByRole('button', { name: 'Filter by kind' })).getByText('1')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Remove the filter / }).map((b) => b.getAttribute('aria-label'))).toEqual(viaPopover);
+  });
+
+  it('shows the facet buttons from 1280 px up', () => {
+    renderApp('product', { layout: 'wide' });
+    expect(screen.queryByRole('button', { name: 'Open the filters' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filter by kind' })).toBeTruthy();
   });
 });

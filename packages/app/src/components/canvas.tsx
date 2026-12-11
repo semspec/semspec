@@ -422,7 +422,7 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
   const kinds = Array.from(new Set(ids.map((id) => index.byId.get(id)!.kind)));
   const tool = (label: string, icon: React.ReactNode, onClick: () => void, disabled = false) => (
     <Tooltip>
-      <TooltipTrigger render={<Button variant="outline" size="icon-sm" className="max-md:size-10" aria-label={label} disabled={disabled} onClick={onClick} />}>{icon}</TooltipTrigger>
+      <TooltipTrigger render={<Button variant="outline" size="icon-sm" className="pointer-coarse:size-10" aria-label={label} disabled={disabled} onClick={onClick} />}>{icon}</TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   );
@@ -473,7 +473,7 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
         <ToggleGroup value={[layout]} onValueChange={(next) => next[0] && setChosen(next[0] as LayoutName)} variant="outline" size="sm" spacing={0} aria-label="Layout">
           {LAYOUTS.map((name) => (
             <Tooltip key={name}>
-              <TooltipTrigger render={<ToggleGroupItem value={name} className="max-md:size-10" aria-label={LAYOUT_LABEL[name]} disabled={name === 'grouped' && !nesting} />}>
+              <TooltipTrigger render={<ToggleGroupItem value={name} className="pointer-coarse:size-10" aria-label={LAYOUT_LABEL[name]} disabled={name === 'grouped' && !nesting} />}>
                 {LAYOUT_ICON[name]}
               </TooltipTrigger>
               <TooltipContent>{name === 'grouped' && !nesting ? 'The profile has no group edge or groupBy' : LAYOUT_LABEL[name]}</TooltipContent>

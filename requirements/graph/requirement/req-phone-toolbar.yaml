@@ -19,18 +19,18 @@ acceptance:
         file: test/app/phone.test.tsx
         name: wraps the tools of the canvas and hides the mini map and the legend
   - id: filters
-    text: "The filters collapse into 1 control or wrap onto more lines."
+    text: "The facets collapse into 1 Filters button."
     status: partial
     note: The test reads the classes of the filters. jsdom computes no CSS, so no test measures the wrap.
     tests:
       - type: unit
         file: test/app/phone.test.tsx
-        name: wraps the filters and scrolls the facets in a row of their own
+        name: wraps the filters and replaces the facet buttons with 1 Filters button
   - id: tabs
-    text: "The view tabs wrap or scroll inside their own box."
+    text: "The view tabs keep their own width and wrap with the scope and the base in 1 row below the title row."
     status: partial
     note: The test reads the classes of the tabs. jsdom computes no CSS, so no test measures the row.
     tests:
       - type: unit
         file: test/app/phone.test.tsx
-        name: gives the view tabs a row of their own
+        name: puts the view tabs, the scope and the base in 1 wrapping row below the title row

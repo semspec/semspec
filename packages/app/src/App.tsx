@@ -59,11 +59,11 @@ function ScopeControl({ v }: { v: Viewer }) {
   if (v.scope?.type === 'node') {
     const n = v.index.byId.get(v.scope.id)!;
     return (
-      <span className="inline-flex h-7 min-w-0 max-md:h-10 max-w-[min(28rem,100%)] items-center gap-1.5 rounded-md border bg-secondary pr-0.5 pl-2 text-[13px]" data-testid="scope-chip">
+      <span className="inline-flex h-7 min-w-0 pointer-coarse:h-10 max-w-[min(28rem,100%)] items-center gap-1.5 rounded-md border bg-secondary pr-0.5 pl-2 text-[13px]" data-testid="scope-chip">
         <span className="shrink-0 text-muted-foreground">Scope</span>
         <KindDot kind={n.kind} />
         <span className="truncate font-medium" title={n.id}>{n.title}</span>
-        <Button variant="ghost" size="icon-xs" className="max-md:size-10" aria-label="Remove the scope" onClick={() => v.setScope(null)}>
+        <Button variant="ghost" size="icon-xs" className="pointer-coarse:size-10" aria-label="Remove the scope" onClick={() => v.setScope(null)}>
           <X />
         </Button>
       </span>
@@ -72,11 +72,11 @@ function ScopeControl({ v }: { v: Viewer }) {
   if (v.walk && v.walkRoot) {
     const n = v.index.byId.get(v.walkRoot)!;
     return (
-      <span className="inline-flex h-7 min-w-0 max-md:h-10 max-w-[min(28rem,100%)] items-center gap-1.5 rounded-md border bg-secondary pr-0.5 pl-2 text-[13px]" data-testid="scope-chip">
+      <span className="inline-flex h-7 min-w-0 pointer-coarse:h-10 max-w-[min(28rem,100%)] items-center gap-1.5 rounded-md border bg-secondary pr-0.5 pl-2 text-[13px]" data-testid="scope-chip">
         <span className="shrink-0 text-muted-foreground">Walk from</span>
         <KindDot kind={n.kind} />
         <span className="truncate font-medium">{n.title}</span>
-        <Button variant="ghost" size="icon-xs" className="max-md:size-10" aria-label="Clear the walk" onClick={v.resetWalk}>
+        <Button variant="ghost" size="icon-xs" className="pointer-coarse:size-10" aria-label="Clear the walk" onClick={v.resetWalk}>
           <X />
         </Button>
       </span>
@@ -84,16 +84,16 @@ function ScopeControl({ v }: { v: Viewer }) {
   }
   if (v.scope?.type === 'all') {
     return (
-      <span className="inline-flex h-7 min-w-0 max-md:h-10 max-w-[min(28rem,100%)] items-center gap-1.5 rounded-md border bg-secondary pr-0.5 pl-2 text-[13px] whitespace-nowrap" data-testid="scope-chip">
+      <span className="inline-flex h-7 min-w-0 pointer-coarse:h-10 max-w-[min(28rem,100%)] items-center gap-1.5 rounded-md border bg-secondary pr-0.5 pl-2 text-[13px] whitespace-nowrap" data-testid="scope-chip">
         <span className="truncate font-medium" title="Whole graph">Whole graph</span>
-        <Button variant="ghost" size="icon-xs" className="max-md:size-10" aria-label="Remove the scope" onClick={() => v.setScope(null)}>
+        <Button variant="ghost" size="icon-xs" className="pointer-coarse:size-10" aria-label="Remove the scope" onClick={() => v.setScope(null)}>
           <X />
         </Button>
       </span>
     );
   }
   return (
-    <Button variant="outline" size="sm" className="shrink-0 whitespace-nowrap max-md:h-10" onClick={() => v.setScope({ type: 'all' })}>
+    <Button variant="outline" size="sm" className="shrink-0 whitespace-nowrap pointer-coarse:h-10" onClick={() => v.setScope({ type: 'all' })}>
       Whole graph
     </Button>
   );
@@ -593,7 +593,7 @@ function MenuItems({ v, ws, model }: { v: Viewer; ws: WorkspaceApi; model: Model
 }
 
 // The header below 768 px. The tree and the details panel open from 2 buttons. The view menu, the
-// status colour and the theme are in a menu. The view tabs have a row of their own.
+// status colour and the theme are in a menu. The view tabs, the scope and the base share a second row. It wraps only when it does not fit.
 function PhoneHeader({
   v,
   ws,
@@ -612,7 +612,7 @@ function PhoneHeader({
   return (
     <header className="flex shrink-0 flex-col gap-1.5 border-b bg-card px-2 py-1.5" data-testid="phone-header">
       <div className="flex items-center gap-1.5">
-        <Button variant="outline" size="icon" className="size-10" aria-label="Open the tree" onClick={onTree}>
+        <Button variant="outline" size="icon" className="pointer-coarse:size-10" aria-label="Open the tree" onClick={onTree}>
           <ListTree />
         </Button>
         <div className="min-w-0 flex-1 px-1 leading-tight">
@@ -621,12 +621,12 @@ function PhoneHeader({
             {label} · {Core.countText(model.nodes.length, 'node', 'nodes')} · {Core.countText(model.edges.length, 'edge', 'edges')}
           </div>
         </div>
-        <Button variant="outline" size="icon" className="size-10" aria-label="Open the details" onClick={onDetails}>
+        <Button variant="outline" size="icon" className="pointer-coarse:size-10" aria-label="Open the details" onClick={onDetails}>
           <Info />
         </Button>
         <DecisionsEntry phone />
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="icon" className="size-10" aria-label="Menu" />}>
+          <DropdownMenuTrigger render={<Button variant="outline" size="icon" className="pointer-coarse:size-10" aria-label="Menu" />}>
             <Menu />
           </DropdownMenuTrigger>
           <DropdownMenuContent>
@@ -654,16 +654,16 @@ function PhoneHeader({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <Tabs value={v.view} onValueChange={(val) => v.setView(val as View)}>
-        <TabsList aria-label="View" className="w-full group-data-horizontal/tabs:h-12">
-          <TabsTrigger value="graph">Graph</TabsTrigger>
-          <TabsTrigger value="cards">Cards</TabsTrigger>
-          <TabsTrigger value="table">Table</TabsTrigger>
-        </TabsList>
-      </Tabs>
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-testid="phone-header-row2">
+        <Tabs value={v.view} onValueChange={(val) => v.setView(val as View)} className="shrink-0">
+          <TabsList aria-label="View" className="w-fit pointer-coarse:group-data-horizontal/tabs:h-12">
+            <TabsTrigger value="graph">Graph</TabsTrigger>
+            <TabsTrigger value="cards">Cards</TabsTrigger>
+            <TabsTrigger value="table">Table</TabsTrigger>
+          </TabsList>
+        </Tabs>
         <ScopeControl v={v} />
-        <BaseControl className="max-md:h-10" />
+        <BaseControl className="pointer-coarse:h-10" />
       </div>
     </header>
   );

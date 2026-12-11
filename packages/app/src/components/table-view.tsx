@@ -16,7 +16,7 @@ import {
   type ColumnSizingState,
   type SortingState,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, ListFilter } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, ListFilter } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -402,14 +402,14 @@ export function TableView({ v, compact = false }: { v: Viewer; compact?: boolean
         </Table>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t bg-card px-3 py-1.5 text-xs">
-        <Button variant={showFilters || activeFilters ? 'secondary' : 'ghost'} size="xs" className="max-md:h-10" onClick={() => setShowFilters((s) => !s)}>
+        <Button variant={showFilters || activeFilters ? 'secondary' : 'ghost'} size="xs" className="pointer-coarse:h-10" onClick={() => setShowFilters((s) => !s)}>
           <ListFilter /> Column filters{activeFilters ? ` (${activeFilters})` : ''}
         </Button>
         <span className="text-muted-foreground">
           {from}–{to} of {total}
         </span>
-        <span className="ml-auto flex flex-wrap items-center gap-2 max-md:w-full">
-          <span className="text-muted-foreground">Rows</span>
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground max-md:sr-only">Rows</span>
           <ToggleGroup
             value={[String(pageSize)]}
             onValueChange={(val: string[]) => {
@@ -423,21 +423,23 @@ export function TableView({ v, compact = false }: { v: Viewer; compact?: boolean
             aria-label="Rows per page"
           >
             {PAGE_SIZES.map((s) => (
-              <ToggleGroupItem key={s} value={String(s)} className="h-6 px-2 text-xs max-md:h-10 max-md:min-w-10">
+              <ToggleGroupItem key={s} value={String(s)} className="h-6 px-2 text-xs pointer-coarse:h-10 pointer-coarse:min-w-10">
                 {s}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <Button variant="outline" size="xs" className="max-md:h-10" disabled={pageIndex === 0} onClick={() => setPageIndex((p) => p - 1)}>
-            Previous
+          <Button variant="outline" size="xs" className="pointer-coarse:h-10 max-md:w-6 max-md:px-0 pointer-coarse:max-md:w-10" aria-label="Previous page" disabled={pageIndex === 0} onClick={() => setPageIndex((p) => p - 1)}>
+            <ChevronLeft className="md:hidden" />
+            <span className="max-md:hidden">Previous</span>
           </Button>
           <span className="whitespace-nowrap tabular-nums">
             {pageIndex + 1} / {pages}
           </span>
-          <Button variant="outline" size="xs" className="max-md:h-10" disabled={pageIndex >= pages - 1} onClick={() => setPageIndex((p) => p + 1)}>
-            Next
+          <Button variant="outline" size="xs" className="pointer-coarse:h-10 max-md:w-6 max-md:px-0 pointer-coarse:max-md:w-10" aria-label="Next page" disabled={pageIndex >= pages - 1} onClick={() => setPageIndex((p) => p + 1)}>
+            <span className="max-md:hidden">Next</span>
+            <ChevronRight className="md:hidden" />
           </Button>
-          <Button variant="outline" size="xs" className="max-md:h-10" onClick={exportCsv}>
+          <Button variant="outline" size="xs" className="pointer-coarse:h-10" onClick={exportCsv}>
             <Download /> CSV
           </Button>
         </span>

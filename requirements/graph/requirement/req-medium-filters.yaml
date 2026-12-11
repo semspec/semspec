@@ -1,16 +1,40 @@
 id: req-medium-filters
 kind: requirement
-title: Keep the filters on 1 row
-statement: "From 768 px to 1279 px wide, the search and the filters share 1 row."
+title: Open the filters in a popover below 1280 px
+statement: "Below 1280 px wide, the row of the filter bar holds the search and 1 Filters button. The button opens a popover with the list of facets and the values of the facet that the user picks."
 capabilities:
   - cap-phone-layout
 area:
   - app
 acceptance:
-  - id: one-row
-    text: "In the medium layout, the row of the search and the filters has the style that stops a wrap. The search keeps its width, and the filters scroll sideways in their own box."
+  - id: one-button
+    text: "Below 1280 px, the row has the search and 1 Filters button. The button shows the number of facets that have a selected value."
     status: verified
     tests:
       - type: unit
         file: test/app/medium.test.tsx
-        name: keeps the search and the filters on 1 row and scrolls the filters
+        name: shows the search and 1 Filters button with the count of the active facets
+      - type: unit
+        file: test/app/phone.test.tsx
+        name: wraps the filters and replaces the facet buttons with 1 Filters button
+  - id: facet-list
+    text: "The popover lists each facet with its number of selected values. A pick on a facet shows the values of that facet in the same popover. A back button returns to the list."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: lists the facets with their selected counts and shows the values of a pick with a back button
+  - id: same-filter
+    text: "A choice in the popover sets the same filter as the facet button of the wide layout. The chips of the active filters show it."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: sets the same filter as a facet button and shows it as a chip
+  - id: wide
+    text: "From 1280 px, the facet buttons show and the Filters button does not."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: shows the facet buttons from 1280 px up

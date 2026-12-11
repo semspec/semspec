@@ -131,3 +131,7 @@ app-control:
   Patch: req-signoff-commit
   Copy: req-signoff-commit
   Download: req-signoff-commit
+  Open the filters: req-medium-filters
+  Back to the facets: req-medium-filters
+  Previous page: req-phone-compact
+  Next page: req-phone-compact

@@ -77,12 +77,12 @@ function FilterSelect({ label, all, value, values, onChange }: { label: string; 
   const items = [{ value: ALL, label: all }, ...values];
   return (
     <Select items={items} value={value ?? ALL} onValueChange={(v) => onChange(v === ALL ? null : String(v))}>
-      <SelectTrigger className="w-full max-md:h-10" aria-label={label} data-testid={`filter-${label.toLowerCase()}`}>
+      <SelectTrigger className="w-full pointer-coarse:h-10" aria-label={label} data-testid={`filter-${label.toLowerCase()}`}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false}>
         {items.map((i) => (
-          <SelectItem key={i.value} value={i.value} className="max-md:min-h-10">
+          <SelectItem key={i.value} value={i.value} className="pointer-coarse:min-h-10">
             {i.label}
           </SelectItem>
         ))}
@@ -116,7 +116,7 @@ function Context({ item, data }: { item: Item; data: WorkspaceData }) {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge variant="outline">{n.kindLabel}</Badge>
                   {reachable ? (
-                    <Button variant="link" size="sm" className="h-auto min-w-0 p-0 text-left break-words whitespace-normal max-md:min-h-10" aria-label={`Open ${n.title} in the explorer`} onClick={() => openNodeInExplorer(item.graph, n.id)}>
+                    <Button variant="link" size="sm" className="h-auto min-w-0 p-0 text-left break-words whitespace-normal pointer-coarse:min-h-10" aria-label={`Open ${n.title} in the explorer`} onClick={() => openNodeInExplorer(item.graph, n.id)}>
                       {n.title}
                     </Button>
                   ) : (
@@ -184,7 +184,7 @@ function AnswerForm({ graph, decision, onDone }: { graph: string; decision: Deci
         <Label htmlFor={`${base}-other`} className="text-xs text-muted-foreground">
           Another answer
         </Label>
-        <Input id={`${base}-other`} value={draft.other} placeholder="Write another answer" className="max-md:h-10" disabled={busy} onChange={(e) => setDraft(graph, decision.id, writeOther(draft, e.target.value))} />
+        <Input id={`${base}-other`} value={draft.other} placeholder="Write another answer" className="pointer-coarse:h-10" disabled={busy} onChange={(e) => setDraft(graph, decision.id, writeOther(draft, e.target.value))} />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`${base}-reason`} className="text-xs text-muted-foreground">
@@ -198,7 +198,7 @@ function AnswerForm({ graph, decision, onDone }: { graph: string; decision: Deci
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" className="max-md:h-10 max-md:w-full" disabled={!!problem || busy}>
+        <Button type="submit" className="pointer-coarse:h-10 max-md:w-full" disabled={!!problem || busy}>
           {busy ? 'Saving' : 'Answer'}
         </Button>
         {problem && draft.other.trim() && <span className="text-xs text-muted-foreground">{problem}</span>}
@@ -301,13 +301,13 @@ function HistoryCard({ item, data }: { item: Item; data: WorkspaceData }) {
           (editing ? (
             <div className="flex flex-col gap-2 rounded-lg border p-3">
               <AnswerForm graph={item.graph} decision={d} onDone={() => setEditing(false)} />
-              <Button variant="ghost" size="sm" className="self-start max-md:h-10" onClick={() => setEditing(false)}>
+              <Button variant="ghost" size="sm" className="self-start pointer-coarse:h-10" onClick={() => setEditing(false)}>
                 Cancel
               </Button>
             </div>
           ) : (
             <div>
-              <Button variant="outline" size="sm" className="max-md:h-10" onClick={() => setEditing(true)}>
+              <Button variant="outline" size="sm" className="pointer-coarse:h-10" onClick={() => setEditing(true)}>
                 Decide as a person
               </Button>
             </div>
@@ -333,7 +333,7 @@ export function DecisionDashboard({ data }: { data: WorkspaceData }) {
   return (
     <div className="flex h-screen max-md:h-dvh flex-col overflow-hidden bg-background text-[13px] text-foreground" data-testid="decision-dashboard">
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-card px-3 py-2 max-md:px-2">
-        <Button variant="outline" size="sm" className="max-md:h-10" onClick={() => setDashboard(false)}>
+        <Button variant="outline" size="sm" className="pointer-coarse:h-10" onClick={() => setDashboard(false)}>
           <ArrowLeft /> Back to the explorer
         </Button>
         <h1 className="text-sm font-semibold">Decisions</h1>
@@ -362,7 +362,7 @@ export function DecisionDashboard({ data }: { data: WorkspaceData }) {
           {payload && (
             <>
               <Tabs value={tab} onValueChange={(v) => setTab(v as 'open' | 'history')}>
-                <TabsList aria-label="Decisions" className="w-full group-data-horizontal/tabs:h-9 max-md:group-data-horizontal/tabs:h-12">
+                <TabsList aria-label="Decisions" className="w-full group-data-horizontal/tabs:h-9 pointer-coarse:group-data-horizontal/tabs:h-12">
                   <TabsTrigger value="open">Open ({open.length})</TabsTrigger>
                   <TabsTrigger value="history">History ({history.length})</TabsTrigger>
                 </TabsList>

@@ -433,12 +433,12 @@ describe('req-decision-dashboard: any-device', () => {
     expect(dashboard.className).toContain('overflow-hidden');
     expect(dashboard.querySelector('.overflow-x-hidden')).toBeTruthy();
     expect(screen.getByTestId('decision-filters').className).toContain('max-md:grid-cols-1');
-    expect(screen.getByRole('button', { name: 'Back to the explorer' }).className).toContain('max-md:h-10');
-    expect(screen.getByRole('tablist', { name: 'Decisions' }).className).toContain('max-md:group-data-horizontal/tabs:h-12');
+    expect(screen.getByRole('button', { name: 'Back to the explorer' }).className).toContain('pointer-coarse:h-10');
+    expect(screen.getByRole('tablist', { name: 'Decisions' }).className).toContain('pointer-coarse:group-data-horizontal/tabs:h-12');
     const form = within(card('dec-blocking'));
-    expect(form.getByRole('button', { name: 'Answer' }).className).toContain('max-md:h-10');
-    expect(form.getByRole('textbox', { name: 'Another answer' }).className).toContain('max-md:h-10');
-    for (const t of ['filter-project', 'filter-kind', 'filter-agent']) expect(screen.getByTestId(t).className).toContain('max-md:h-10');
+    expect(form.getByRole('button', { name: 'Answer' }).className).toContain('pointer-coarse:h-10');
+    expect(form.getByRole('textbox', { name: 'Another answer' }).className).toContain('pointer-coarse:h-10');
+    for (const t of ['filter-project', 'filter-kind', 'filter-agent']) expect(screen.getByTestId(t).className).toContain('pointer-coarse:h-10');
     // Each option is a row with a minimum height of a touch target.
     for (const radio of form.getAllByRole('radio')) expect(radio.closest('label')!.className).toContain('min-h-11');
     // The theme switch moves out of the header on a phone, as in the explorer.
