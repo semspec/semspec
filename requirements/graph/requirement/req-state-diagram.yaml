@@ -1,8 +1,6 @@
 id: req-state-diagram
 kind: requirement
 title: Draw the state diagram of a node
-state: draft
-priority: next
 statement: "A diagram of the Mermaid type state draws the states and the transitions below a node, with the label of each transition."
 rationale: "A team reviews a state machine as a drawing. The states and the transitions are nodes and edges of the graph, so the drawing comes from the graph."
 capabilities:
@@ -13,13 +11,56 @@ area:
 acceptance:
   - id: map
     text: "The map of a state diagram names the kind of the state nodes below the owner, the edge kind of the transitions, the edge property that labels a transition, and the fields that mark a start state and an end state."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "reads the kind of the states, the edge of the transitions, the label property and the marks from the profile"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "draws only the states below the owner"
   - id: marks
     text: "The diagram shows each state as a box, a start arrow into each start state, an end mark after each end state, and each transition as an arrow with its label."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes the exact text of a state diagram with a start arrow, an end mark and a label on each transition"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "marks the start state and the end state with the fields that the profile names, with each of the 2 values that mean yes"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "leaves out a transition to a node that is not a state of the diagram"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "draws each text of a state diagram with pele with no error, with a box for each state"
   - id: label-node
     text: "When the label property of a transition names a node, such as an event, the label is the title of that node, and a click on the label opens that node."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes the title of the node that a label names, and keeps the text of a label that names no node"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "finds the label of the node in the SVG of pele by its data-id"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "numbers the labels in the order of the statements, with a nested block and a self loop"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "opens the node that a label names with a click on the label"
   - id: nested
     text: "A state that names a parent state is drawn inside its parent state. A diagram with no parent state is flat."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "draws a state with a parent state inside the parent state, and the other states at the top"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "draws a flat diagram when the profile names no parent field"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "draws a state at the top when its parent is no state of the diagram, is itself or closes a cycle"

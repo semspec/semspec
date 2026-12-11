@@ -1,8 +1,6 @@
 id: req-event-model
 kind: requirement
 title: Draw an event model of a flow
-state: draft
-priority: next
 statement: "A diagram of the Mermaid type eventmodeling draws a flow node as a timeline of steps: each step names a node, such as a screen, a command, an event or a view, and can hold example data."
 rationale: "An event model shows how a person, the commands, the events and the views of a system act in time. The commands, the queries and the events are plain data nodes, so the flow only names them in order."
 capabilities:
@@ -13,13 +11,71 @@ area:
 acceptance:
   - id: map
     text: "The map of an event model names the kind of the flow nodes, the list field of the steps, the key of the node of a step, the key of its example data, and the lane of each kind of node that a step can name."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "reads the steps, the key of the node, the key of the data and the lanes from the profile"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "uses the lane that the profile gives, so another map gives other lanes"
   - id: timeline
     text: "The diagram has 1 timeframe for each step, in the order of the list, in the lane of the kind of its node."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes 1 timeframe for each step in the order of the list, in the lane of its kind"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "follows a change of the order of the steps"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "draws each text of an event model with pele with no error, with a box for each step in the lane of its type"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "gives each node 1 name, also for ids that the syntax does not allow, that are keywords or that map to the same name"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "draws the first 999 steps and reports the others"
   - id: data
     text: "A step with example data draws a data block with that data. A node with a list of fields draws a data block with the name and the type of each field."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes a data block from the example data of a step"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes a data block with the name and the type of each field of a node with a list of fields"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes 1 data block for a node that 2 steps name, and a block for each step with example data"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "draws the data blocks with pele"
   - id: check
     text: "The check reports a step that names a node that does not exist, and a step whose node has a kind with no lane."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "reports a step that names a node that does not exist and a step whose node has a kind with no lane"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "gives the findings a gate kind that the profile can list in gates.fail"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "fails the check command for a bad step when the profile lists the gate"
+      - type: unit
+        file: test/diagrams-fixes.test.ts
+        name: "gives 2 event models of the same owner node 2 different keys for the same step problem"
+      - type: unit
+        file: test/diagrams-fixes.test.ts
+        name: "builds the detail of a bad step from the diagram, the step, the kind of problem and the node that the step names"
+      - type: unit
+        file: test/diagrams-fixes.test.ts
+        name: "reports a bad step of a proposed flow node as an error when gates.fail lists bad-step and as a warning if not"
+      - type: unit
+        file: test/diagrams-fixes.test.ts
+        name: "lists the bad steps in the deliverables report and in its lines, with no gate"

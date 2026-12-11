@@ -1,0 +1,205 @@
+---
+id: diagrams
+kind: guide
+title: Diagrams
+description: Declare a state diagram or an event model of a part of the graph in the profile, see it in the details panel and the Graph view, and put the same text in a Markdown spec.
+order: 19
+related: [profile, specs, mcp, gates]
+documents: [cap-views, req-mermaid-views, req-state-diagram, req-event-model, dec-mermaid-renderer]
+---
+Some parts of a model read best as a diagram. A state machine is a drawing of states and transitions. An event model is a timeline of screens, commands, events and views.
+
+The profile key `diagrams` declares such a diagram. Semspec writes the [Mermaid](https://mermaid.js.org) text of the diagram from the graph. A person never draws it by hand, so the diagram never differs from the graph.
+
+The block is generic. A state is a node. A transition is an edge with properties. A command, a query and an event are data nodes. The profile names the kinds, the fields and the edges. The code knows none of them.
+
+## The profile key
+
+The key `diagrams` is a list. Each diagram has these keys:
+
+| Key | Meaning |
+| --- | --- |
+| `id` | The id of the diagram. It is unique in the profile. |
+| `label` | The title of the diagram in the page. |
+| `type` | The Mermaid diagram type: `state` or `eventmodeling`. |
+| `owner` | The kind of the nodes that own a diagram. The diagram of a node shows the part of the graph below it. |
+| `state` or `eventmodeling` | The map of the diagram type. The key has the name of the type. |
+
+The check of the profile refuses an unknown type, and a map that names a kind, an edge or an edge property that the profile does not have. It cannot check a plain node field, such as the field of a start mark, because a profile does not declare node fields.
+
+## A state diagram
+
+The states are the nodes of one kind below the owner. Below follows the parent fields of the profile. A transition is an edge between 2 states.
+
+```yaml
+kinds:
+  - { id: process, label: Process, plural: processes, role: hierarchy, color: { light: "#2b8a3e", dark: "#69db7c" } }
+  - { id: phase, label: Phase, plural: phases, role: hierarchy, parents: [[process]], color: { light: "#1c7ed6", dark: "#74c0fc" } }
+  - { id: signal, label: Signal, plural: signals, role: linked, color: { light: "#862e9c", dark: "#e599f7" } }
+edges:
+  process: { labels: [Phase of, Has phase], down: true }
+  moves-to: { labels: [Moves to, Reached from], target: to, properties: { on: { type: string } } }
+links: [moves-to]
+diagrams:
+  - id: order-states
+    label: Order states
+    type: state
+    owner: process
+    state:
+      kind: phase
+      edge: moves-to
+      label: on
+      start: initial
+      end: final
+      parent: within
+```
+
+| Key of `state` | Meaning |
+| --- | --- |
+| `kind` | The kind of the state nodes below the owner. |
+| `edge` | The edge name of a transition. A transition joins 2 states. An edge to a node that is not a state is left out. |
+| `label` | The edge property that labels a transition. |
+| `start` | The field of a state that marks a start state. The value `true`, `"true"` or `"yes"` marks it. |
+| `end` | The field of a state that marks an end state. The same values mark it. |
+| `parent` | Optional. The field of a state that holds the id of its parent state. A state with a parent is drawn inside it. Without this key the diagram is flat. |
+
+A graph for this profile:
+
+```yaml
+- { id: proc-order, kind: process, title: Order handling }
+- { id: sig-pay-ok, kind: signal, title: Payment confirmed }
+- { id: ph-new, kind: phase, process: [proc-order], initial: true, moves-to: [{ to: ph-paid, on: sig-pay-ok }, { to: ph-cancelled, on: customer cancels }] }
+- { id: ph-paid, kind: phase, process: [proc-order], moves-to: [{ to: ph-shipped, on: parcel sent }] }
+- { id: ph-shipped, kind: phase, process: [proc-order], final: true }
+- { id: ph-cancelled, kind: phase, process: [proc-order], final: true }
+```
+
+Semspec writes this Mermaid text for the node `proc-order`:
+
+```mermaid
+stateDiagram-v2
+  state "New" as n_ph_new
+  state "Paid" as n_ph_paid
+  state "Shipped" as n_ph_shipped
+  state "Cancelled" as n_ph_cancelled
+  [*] --> n_ph_new
+  n_ph_new --> n_ph_paid : Payment confirmed
+  n_ph_new --> n_ph_cancelled : customer cancels
+  n_ph_paid --> n_ph_shipped : parcel sent
+  n_ph_shipped --> [*]
+  n_ph_cancelled --> [*]
+```
+
+A start state gets an arrow from the start mark. An end state gets an arrow to the end mark. When the label of a transition is the id of a node, the label is the title of that node. In the example, the label `sig-pay-ok` becomes `Payment confirmed`. Any other label stays as it is.
+
+A state with a `parent` field is drawn inside its parent state. A parent that is no state of the diagram, the state itself and a parent that closes a cycle give no parent.
+
+## An event model
+
+The owner is the flow node. A list field of the flow holds the steps in time order. Each step names a node, such as a screen, a command, an event or a view. A step can also hold example data.
+
+```yaml
+diagrams:
+  - id: checkout-events
+    label: Checkout event model
+    type: eventmodeling
+    owner: flow
+    eventmodeling:
+      steps: steps
+      node: ref
+      data: example
+      lanes: { screen: ui, action: command, fact: event, lookup: readmodel, robot: processor }
+      fields: { list: fields, name: name, type: type }
+```
+
+| Key of `eventmodeling` | Meaning |
+| --- | --- |
+| `steps` | The list field of the owner that holds the steps. |
+| `node` | The key of the node id in a step. When `steps` is a link field, this is the target key of its edge. |
+| `data` | Optional. The key of the example data in a step. |
+| `lanes` | The lane of each kind of node that a step can name. A lane is `ui`, `command`, `event`, `readmodel` or `processor`. |
+| `fields` | Optional. The list field of a node (`list`), and the keys of the name (`name`) and the type (`type`) of a field in an item of the list. |
+
+A graph for this profile:
+
+```yaml
+- id: flow-checkout
+  kind: flow
+  title: Checkout
+  steps:
+    - { ref: scr-cart }
+    - { ref: act-place, example: { orderId: o-1, total: 12.5 } }
+    - { ref: fact-placed }
+- { id: scr-cart, kind: screen, title: Cart screen }
+- { id: act-place, kind: action, title: Place order }
+- { id: fact-placed, kind: fact, title: Order placed, fields: [{ name: orderId, type: text }, { name: total, type: decimal }] }
+```
+
+Semspec writes this Mermaid text for the node `flow-checkout`:
+
+```mermaid
+eventmodeling
+tf 01 ui scr_cart
+tf 02 command act_place [[d_02]]
+tf 03 event fact_placed [[f_fact_placed]]
+data d_02 `json` {
+  "orderId": "o-1",
+  "total": 12.5
+}
+data f_fact_placed `json` {
+  "orderId": "text",
+  "total": "decimal"
+}
+```
+
+The diagram has 1 timeframe for each step, in the order of the list. The timeframe sits in the lane of the kind of its node. A step with example data gets a data block with that data. A step with no example data gets a data block from the field list of its node, with the name and the type of each field.
+
+The syntax of an event model has no title. A box shows the name of its entity. Semspec makes the name from the node id: every character that is not a letter, a digit or `_` becomes `_`. A name that starts with a digit gets a `_` in front. A name that is a word of the syntax, or that another node already has, gets a suffix. A diagram holds at most 999 steps.
+
+### The check of the steps
+
+A step that names a node that is not in the graph, a step with no node, and a step whose node has a kind with no lane cannot be drawn. The diagram leaves such a step out and lists the problem under the diagram. The gate kind `bad-step` makes it fail `semspec check`:
+
+```yaml
+gates:
+  fail: [bad-step]
+```
+
+`semspec deliverables` lists these steps with no gate. The MCP tool `validate` reports a step that a proposed flow node adds as an error when `gates.fail` lists `bad-step`, and as a warning if not. See [Gates](gates.md).
+
+## Escaping
+
+Semspec escapes every title, label and value that it writes into the Mermaid text. In a state diagram, each character that is not a letter, a digit, a space or one of `. , ' ! ?` becomes an entity of the form `#34;`. In the data of an event model, the characters `<`, `>`, `&`, `%` and the backtick become a JSON escape such as `<`. A title cannot close a block, start a statement, add a link or add markup. No line of the text can close the fence of a Markdown code block.
+
+## The details panel
+
+The details panel of a node that owns a diagram has 1 section for each diagram of its kind. The section holds the drawing. A box of the diagram opens its node. A label that names a node opens that node too. The box and the label also take the keys Enter and Space.
+
+pele draws the diagram. When pele cannot draw the text, the section shows the error of pele and the rest of the panel stays as it is.
+
+## The Graph view
+
+When the scope is a node that owns a diagram, the Graph view shows a switch above the canvas. The switch has the items Graph and 1 item for each diagram. A diagram takes the place of the canvas. The page keeps the choice in the state of the view, so a reload shows the same part. The Cards view and the Table have no switch.
+
+The diagram opens fitted to the canvas. Zoom it with the wheel, with a pinch of the trackpad, or with the buttons Zoom in and Zoom out. Pan it with a drag. On a touch screen, pinch with 2 fingers to zoom and move the fingers to pan. The button Fit the diagram fits it again. When the canvas has the focus, the keys + and = zoom in, the key - zooms out, and the key 0 fits the diagram. A drag does not open a node. A click on a box opens its node.
+
+## The theme
+
+pele takes its colours from CSS variables. The page maps them to the theme tokens of the app, for example `--pele-bg` to `--card` and `--pele-border` to `--ring`. A switch between the light and the dark theme changes the colours of a drawn diagram with no new drawing.
+
+## A Markdown spec
+
+A section marker of a Markdown spec with `shape=diagram` names a diagram and a node:
+
+```markdown
+<!-- semspec:section shape=diagram diagram=order-states node=proc-order -->
+<!-- semspec:end -->
+```
+
+The section holds the Mermaid text in a fenced `mermaid` block. A code host draws the block with its own Mermaid. `semspec spec --check` treats the section like any other generated section. A section with `shape=diagram` takes no option other than `graph`, `diagram` and `node`. In any other section, `diagram` and `node` are not options of their own: a profile can use them as names of field filters. See [Markdown specs](specs.md).
+
+## The MCP server
+
+The tool `get` of a node that owns a diagram lists its diagrams in the answer. Each entry has `id`, `label`, `type` and `mermaid`, the Mermaid text. An entry with a problem also has `problems`. See [MCP server](../reference/mcp.md).
+
+The page, the spec section and the MCP server use the same function of the core, so they show the same text.

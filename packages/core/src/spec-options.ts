@@ -44,6 +44,9 @@ export const SPEC_PRESET_OPTIONS = [
   'self',
   'vocabulary',
 ] as const;
+// A section with `shape=diagram` holds the Mermaid text of the diagram `diagram` for the node `node`, in a fenced block. It takes no other option than `graph`.
+// The names `diagram` and `node` mean this only in such a section. In any other section they are field filters of the profile, if it has them.
+export const SPEC_DIAGRAM_OPTIONS = ['shape', 'graph', 'diagram', 'node'] as const;
 export const SPEC_OPTIONS = ['use', ...SPEC_PRESET_OPTIONS] as const;
 
 // The options of a node marker.
@@ -89,7 +92,8 @@ export const isTrue = (v: string) => ['yes', 'true'].includes(v.toLowerCase());
 export function optionValueProblems(options: RawOptions, profile?: Profile): string[] {
   const out: string[] = [];
   for (const [name, value] of Object.entries(options)) {
-    if (name === 'shape') out.push(...oneOf(name, value, SPEC_SHAPES));
+    // The value `diagram` is no shape of the selection. It makes a diagram section. See SPEC_DIAGRAM_OPTIONS.
+    if (name === 'shape') out.push(...(value === 'diagram' ? [] : oneOf(name, value, SPEC_SHAPES)));
     else if (name === 'conditions') out.push(...oneOf(name, value, SPEC_CONDITION_FORMS));
     else if (name === 'sort') out.push(...oneOf(name, value, SPEC_SORTS));
     else if (name === 'show') for (const x of splitList(value)) out.push(...oneOf('show', x, SPEC_SHOW));

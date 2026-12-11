@@ -43,6 +43,7 @@ export function useViewer(plain: Model, graph: string) {
   const [layoutTick] = useField(graph, 'layoutTick');
   const [layoutChoice, setLayoutChoice] = useField(graph, 'layoutChoice');
   const [dock, setDock] = useField(graph, 'dock');
+  const [diagramChoice, setDiagram] = useField(graph, 'diagram');
   // The canvas colours each node by its status. It is off by default. The Changes mode and the status colours exclude each other.
   const [statusColour] = useField(graph, 'statusColour');
   const setStatusColour = useCallback((on: boolean) => setStatusMode(graph, on), [graph]);
@@ -60,6 +61,13 @@ export function useViewer(plain: Model, graph: string) {
     if (scope.type === 'all') return model.nodes.map((n) => n.id);
     return Array.from(Core.computeScope(index, { id: scope.id, maxDepth: depth }).ids);
   }, [scope, depth, index, model]);
+
+  // The diagrams of the node of the scope, and the one that the Graph view shows. A scope that is no node, or whose
+  // kind owns no diagram of the choice, shows the graph.
+  // The diagrams come from the current model. The index of the Changes mode holds removed nodes and their old edges, which no diagram may show.
+  const diagramIndex = useMemo(() => (changes ? Core.buildIndex(plain) : index), [changes, plain, index]);
+  const scopeDiagrams = useMemo(() => (scope?.type === 'node' ? Core.nodeDiagrams(diagramIndex, scope.id) : []), [scope, diagramIndex]);
+  const activeDiagram = scopeDiagrams.find((d) => d.id === diagramChoice) ?? null;
 
   // The nodes that the facets count: the walk when one is on the canvas, else the scope.
   const baseIds = useMemo<string[]>(() => (walk ? Array.from(walk.shown) : scopeIds), [walk, scopeIds]);
@@ -99,14 +107,14 @@ export function useViewer(plain: Model, graph: string) {
 
   const commit = useCallback(
     (next: Walk | null) => {
-      patchGraph(graph, (g) => ({ history: [...g.history.slice(-49), walk], walk: next }));
+      patchGraph(graph, (g) => ({ history: [...g.history.slice(-49), walk], walk: next, diagram: null }));
     },
     [graph, walk],
   );
 
   const startFrom = useCallback(
     (id: string) => {
-      patchGraph(graph, (g) => ({ scope: null, history: [], walk: Core.walkStart([id]), walkRoot: id, viewport: {}, layoutTick: g.layoutTick + 1 }));
+      patchGraph(graph, (g) => ({ scope: null, history: [], walk: Core.walkStart([id]), walkRoot: id, viewport: {}, layoutTick: g.layoutTick + 1, diagram: null }));
       select(id);
     },
     [graph, select],
@@ -156,7 +164,7 @@ export function useViewer(plain: Model, graph: string) {
       const ids = next.type === 'all' ? model.nodes.map((n) => n.id) : Array.from(Core.computeScope(index, { id: next.id, maxDepth: g.depth }).ids);
       const filters = { ...g.filters, changes: ['new', 'changed', 'removed'] };
       const kept = Core.applyFilters(index, ids, filters);
-      return { scope: next, filters, walk: Core.changeWalk(index, kept), walkRoot: null, history: [], viewport: {}, layoutTick: g.layoutTick + 1 };
+      return { scope: next, filters, walk: Core.changeWalk(index, kept), walkRoot: null, history: [], viewport: {}, layoutTick: g.layoutTick + 1, diagram: null };
     });
   }, [graph, index, model]);
 
@@ -214,6 +222,10 @@ export function useViewer(plain: Model, graph: string) {
     relayout,
     dock,
     setDock,
+    diagramIndex,
+    scopeDiagrams,
+    activeDiagram,
+    setDiagram,
     statusColour: statusColour && !changes && !!model.profile.status,
     setStatusColour,
     changes,

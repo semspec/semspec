@@ -393,8 +393,8 @@
         "fail": {
           "type": "array",
           "uniqueItems": true,
-          "description": "The gap kinds that fail the check. bad-status: a node whose own status has the tone bad. no-check: a part with no check. no-source: a node that needs a source and has none. unplaced: a node that no parent field places. unresolved-link: a link to a node that is not in the graph. broken-cross-link: a cross link to a node that is not in the other graph. missing-deliverable: a node that misses a deliverable of its kind. outdated-signoff: a sign-off whose fingerprint differs from its node. no-signoff: a node of a kind that takes a sign-off and has none. The id of a rule of the key rules is a gate kind too: the check fails on each finding of that rule.",
-          "items": { "anyOf": [{ "enum": ["bad-status", "no-check", "no-source", "unplaced", "unresolved-link", "broken-cross-link", "missing-deliverable", "outdated-signoff", "no-signoff"] }, { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$", "description": "The id of a rule of the key rules." }] }
+          "description": "The gap kinds that fail the check. bad-status: a node whose own status has the tone bad. no-check: a part with no check. no-source: a node that needs a source and has none. unplaced: a node that no parent field places. unresolved-link: a link to a node that is not in the graph. broken-cross-link: a cross link to a node that is not in the other graph. missing-deliverable: a node that misses a deliverable of its kind. outdated-signoff: a sign-off whose fingerprint differs from its node. no-signoff: a node of a kind that takes a sign-off and has none. bad-step: a step of an event model that names a node that is not in the graph, or a node whose kind has no lane. The id of a rule of the key rules is a gate kind too: the check fails on each finding of that rule.",
+          "items": { "anyOf": [{ "enum": ["bad-status", "no-check", "no-source", "unplaced", "unresolved-link", "broken-cross-link", "missing-deliverable", "outdated-signoff", "no-signoff", "bad-step"] }, { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$", "description": "The id of a rule of the key rules." }] }
         }
       }
     },
@@ -963,6 +963,67 @@
           "provenance": { "type": "boolean", "description": "The node has the marker and the source that the profile provenance names." },
           "skip": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "Lifecycle states. A node of the kind in one of these states has no deliverable to meet." }
         }
+      }
+    },
+    "diagrams": {
+      "type": "array",
+      "description": "The Mermaid diagrams of parts of the graph. Semspec writes the Mermaid text from the graph. The page, the spec command and the MCP server use the same text.",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "type", "owner"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "description": "The id of the diagram. It is unique in the profile." },
+          "label": { "type": "string", "minLength": 1, "description": "The title of the diagram in the page." },
+          "type": { "enum": ["state", "eventmodeling"], "description": "The Mermaid diagram type. state: stateDiagram-v2. eventmodeling: an event model." },
+          "owner": { "type": "string", "minLength": 1, "description": "The kind of the nodes that own the diagram. The diagram of a node shows the part of the graph below it." },
+          "state": {
+            "type": "object",
+            "description": "The map of a diagram of the type state.",
+            "required": ["kind", "edge", "label", "start", "end"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "type": "string", "minLength": 1, "description": "The kind of the state nodes below the owner. Below follows the parent fields of the profile." },
+              "edge": { "type": "string", "minLength": 1, "description": "The edge name of a transition between 2 states." },
+              "label": { "type": "string", "minLength": 1, "description": "The edge property that labels a transition. When its value is the id of a node, the label is the title of that node." },
+              "start": { "type": "string", "minLength": 1, "description": "The field of a state that marks a start state. A true value marks it." },
+              "end": { "type": "string", "minLength": 1, "description": "The field of a state that marks an end state. A true value marks it." },
+              "parent": { "type": "string", "minLength": 1, "description": "The field of a state that names its parent state. A state with a parent is drawn inside it. Without this key the diagram is flat." }
+            }
+          },
+          "eventmodeling": {
+            "type": "object",
+            "description": "The map of a diagram of the type eventmodeling.",
+            "required": ["steps", "node", "lanes"],
+            "additionalProperties": false,
+            "properties": {
+              "steps": { "type": "string", "minLength": 1, "description": "The list field of the owner node that holds the steps in time order." },
+              "node": { "type": "string", "minLength": 1, "description": "The key of the node id in a step." },
+              "data": { "type": "string", "minLength": 1, "description": "The key of the example data in a step. The data is a data block of the step." },
+              "lanes": {
+                "type": "object",
+                "minProperties": 1,
+                "description": "The lane of each kind of node that a step can name. ui: a screen or an actor. command: a command. event: an event. readmodel: a query or a view. processor: an automation.",
+                "additionalProperties": { "enum": ["ui", "command", "event", "readmodel", "processor"] }
+              },
+              "fields": {
+                "type": "object",
+                "description": "A node with a list of fields gives a data block with the name and the type of each field.",
+                "required": ["list", "name", "type"],
+                "additionalProperties": false,
+                "properties": {
+                  "list": { "type": "string", "minLength": 1, "description": "The list field of the node that holds the fields." },
+                  "name": { "type": "string", "minLength": 1, "description": "The key of the name of a field in an item of the list." },
+                  "type": { "type": "string", "minLength": 1, "description": "The key of the type of a field in an item of the list." }
+                }
+              }
+            }
+          }
+        },
+        "allOf": [
+          { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "required": ["state"], "not": { "required": ["eventmodeling"] } } },
+          { "if": { "properties": { "type": { "const": "eventmodeling" } }, "required": ["type"] }, "then": { "required": ["eventmodeling"], "not": { "required": ["state"] } } }
+        ]
       }
     },
     "provenance": {
