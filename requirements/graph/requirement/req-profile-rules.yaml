@@ -1,8 +1,6 @@
 id: req-profile-rules
 kind: requirement
 title: Check the graph with rules of the profile
-state: draft
-priority: next
 statement: "The profile lists rules. Each rule picks a part of the graph and checks it with 1 rule type, and the check reports each node that breaks a rule."
 rationale: "A team needs checks of its own model, for example that a state machine has 1 start state. A few generic rule types that the profile composes cover these checks, so Semspec needs no code for a term of a project."
 capabilities:
@@ -13,16 +11,147 @@ area:
 acceptance:
   - id: declare
     text: "The profile key rules lists rules. A rule has an id, a rule type, a selector of the nodes that it checks, the parameters of its type and a message."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "accepts a rule of each type in the 2 fixture profiles"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "accepts a rule with an id, a type, a selector, the parameters of its type and a message"
+      - type: unit
+        file: test/rules.test.ts
+        name: "ends with the message of the rule when it has one"
   - id: select
     text: "A selector names a kind, and optionally a field value, a lifecycle state or an owner kind, so that a rule checks only a part of the graph."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/rules.test.ts
+        name: "keeps the nodes of the kind"
+      - type: unit
+        file: test/rules.test.ts
+        name: "keeps the nodes that hold the field value as text, as a number, as a boolean or in a list"
+      - type: unit
+        file: test/rules.test.ts
+        name: "keeps the nodes of a lifecycle state"
+      - type: unit
+        file: test/rules.test.ts
+        name: "keeps the nodes that have an owner of the owner kind"
+      - type: unit
+        file: test/rules.test.ts
+        name: "needs every part of the selector to hold"
   - id: finding
     text: "Each finding names the rule, the node, and the edge or the field that breaks the rule."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/rules.test.ts
+        name: "names the rule, the node, and the edge or the field"
+      - type: unit
+        file: test/rules.test.ts
+        name: "comes in the order of the rules of the profile"
+      - type: unit
+        file: test/rules.test.ts
+        name: "is empty for a profile with no rules"
+      - type: unit
+        file: test/rules.test.ts
+        name: "gives no finding for a graph that follows every rule"
   - id: gate
     text: "A rule id can be a gate kind of gates.fail. The check command, the MCP tool validate and the deliverables report show the findings of each rule."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/rules.test.ts
+        name: "makes a rule id a gate kind of gates.fail"
+      - type: unit
+        file: test/rules.test.ts
+        name: "gives a warning for a rule that gates.fail does not list"
+      - type: unit
+        file: test/rules.test.ts
+        name: "reports a finding once, as a gate finding or as a warning"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "fails on the findings of a rule that gates.fail lists"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "gives a warning for a rule that gates.fail does not list"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "fails on a warning of a rule with --strict"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "reports no finding for the review fixture, which follows its rules"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "prints the finding of a rule as a line with the node id"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "shows the findings of the review fixture when its graph breaks the rules"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "shows the finding that the new node adds as a warning for a rule that gates.fail does not list"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "shows the finding as an error for a rule that gates.fail lists"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "shows no finding that the graph has already, and none for a node that follows the rules"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "shows the finding of another rule type, here an edge property and an entry of a field"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "gives the same answer for the review fixture with other names"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "lists the findings of the rules next to the missing deliverables"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "limits the findings to the scope and the kinds of the report"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "has no key rules when the profile has no finding"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "prints the findings of the rules as lines of text"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "prints the findings with the semspec deliverables command"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "accepts a rule id in gates.fail and refuses a name that is neither a gate kind nor a rule id"
   - id: profile-check
     text: "The profile check refuses a rule with an unknown rule type, a selector with an unknown kind or field, and parameters that do not fit the rule type."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "refuses a rule with an unknown rule type"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "refuses a selector with an unknown kind, an unknown owner kind or an unknown part"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "refuses a parameter that names an unknown kind, edge or property"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "refuses parameters that do not fit the rule type"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "refuses a rule type that needs an owner when the selector has none"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "refuses a target-kind rule that names a field and an edge, or neither"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "refuses an id that 2 rules use, an id that is a built-in gate kind and an id that is not safe as a name"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "refuses a profile with a rule that breaks the profile check"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "warns when a rule names a field that no node of the selected kind holds"
+      - type: unit
+        file: test/rules-gate.test.ts
+        name: "gives no warning for a kind that has no node"

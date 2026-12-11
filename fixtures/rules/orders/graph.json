@@ -1,0 +1,200 @@
+{
+  "nodes": [
+    {
+      "id": "p-buy",
+      "kind": "process",
+      "title": "Buy"
+    },
+    {
+      "id": "p-refund",
+      "kind": "process",
+      "title": "Refund"
+    },
+    {
+      "id": "s-cart",
+      "kind": "step",
+      "title": "Fill the cart",
+      "inProcess": [
+        "p-buy"
+      ],
+      "first": true,
+      "next": [
+        {
+          "id": "s-pay",
+          "trigger": "t-pay"
+        }
+      ]
+    },
+    {
+      "id": "s-pay",
+      "kind": "step",
+      "title": "Pay",
+      "inProcess": [
+        "p-buy"
+      ],
+      "next": [
+        {
+          "id": "s-ship",
+          "trigger": "t-paid"
+        }
+      ]
+    },
+    {
+      "id": "s-ship",
+      "kind": "step",
+      "title": "Ship",
+      "inProcess": [
+        "p-buy"
+      ],
+      "last": true
+    },
+    {
+      "id": "s-ask",
+      "kind": "step",
+      "title": "Ask for a refund",
+      "inProcess": [
+        "p-refund"
+      ],
+      "first": true,
+      "next": [
+        {
+          "id": "s-check"
+        }
+      ]
+    },
+    {
+      "id": "s-check",
+      "kind": "step",
+      "title": "Check the order",
+      "inProcess": [
+        "p-refund"
+      ],
+      "next": [
+        {
+          "id": "s-done"
+        }
+      ]
+    },
+    {
+      "id": "s-done",
+      "kind": "step",
+      "title": "Pay back",
+      "inProcess": [
+        "p-refund"
+      ],
+      "last": true,
+      "next": [
+        {
+          "id": "s-ask"
+        }
+      ]
+    },
+    {
+      "id": "s-lost",
+      "kind": "step",
+      "title": "Lost step",
+      "inProcess": [
+        "p-refund"
+      ]
+    },
+    {
+      "id": "t-pay",
+      "kind": "trigger",
+      "title": "Pay clicked",
+      "inProcess": [
+        "p-buy"
+      ],
+      "body": [
+        {
+          "name": "item",
+          "shape": "sh-item"
+        },
+        {
+          "name": "amount",
+          "shape": "sh-money"
+        }
+      ]
+    },
+    {
+      "id": "t-paid",
+      "kind": "trigger",
+      "title": "Payment seen",
+      "inProcess": [
+        "p-buy"
+      ],
+      "body": [
+        {
+          "name": "item",
+          "shape": "sh-item"
+        },
+        {
+          "name": "amount",
+          "shape": "sh-money"
+        }
+      ]
+    },
+    {
+      "id": "r-pay",
+      "kind": "request",
+      "title": "Charge the card",
+      "inProcess": [
+        "p-buy"
+      ],
+      "body": [
+        {
+          "name": "item",
+          "shape": "sh-item"
+        },
+        {
+          "name": "amount",
+          "shape": "sh-money"
+        }
+      ],
+      "answers": [
+        "r-paid"
+      ]
+    },
+    {
+      "id": "r-paid",
+      "kind": "request",
+      "title": "Card charged",
+      "inProcess": [
+        "p-buy"
+      ],
+      "body": [
+        {
+          "name": "item",
+          "shape": "sh-item"
+        },
+        {
+          "name": "amount",
+          "shape": "sh-money"
+        }
+      ]
+    },
+    {
+      "id": "sh-item",
+      "kind": "shape",
+      "title": "Item",
+      "members": [
+        "sku",
+        "count"
+      ]
+    },
+    {
+      "id": "sh-money",
+      "kind": "shape",
+      "title": "Money",
+      "alias": "decimal"
+    },
+    {
+      "id": "sh-bad",
+      "kind": "shape",
+      "title": "Both",
+      "members": [
+        "a"
+      ],
+      "alias": "text"
+    }
+  ]
+}

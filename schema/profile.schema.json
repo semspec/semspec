@@ -393,9 +393,422 @@
         "fail": {
           "type": "array",
           "uniqueItems": true,
-          "description": "The gap kinds that fail the check. bad-status: a node whose own status has the tone bad. no-check: a part with no check. no-source: a node that needs a source and has none. unplaced: a node that no parent field places. unresolved-link: a link to a node that is not in the graph. broken-cross-link: a cross link to a node that is not in the other graph. missing-deliverable: a node that misses a deliverable of its kind. outdated-signoff: a sign-off whose fingerprint differs from its node. no-signoff: a node of a kind that takes a sign-off and has none.",
-          "items": { "enum": ["bad-status", "no-check", "no-source", "unplaced", "unresolved-link", "broken-cross-link", "missing-deliverable", "outdated-signoff", "no-signoff"] }
+          "description": "The gap kinds that fail the check. bad-status: a node whose own status has the tone bad. no-check: a part with no check. no-source: a node that needs a source and has none. unplaced: a node that no parent field places. unresolved-link: a link to a node that is not in the graph. broken-cross-link: a cross link to a node that is not in the other graph. missing-deliverable: a node that misses a deliverable of its kind. outdated-signoff: a sign-off whose fingerprint differs from its node. no-signoff: a node of a kind that takes a sign-off and has none. The id of a rule of the key rules is a gate kind too: the check fails on each finding of that rule.",
+          "items": { "anyOf": [{ "enum": ["bad-status", "no-check", "no-source", "unplaced", "unresolved-link", "broken-cross-link", "missing-deliverable", "outdated-signoff", "no-signoff"] }, { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$", "description": "The id of a rule of the key rules." }] }
         }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "description": "The rules that check the model. Each rule picks nodes with a selector and checks them with 1 generic rule type. A rule knows no term of a project: it names kinds, edges and fields. The check command reports each finding. A rule id in gates.fail makes the findings of the rule errors, and any other rule gives a warning.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "select"
+        ],
+        "unevaluatedProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "description": "The id of the rule. It is unique, and it is a gate kind of gates.fail. It is not the name of a built-in gate kind."
+          },
+          "type": {
+            "enum": [
+              "count",
+              "reachable",
+              "no-out",
+              "same-owner",
+              "equal",
+              "one-of",
+              "target-kind"
+            ],
+            "description": "count: the number of selected nodes below each owner is in a range. reachable: each selected node is reachable from a start node along edges. no-out: a selected node has no outgoing edge of the kinds. same-owner: the 2 nodes of each edge, and the node that an edge property names, have the same owner. equal: the 2 nodes of each edge hold the same entries in a field. one-of: a selected node holds exactly 1 of the fields. target-kind: each entry of a field, or the property of each edge, names a node of a kind."
+          },
+          "select": {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false,
+            "description": "The selector. It picks the nodes that the rule checks. Every part that is present must hold.",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The kind of the node."
+              },
+              "field": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "additionalProperties": false,
+                "description": "The node holds this value in this field, as text or in a list.",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of the field. A dotted path reads a field inside an object."
+                  },
+                  "value": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  }
+                }
+              },
+              "lifecycle": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The lifecycle state of the node."
+              },
+              "owner": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The kind of the owner node. The owner of a node is the nearest node above it of this kind, along the parent fields of the profile. A node with no owner of this kind is not selected."
+              }
+            }
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Text that ends the message of each finding of the rule."
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "count"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "min": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The least number."
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The greatest number."
+                },
+                "exactly": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The exact number. Use it alone."
+                },
+                "where": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "value"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Narrows the nodes that the rule checks to the nodes that hold this value in this field.",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The name of the field. A dotted path reads a field inside an object."
+                    },
+                    "value": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    }
+                  }
+                }
+              },
+              "anyOf": [
+                {
+                  "required": [
+                    "min"
+                  ]
+                },
+                {
+                  "required": [
+                    "max"
+                  ]
+                },
+                {
+                  "required": [
+                    "exactly"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "reachable"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "required": [
+                "start",
+                "edges"
+              ],
+              "properties": {
+                "start": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "value"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Picks the start nodes: the selected nodes that hold this value in this field.",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The name of the field. A dotted path reads a field inside an object."
+                    },
+                    "value": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    }
+                  }
+                },
+                "edges": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "The edge names. Each is a key of edges."
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "no-out"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "required": [
+                "edges"
+              ],
+              "properties": {
+                "edges": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "The edge names. Each is a key of edges."
+                },
+                "where": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "value"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Narrows the nodes that the rule checks to the nodes that hold this value in this field.",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The name of the field. A dotted path reads a field inside an object."
+                    },
+                    "value": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "same-owner"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "required": [
+                "edge"
+              ],
+              "properties": {
+                "edge": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The edge name. It is a key of edges."
+                },
+                "property": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The name of an edge property."
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "equal"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "required": [
+                "edge",
+                "field"
+              ],
+              "properties": {
+                "edge": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The edge name. It is a key of edges."
+                },
+                "field": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The name of a node field."
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The key that identifies an entry that is an object."
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "one-of"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "required": [
+                "fields"
+              ],
+              "properties": {
+                "fields": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "The field names."
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "target-kind"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "required": [
+                "targetKind"
+              ],
+              "properties": {
+                "targetKind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The kind that the named nodes must have."
+                },
+                "field": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The name of a node field."
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The key that identifies an entry that is an object."
+                },
+                "edge": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The edge name. It is a key of edges."
+                },
+                "property": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The name of an edge property."
+                }
+              },
+              "oneOf": [
+                {
+                  "required": [
+                    "field"
+                  ]
+                },
+                {
+                  "required": [
+                    "edge",
+                    "property"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
       }
     },
     "spec": {

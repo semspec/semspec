@@ -122,9 +122,86 @@ export interface StatusSpec {
 //   no-signoff: a node of a kind that takes a sign-off and has none.
 export const GATE_KINDS = ['bad-status', 'no-check', 'no-source', 'unplaced', 'unresolved-link', 'broken-cross-link', 'missing-deliverable', 'outdated-signoff', 'no-signoff'] as const;
 export type GateKind = (typeof GATE_KINDS)[number];
+// `fail` lists the built-in gate kinds and the ids of the rules of the profile (see `Rule`).
 export interface GateSpec {
-  fail?: GateKind[];
+  fail?: string[];
 }
+
+// The rules of the profile. A rule checks a part of the model with 1 generic rule type. The rule types know no
+// term of a project: a rule names the kinds, the edges, the fields and the properties.
+// The selector `select` picks the nodes that a rule checks. See rules.ts.
+export type RuleValue = string | number | boolean;
+// A node holds the value in the field, as text or in a list.
+export interface RuleField {
+  name: string;
+  value: RuleValue;
+}
+export interface RuleSelect {
+  kind: string;
+  field?: RuleField;
+  lifecycle?: string;
+  // The kind of the owner node. A node with no owner of this kind is not selected.
+  owner?: string;
+}
+export interface RuleBase {
+  // The id is unique. It is a gate kind of `gates.fail`.
+  id: string;
+  select: RuleSelect;
+  // Text that ends the message of each finding.
+  message?: string;
+}
+// The number of selected nodes below each owner node is in a range. `select.owner` is required.
+export interface CountRule extends RuleBase {
+  type: 'count';
+  min?: number;
+  max?: number;
+  exactly?: number;
+  // Counts only the nodes that hold this value.
+  where?: RuleField;
+}
+// Each selected node is reachable from a start node of the same owner along the edges. `select.owner` is required.
+export interface ReachableRule extends RuleBase {
+  type: 'reachable';
+  start: RuleField;
+  edges: string[];
+}
+// A selected node has no outgoing edge of these kinds.
+export interface NoOutRule extends RuleBase {
+  type: 'no-out';
+  edges: string[];
+  where?: RuleField;
+}
+// The 2 nodes of each edge of the kind, and the node that an edge property names, have the same owner. `select.owner` is required.
+export interface SameOwnerRule extends RuleBase {
+  type: 'same-owner';
+  edge: string;
+  property?: string;
+}
+// The 2 nodes of each edge of the kind hold the same entries in the field.
+export interface EqualRule extends RuleBase {
+  type: 'equal';
+  edge: string;
+  field: string;
+  // The key that identifies an entry that is an object.
+  key?: string;
+}
+// A selected node holds exactly 1 of the fields.
+export interface OneOfRule extends RuleBase {
+  type: 'one-of';
+  fields: string[];
+}
+// Each entry of the field, or the value of the property of each edge of the kind, names a node of the kind `targetKind`.
+export interface TargetKindRule extends RuleBase {
+  type: 'target-kind';
+  targetKind: string;
+  field?: string;
+  // The key of the node id in an entry that is an object. The default is `id`.
+  key?: string;
+  edge?: string;
+  property?: string;
+}
+export const RULE_TYPES = ['count', 'reachable', 'no-out', 'same-owner', 'equal', 'one-of', 'target-kind'] as const;
+export type Rule = CountRule | ReachableRule | NoOutRule | SameOwnerRule | EqualRule | OneOfRule | TargetKindRule;
 
 // What a task on a node of 1 kind must deliver. Every part is optional.
 //   parts: the node has at least `min` parts.
@@ -584,6 +661,8 @@ export interface Profile {
   search?: SearchSpec;
   // The gates of the check command. See `GateSpec`.
   gates?: GateSpec;
+  // The rules that check the model. See `Rule`.
+  rules?: Rule[];
   // The settings of the spec command. See `SpecSpec`.
   spec?: SpecSpec;
   // What a task on a node of a kind must deliver, by kind id. See `DeliverableSpec`.

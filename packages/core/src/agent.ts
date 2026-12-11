@@ -5,6 +5,7 @@
 // Each answer is plain data. A list that exceeds the limit is cut, and `truncated` says by how much.
 import { nodeLinks } from './external-links.js';
 import { deliverableFindings, type DeliverableFinding } from './deliverables.js';
+import { ruleFindings, type RuleFinding } from './rules.js';
 import { computeScope, statusOf } from './explore.js';
 import { buildModel, buildIndex } from './model.js';
 import { allLinkFields, parentFields, refsOf } from './profile.js';
@@ -508,6 +509,8 @@ export interface DeliverableReport {
   // The nodes of a kind with deliverables that the report looked at.
   nodes: number;
   findings: DeliverableFinding[];
+  // The findings of the rules of the profile for the nodes of the report. The key is missing when there is no finding.
+  rules?: (RuleFinding & { graph: string })[];
 }
 
 export interface DeliverableOptions {
@@ -524,6 +527,7 @@ export function deliverableReport(input: Model | GraphIndex[], options: Delivera
   const graphs = Array.isArray(input) ? input : [{ id: 'graph', label: input.profile.project, index: buildIndex(input) }];
   const chosen = options.graph !== undefined || options.scope !== undefined ? [graphById(graphs, options.graph)] : graphs;
   const findings: DeliverableFinding[] = [];
+  const rules: (RuleFinding & { graph: string })[] = [];
   let nodes = 0;
   for (const g of chosen) {
     if (options.scope !== undefined) nodeById(g, options.scope);
@@ -534,8 +538,13 @@ export function deliverableReport(input: Model | GraphIndex[], options: Delivera
       return kind !== undefined && specs[kind] !== undefined && (!options.kinds?.length || options.kinds.includes(kind));
     }).length;
     findings.push(...deliverableFindings(g.index, g.id, ids, options.kinds));
+    const inReport = new Set(ids);
+    for (const f of ruleFindings(g.index.model)) {
+      const kind = g.index.byId.get(f.node)?.kind;
+      if (inReport.has(f.node) && (!options.kinds?.length || (kind !== undefined && options.kinds.includes(kind)))) rules.push({ graph: g.id, ...f });
+    }
   }
-  return { nodes, findings };
+  return { nodes, findings, ...(rules.length ? { rules } : {}) };
 }
 
 // ---------- validate ----------
@@ -589,6 +598,18 @@ export function validateNode(graph: Graph, profile: Profile, node: Record<string
   }
   const superseded = profile.supersededBy ? node[profile.supersededBy] : undefined;
   if (typeof superseded === 'string' && !known.has(superseded)) warnings.push(`${name} has the field "${profile.supersededBy}" with the unknown node "${superseded}". The explorer skips the link.`);
+  // A rule finding that the new node adds. A rule in `gates.fail` gives an error, any other rule a warning.
+  if (profile.rules?.length) {
+    try {
+      const fail = new Set(profile.gates?.fail ?? []);
+      const have = ruleFindings(buildModel(graph, profile));
+      const now = ruleFindings(buildModel(grown, profile));
+      const fresh = added(now.map((f) => f.message), have.map((f) => f.message));
+      for (const f of now.filter((x) => fresh.includes(x.message))) (fail.has(f.rule) ? errors : warnings).push(f.message);
+    } catch {
+      // A graph that has no model gives no rule finding. The other checks report its errors.
+    }
+  }
   const value = profile.status ? node[profile.status.field] : undefined;
   if (profile.status && value !== undefined && !profile.status.values.some((v) => v.value === value)) {
     warnings.push(`${name} has the field "${profile.status.field}" with the value ${JSON.stringify(value)}, which is not a status value. The values are: ${profile.status.values.map((v) => v.value).join(', ')}.`);

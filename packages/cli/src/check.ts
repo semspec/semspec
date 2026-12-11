@@ -4,7 +4,7 @@
 // and returns 1 finding for each problem. It never throws for a problem of the inputs.
 import { realpathSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { buildModel, checkCrossLinks, countText, gateFindings, indexGraphs, validateGraph, type Graph, type Model, type Profile, type WorkspaceGraph } from '@semspec/core';
+import { buildModel, checkCrossLinks, countText, gateFindings, indexGraphs, ruleWarnings, validateGraph, type Graph, type Model, type Profile, type WorkspaceGraph } from '@semspec/core';
 import { readInput } from './input';
 import { validateProfile } from './validate';
 import { resolveVocabularyFiles } from './vocabulary';
@@ -214,6 +214,12 @@ export function checkInputs(args: CheckArgs): Finding[] {
       if (f.node !== undefined && !everything && !changed!.has(g.loaded.files.get(f.node) ?? '')) continue;
       findings.push({ level: f.level, subject: f.node === undefined ? g.graphPath : single ? f.node : `${g.id}:${f.node}`, message: f.message });
     }
+  }
+  // A finding of a rule that `gates.fail` does not list is a warning.
+  for (const f of ruleWarnings(indexes)) {
+    const file = graphs.find((g) => g.id === f.graph)?.loaded.files.get(f.node);
+    if (!everything && (file === undefined || !changed!.has(file))) continue;
+    findings.push({ level: 'warning', subject: single ? f.node : `${f.graph}:${f.node}`, message: f.message });
   }
   return findings;
 }

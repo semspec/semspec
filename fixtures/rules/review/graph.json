@@ -1,0 +1,116 @@
+{
+  "nodes": [
+    {
+      "id": "doc-a",
+      "kind": "paper",
+      "title": "Paper A"
+    },
+    {
+      "id": "doc-b",
+      "kind": "paper",
+      "title": "Paper B"
+    },
+    {
+      "id": "ph-draft",
+      "kind": "phase",
+      "title": "Draft",
+      "ofPaper": [
+        "doc-a"
+      ],
+      "entry": "yes",
+      "moves": [
+        {
+          "id": "ph-review",
+          "by": "who-ann"
+        }
+      ]
+    },
+    {
+      "id": "ph-review",
+      "kind": "phase",
+      "title": "Review",
+      "ofPaper": [
+        "doc-a"
+      ],
+      "moves": [
+        {
+          "id": "ph-final",
+          "by": "who-ann"
+        }
+      ]
+    },
+    {
+      "id": "ph-final",
+      "kind": "phase",
+      "title": "Final",
+      "ofPaper": [
+        "doc-a"
+      ],
+      "tags": [
+        "final"
+      ]
+    },
+    {
+      "id": "ph-new",
+      "kind": "phase",
+      "title": "New",
+      "ofPaper": [
+        "doc-b"
+      ],
+      "entry": "yes"
+    },
+    {
+      "id": "who-ann",
+      "kind": "actor",
+      "title": "Ann",
+      "ofPaper": [
+        "doc-a"
+      ]
+    },
+    {
+      "id": "m-one",
+      "kind": "memo",
+      "title": "Memo 1",
+      "ofPaper": [
+        "doc-a"
+      ],
+      "items": [
+        "a",
+        "b"
+      ],
+      "labels": [
+        "l-text"
+      ],
+      "mirrors": [
+        "m-two"
+      ]
+    },
+    {
+      "id": "m-two",
+      "kind": "memo",
+      "title": "Memo 2",
+      "ofPaper": [
+        "doc-a"
+      ],
+      "items": [
+        "b",
+        "a"
+      ],
+      "labels": [
+        "l-text"
+      ]
+    },
+    {
+      "id": "l-text",
+      "kind": "label",
+      "title": "Text",
+      "text": "plain"
+    },
+    {
+      "id": "l-ref",
+      "kind": "label",
+      "title": "Ref",
+      "ref": "doc-a"
+    }
+  ]
+}

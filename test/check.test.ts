@@ -206,7 +206,8 @@ describe('the gates of the profile', () => {
   });
   it('names every gap kind in the profile schema and in the core', () => {
     const schema = JSON.parse(readFileSync(join(root, 'schema', 'profile.schema.json'), 'utf8'));
-    expect(schema.properties.gates.properties.fail.items.enum).toEqual([...GATE_KINDS]);
+    // The items are the built-in gate kinds or the id of a rule.
+    expect(schema.properties.gates.properties.fail.items.anyOf[0].enum).toEqual([...GATE_KINDS]);
   });
   it('returns no gate finding in the core for a profile with no gates', () => {
     const model = buildModel(productGraph(), productProfile());
