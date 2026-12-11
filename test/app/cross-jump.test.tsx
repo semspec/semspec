@@ -27,6 +27,8 @@ const transform = () => (document.querySelector('.react-flow__viewport') as HTML
 async function jump() {
   await pickInTree('epic-checkout');
   await userEvent.setup().click(screen.getAllByTitle(TARGET)[0]);
+  // The layout runs after the click and shows its result in the next wait. The centering follows it.
+  await wait(700);
   await wait(700);
 }
 

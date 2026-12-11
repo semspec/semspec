@@ -4,7 +4,7 @@
 // function takes the set of `down` edges as an argument, so a test needs no profile.
 import * as dagre from '@dagrejs/dagre';
 import { forceCenter, forceLink, forceManyBody, forceSimulation, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
-import { SIZE, type Mode, type Pos, type Size } from './layout';
+import { SIZE, type Mode, type Pos, type Size } from './layered';
 import type { VEdge } from './core';
 
 export type LayoutName = 'layered' | 'grouped' | 'force';

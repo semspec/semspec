@@ -4,7 +4,8 @@
 // The selection uses the scope and the filters of the explorer. The report can group the counts, list conditions and act as a gate.
 // The tool coverage and the command `semspec coverage` both call `coverage`, so they give the same answer.
 import { DEFAULT_LIMIT, QueryError, cap, withTruncated, type GraphIndex, type Truncated } from './agent.js';
-import { applyFilters, computeScope, fieldValues } from './explore.js';
+import { applyFilters, computeScope } from './explore.js';
+import { cachedFieldValues } from './carriers.js';
 import { kindOf } from './profile.js';
 import { fieldLabel } from './vocabulary.js';
 import type { Filters, Index, StatusTone, VNode } from './types.js';
@@ -266,7 +267,7 @@ function groupsOf(s: Selection, name: string, by: GroupKind): CoverageGroup[] {
       }
     } else {
       // A group by the status field reads the status that the query selects, as the counts do.
-      const values = name === index.profile.status?.field ? [statusFor(index, n, s.source) ?? ''] : fieldValues(index, name, n.id);
+      const values = name === index.profile.status?.field ? [statusFor(index, n, s.source) ?? ''] : cachedFieldValues(index, name, n.id);
       for (const v of values) add(v, v ? (filterLabels?.[v] ?? fieldLabel(index.profile, name, v)) : '(none)', undefined, n);
     }
   }
