@@ -5,10 +5,11 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { Maximize, TriangleAlert, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { DiagramText } from '@/lib/core';
-import { draw } from '@/lib/pele';
-import { fit, panBy, pinchStep, toTransform, zoomAt, type Point, type View } from '@/lib/pan-zoom';
+import { draw, type Drawn } from '@/lib/pele';
+import { MIN_SCALE, fit, lowerBound, panBy, pinchStep, toTransform, zoomAt, type Point, type View } from '@/lib/pan-zoom';
 import type { Viewer } from '@/lib/use-viewer';
 import { cn } from '@/lib/utils';
 
@@ -32,12 +33,43 @@ function mark(root: HTMLElement, diagram: DiagramText, title: (id: string) => st
   }
 }
 
+// The drawing of a diagram: the SVG of pele or its error. The canvas draws once and gives the result to the view.
+interface Drawing {
+  prefix: string;
+  drawn: Drawn;
+}
+
+// The empty state and the error of a diagram that has no SVG to show. It is null for a diagram with an SVG.
+function DiagramFallback({ diagram, drawn }: { diagram: DiagramText; drawn: Drawn }) {
+  if (!('svg' in drawn)) {
+    return (
+      <div role="alert" className="rounded-md border border-destructive p-2 text-xs" data-testid="diagram-error">
+        <div className="mb-1 flex items-center gap-1.5 font-semibold text-destructive">
+          <TriangleAlert className="size-3.5" /> The diagram cannot be drawn
+        </div>
+        <pre className="font-mono break-words whitespace-pre-wrap">{drawn.error}</pre>
+      </div>
+    );
+  }
+  if (Object.keys(diagram.boxes).length === 0) {
+    return (
+      <p className="text-[13px] text-muted-foreground" data-testid="diagram-empty">
+        The diagram has nothing to draw.
+      </p>
+    );
+  }
+  return null;
+}
+
 // With `free`, the SVG keeps its natural size and the parent moves and scales it. Without it, the SVG fits the width.
-export function DiagramView({ v, diagram, className, free }: { v: Viewer; diagram: DiagramText; className?: string; free?: boolean }) {
+// A free view shows only the SVG. The canvas shows the empty state, the error and the problems outside the moved part.
+export function DiagramView({ v, diagram, className, free, drawing }: { v: Viewer; diagram: DiagramText; className?: string; free?: boolean; drawing?: Drawing }) {
   const prefix = `d${useId().replace(/[^A-Za-z0-9]/g, '')}`;
-  const drawn = useMemo(() => draw(diagram.mermaid, prefix), [diagram.mermaid, prefix]);
+  const own = useMemo(() => (drawing ? null : draw(diagram.mermaid, prefix)), [diagram.mermaid, prefix, drawing]);
+  const drawn = drawing ? drawing.drawn : own!;
   const ref = useRef<HTMLDivElement>(null);
   const svg = 'svg' in drawn ? drawn.svg : null;
+  const hasBoxes = Object.keys(diagram.boxes).length > 0;
   const title = (id: string) => v.index.byId.get(id)?.title ?? id;
   // The marks follow the drawn SVG. The selected node gets a class, so the diagram shows where the reader is.
   useLayoutEffect(() => {
@@ -59,33 +91,20 @@ export function DiagramView({ v, diagram, className, free }: { v: Viewer; diagra
     if (e.target instanceof Element && e.target.closest('[data-node]')) e.preventDefault();
     open(e.target);
   };
-  const problems = diagram.problems;
   return (
     <div className={cn('flex flex-col gap-2', className)} data-testid="diagram" data-diagram={diagram.id}>
-      {svg !== null ? (
-        Object.keys(diagram.boxes).length === 0 ? (
-          <p className="text-[13px] text-muted-foreground" data-testid="diagram-empty">
-            The diagram has nothing to draw.
-          </p>
-        ) : (
-          <div
-            ref={ref}
-            className={cn('semspec-diagram', free ? 'semspec-diagram-free' : 'max-w-full overflow-auto')}
-            onClick={(e: MouseEvent) => open(e.target)}
-            onKeyDown={onKey}
-            // The SVG is the output of pele for text that the core escaped.
-            dangerouslySetInnerHTML={{ __html: svg }}
-          />
-        )
-      ) : (
-        <div role="alert" className="rounded-md border border-destructive p-2 text-xs" data-testid="diagram-error">
-          <div className="mb-1 flex items-center gap-1.5 font-semibold text-destructive">
-            <TriangleAlert className="size-3.5" /> The diagram cannot be drawn
-          </div>
-          <pre className="font-mono break-words whitespace-pre-wrap">{(drawn as { error: string }).error}</pre>
-        </div>
+      {svg !== null && hasBoxes && (
+        <div
+          ref={ref}
+          className={cn('semspec-diagram', free ? 'semspec-diagram-free' : 'max-w-full overflow-auto')}
+          onClick={(e: MouseEvent) => open(e.target)}
+          onKeyDown={onKey}
+          // The SVG is the output of pele for text that the core escaped.
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
       )}
-      {!free && <DiagramProblems problems={problems} />}
+      {!free && <DiagramFallback diagram={diagram} drawn={drawn} />}
+      {!free && <DiagramProblems problems={diagram.problems} />}
     </div>
   );
 }
@@ -98,6 +117,16 @@ function DiagramProblems({ problems, className }: { problems: string[]; classNam
         <li key={p}>{p}</li>
       ))}
     </ul>
+  );
+}
+
+// The problems in the canvas have a height limit and their own scroll, so the rest of the canvas stays usable.
+function CanvasProblems({ problems }: { problems: string[] }) {
+  if (problems.length === 0) return null;
+  return (
+    <ScrollArea className="absolute top-2 right-2 left-2 max-h-40 rounded-md border bg-card/95 [&>[data-slot=scroll-area-viewport]]:max-h-40" data-testid="diagram-problems-box">
+      <DiagramProblems problems={problems} className="p-2" />
+    </ScrollArea>
   );
 }
 
@@ -151,17 +180,32 @@ export function DiagramCanvas({ v, diagram }: { v: Viewer; diagram: DiagramText 
   const pending = useRef(false);
   const drag = useRef<{ id: number; startX: number; startY: number; lastX: number; lastY: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
+  // The lowest scale of a manual zoom. It is lower than the least scale when the fit needs that.
+  const floor = useRef(MIN_SCALE);
+  const prefix = `d${useId().replace(/[^A-Za-z0-9]/g, '')}`;
+  const drawn = useMemo(() => draw(diagram.mermaid, prefix), [diagram.mermaid, prefix]);
+  const drawing = useMemo(() => ({ prefix, drawn }), [prefix, drawn]);
   // The pointers that are down, with their last positions. 2 pointers make a pinch.
   const pointers = useRef(new Map<number, Point>());
 
   const fitNow = useCallback(() => {
     const el = viewport.current;
-    const svg = el?.querySelector('svg');
-    if (!el || !svg) return;
+    if (!el) return;
+    // Only the SVG that pele drew counts. The empty state and the error are outside the viewport and have no SVG of this kind.
+    const svg = el.querySelector<SVGSVGElement>('.semspec-diagram > svg');
+    if (!svg) {
+      pending.current = false;
+      floor.current = MIN_SCALE;
+      setView({ x: 0, y: 0, scale: 1 });
+      return;
+    }
     const size = { width: el.clientWidth, height: el.clientHeight };
     // A viewport with no size has no layout yet. The observer fits the diagram when the size comes.
     pending.current = !(size.width > 0 && size.height > 0);
-    if (!pending.current) setView(fit(naturalSize(svg), size));
+    if (pending.current) return;
+    const fitted = fit(naturalSize(svg), size);
+    floor.current = lowerBound(fitted.scale);
+    setView(fitted);
   }, []);
 
   // Opens fitted, and fits again when the diagram changes.
@@ -188,7 +232,7 @@ export function DiagramCanvas({ v, diagram }: { v: Viewer; diagram: DiagramText 
       const rect = el.getBoundingClientRect();
       const delta = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
       const factor = Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.002));
-      setView((cur) => zoomAt(cur, factor, { x: e.clientX - rect.left, y: e.clientY - rect.top }));
+      setView((cur) => zoomAt(cur, factor, { x: e.clientX - rect.left, y: e.clientY - rect.top }, floor.current));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
@@ -196,7 +240,7 @@ export function DiagramCanvas({ v, diagram }: { v: Viewer; diagram: DiagramText 
 
   const zoomBy = (factor: number) => {
     const el = viewport.current;
-    setView((cur) => zoomAt(cur, factor, { x: (el?.clientWidth ?? 0) / 2, y: (el?.clientHeight ?? 0) / 2 }));
+    setView((cur) => zoomAt(cur, factor, { x: (el?.clientWidth ?? 0) / 2, y: (el?.clientHeight ?? 0) / 2 }, floor.current));
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -215,11 +259,20 @@ export function DiagramCanvas({ v, diagram }: { v: Viewer; diagram: DiagramText 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const map = pointers.current;
     const before = map.get(e.pointerId);
+    // A mouse that moves with no button held has lost its release, for example outside the canvas before the capture. The drag ends.
+    if (before && e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+      map.delete(e.pointerId);
+      drag.current = null;
+      return;
+    }
     if (before && map.size === 2) {
-      const old = [...map.values()] as [Point, Point];
+      // The view is relative to the canvas. The pointers are relative to the page, so the origin of the canvas goes off.
+      const rect = e.currentTarget.getBoundingClientRect();
+      const inCanvas = (p: Point): Point => ({ x: p.x - rect.left, y: p.y - rect.top });
+      const old = [...map.values()].map(inCanvas) as [Point, Point];
       map.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const now = [...map.values()] as [Point, Point];
-      setView((cur) => pinchStep(cur, old, now));
+      const now = [...map.values()].map(inCanvas) as [Point, Point];
+      setView((cur) => pinchStep(cur, old, now, floor.current));
       return;
     }
     if (before) map.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -278,14 +331,18 @@ export function DiagramCanvas({ v, diagram }: { v: Viewer; diagram: DiagramText 
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
+        onLostPointerCapture={onPointerEnd}
         onClickCapture={onClickCapture}
         onKeyDown={onKeyDown}
       >
         <div data-testid="diagram-transform" className="absolute top-0 left-0 w-max origin-top-left" style={{ transform: toTransform(view), transformOrigin: '0 0' }}>
-          <DiagramView v={v} diagram={diagram} free />
+          <DiagramView v={v} diagram={diagram} free drawing={drawing} />
+        </div>
+        <div className="absolute top-0 left-0 max-w-full p-4" data-testid="diagram-fallback">
+          <DiagramFallback diagram={diagram} drawn={drawn} />
         </div>
       </div>
-      <DiagramProblems problems={diagram.problems} className="absolute top-2 right-2 left-2 rounded-md border bg-card/95 p-2" />
+      <CanvasProblems problems={diagram.problems} />
       <div className="absolute bottom-11.5 left-2.5 flex flex-col gap-1" data-testid="diagram-controls">
         <Button variant="outline" size="icon" aria-label="Zoom in" onClick={() => zoomBy(ZOOM_STEP)}>
           <ZoomIn />

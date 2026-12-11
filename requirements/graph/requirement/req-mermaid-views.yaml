@@ -122,7 +122,7 @@ acceptance:
         name: "does not grow a small content, and centres it"
       - type: unit
         file: test/pan-zoom.test.ts
-        name: "keeps at least the minimum scale for a huge content"
+        name: "fits a huge content below the minimum scale so that the whole content shows"
       - type: unit
         file: test/pan-zoom.test.ts
         name: "returns the identity view for an empty content or an empty viewport"
@@ -192,6 +192,30 @@ acceptance:
       - type: unit
         file: test/app/diagrams-panzoom.test.tsx
         name: "keeps the problems of the diagram outside the moved and scaled part of the canvas"
+      - type: unit
+        file: test/pan-zoom.test.ts
+        name: "lets a manual zoom go down to the fitted scale when that is below the minimum scale"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "zooms about the midpoint of a pinch in canvas coordinates when the canvas is not at the page origin"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "ends a pending mouse drag when the mouse returns with no button down"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "ends a drag when the browser cancels the pointer or takes the capture away"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "fits a very wide diagram below the minimum scale and zooms from that scale with no jump"
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "bounds the height of the problems and lets a wheel on them leave the diagram alone"
+      - type: unit
+        file: test/app/diagrams-canvas-fallback.test.tsx
+        name: "shows the error of pele outside the moved part of the canvas and fits nothing"
+      - type: unit
+        file: test/app/diagrams-canvas-fallback.test.tsx
+        name: "shows the empty state outside the moved part of the canvas, and a pan does not move it away"
   - id: spec
     text: "A section marker of a Markdown spec can name a diagram and a node, and the section holds the Mermaid text in a fenced block, so a code host draws it."
     status: verified

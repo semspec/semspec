@@ -188,6 +188,70 @@ describe.each(CASES)('req-mermaid-views: pan and zoom of the diagram with $fixtu
     expect(detailsTitle()).not.toBe(c.boxTitle);
   });
 
+  it('zooms about the midpoint of a pinch in canvas coordinates when the canvas is not at the page origin', async () => {
+    await openDiagram(c);
+    const start = transform();
+    // The tree is 200 px wide and the header is 50 px high, so the canvas starts at (200, 50) on the page.
+    vi.spyOn(viewport(), 'getBoundingClientRect').mockReturnValue({ x: 200, y: 50, left: 200, top: 50, right: 1000, bottom: 650, width: 800, height: 600, toJSON: () => ({}) } as DOMRect);
+    const box = dataNode(canvas(), c.box);
+    fireEvent.pointerDown(box, { pointerId: 1, button: 0, clientX: 500, clientY: 350 });
+    fireEvent.pointerDown(box, { pointerId: 2, button: 0, clientX: 600, clientY: 350 });
+    // In the canvas the fingers are at (300, 300) and (400, 300). The midpoint is (350, 300).
+    const under = { x: (350 - start.x) / start.scale, y: (300 - start.y) / start.scale };
+    fireEvent.pointerMove(viewport(), { pointerId: 2, clientX: 700, clientY: 350 });
+    // The new midpoint in the canvas is (400, 300).
+    const next = transform();
+    expect(next.scale).toBeCloseTo(start.scale * 2, 8);
+    expect(next.x + under.x * next.scale).toBeCloseTo(400, 8);
+    expect(next.y + under.y * next.scale).toBeCloseTo(300, 8);
+  });
+
+  it('ends a pending mouse drag when the mouse returns with no button down', async () => {
+    await openDiagram(c);
+    const start = transform();
+    fireEvent.pointerDown(viewport(), { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(viewport(), { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 102, clientY: 101 });
+    // The reader released the button outside the canvas. The canvas got no pointerup.
+    fireEvent.pointerMove(viewport(), { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 300, clientY: 300 });
+    fireEvent.pointerMove(viewport(), { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 400, clientY: 400 });
+    expect(transform()).toEqual(start);
+  });
+
+  it('ends a drag when the browser cancels the pointer or takes the capture away', async () => {
+    await openDiagram(c);
+    const start = transform();
+    fireEvent.pointerDown(viewport(), { pointerId: 1, button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(viewport(), { pointerId: 1, clientX: 150, clientY: 100 });
+    fireEvent.pointerCancel(viewport(), { pointerId: 1 });
+    fireEvent.pointerMove(viewport(), { pointerId: 1, clientX: 300, clientY: 100 });
+    expect(transform().x).toBeCloseTo(start.x + 50, 8);
+    fireEvent.pointerDown(viewport(), { pointerId: 2, button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(viewport(), { pointerId: 2, clientX: 150, clientY: 100 });
+    fireEvent.lostPointerCapture(viewport(), { pointerId: 2 });
+    fireEvent.pointerMove(viewport(), { pointerId: 2, clientX: 300, clientY: 100 });
+    expect(transform().x).toBeCloseTo(start.x + 100, 8);
+  });
+
+  it('fits a very wide diagram below the minimum scale and zooms from that scale with no jump', async () => {
+    await openDiagram(c);
+    const svg = canvas().querySelector('.semspec-diagram > svg')!;
+    svg.setAttribute('width', '10000');
+    svg.setAttribute('height', '100');
+    const user = userEvent.setup();
+    await user.click(within(canvas()).getByRole('button', { name: 'Fit the diagram' }));
+    const fitted = transform();
+    expect(fitted.scale).toBeCloseTo(768 / 10000, 8);
+    expect(fitted.scale).toBeLessThan(0.1);
+    expect(fitted.x).toBeCloseTo(16, 8);
+    // The zoom out stays at the fitted scale. The zoom in grows from it.
+    await user.click(within(canvas()).getByRole('button', { name: 'Zoom out' }));
+    expect(transform().scale).toBeCloseTo(fitted.scale, 10);
+    fireEvent.wheel(viewport(), { clientX: 400, clientY: 300, deltaY: 500 });
+    expect(transform().scale).toBeCloseTo(fitted.scale, 10);
+    await user.click(within(canvas()).getByRole('button', { name: 'Zoom in' }));
+    expect(transform().scale).toBeCloseTo(fitted.scale * 1.25, 10);
+  });
+
   it('opens the node of a box with Enter on the box, as before', async () => {
     await openDiagram(c);
     const box = dataNode(canvas(), c.box);
@@ -248,5 +312,21 @@ describe('req-mermaid-views: problems of a diagram in the canvas', () => {
     fireEvent.wheel(viewport(), { clientX: 400, clientY: 300, deltaY: -100 });
     expect(within(canvas()).getByTestId('diagram-problems')).toBe(problems);
     expect(problems.parentElement).toBe(before);
+  });
+
+  it('bounds the height of the problems and lets a wheel on them leave the diagram alone', async () => {
+    renderApp('diagrams/orders');
+    await pickInTree('flow-broken');
+    await userEvent.setup().click(within(screen.getByTestId('diagram-switch')).getByRole('button', { name: 'Checkout event model' }));
+    await settle();
+    const problems = within(canvas()).getByTestId('diagram-problems');
+    const box = problems.closest('[data-slot="scroll-area"]') as HTMLElement;
+    expect(box).toBeTruthy();
+    expect(box.className).toContain('max-h-40');
+    expect(box.querySelector('[data-slot="scroll-area-viewport"]')).toBeTruthy();
+    const before = transform();
+    fireEvent.wheel(problems, { clientX: 100, clientY: 20, deltaY: -300 });
+    fireEvent.wheel(box, { clientX: 100, clientY: 20, deltaY: 300 });
+    expect(transform()).toEqual(before);
   });
 });

@@ -29,11 +29,17 @@ export function clampScale(scale: number, min = MIN_SCALE, max = MAX_SCALE): num
 }
 
 // Fits the content into the viewport and centres it. A small content does not grow: the scale stays at 1 or less.
-export function fit(content: Size, viewport: Size, padding = FIT_PADDING, min = MIN_SCALE): View {
+// A huge content gets a scale below the minimum, so the whole content shows.
+export function fit(content: Size, viewport: Size, padding = FIT_PADDING): View {
   if (!(content.width > 0) || !(content.height > 0) || !(viewport.width > 0) || !(viewport.height > 0)) return { x: 0, y: 0, scale: 1 };
   const room = { width: Math.max(1, viewport.width - 2 * padding), height: Math.max(1, viewport.height - 2 * padding) };
-  const scale = Math.max(min, Math.min(1, room.width / content.width, room.height / content.height));
+  const scale = Math.min(1, room.width / content.width, room.height / content.height);
   return { x: (viewport.width - content.width * scale) / 2, y: (viewport.height - content.height * scale) / 2, scale };
+}
+
+// The lowest scale of a manual zoom after a fit. It is the minimum scale, or the fitted scale when that is lower, so the first zoom does not jump.
+export function lowerBound(fitted: number, min = MIN_SCALE): number {
+  return Math.min(fitted, min);
 }
 
 // Zooms by a factor. The content under the point stays under the point.

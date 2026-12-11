@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 import { describe, expect, it } from 'vitest';
-import { MAX_SCALE, MIN_SCALE, clampScale, fit, panBy, pinchStep, toTransform, zoomAt } from '../packages/app/src/lib/pan-zoom';
+import { MAX_SCALE, MIN_SCALE, clampScale, fit, lowerBound, panBy, pinchStep, toTransform, zoomAt } from '../packages/app/src/lib/pan-zoom';
 
 describe('req-mermaid-views: pan and zoom logic', () => {
   it('clamps the scale to the range from 0.1 to 4', () => {
@@ -23,9 +23,19 @@ describe('req-mermaid-views: pan and zoom logic', () => {
     expect(fit({ width: 100, height: 50 }, { width: 800, height: 600 })).toEqual({ x: 350, y: 275, scale: 1 });
   });
 
-  it('keeps at least the minimum scale for a huge content', () => {
-    const v = fit({ width: 100000, height: 100 }, { width: 800, height: 600 });
-    expect(v.scale).toBe(0.1);
+  it('fits a huge content below the minimum scale so that the whole content shows', () => {
+    const v = fit({ width: 10000, height: 100 }, { width: 800, height: 600 });
+    expect(v.scale).toBeCloseTo(768 / 10000, 10);
+    expect(v.scale).toBeLessThan(MIN_SCALE);
+    expect(v.x).toBeCloseTo(16, 10);
+  });
+
+  it('lets a manual zoom go down to the fitted scale when that is below the minimum scale', () => {
+    expect(lowerBound(0.0768)).toBe(0.0768);
+    expect(lowerBound(0.5)).toBe(MIN_SCALE);
+    const view = { x: 16, y: 100, scale: 0.0768 };
+    expect(zoomAt(view, 0.5, { x: 400, y: 300 }, lowerBound(view.scale)).scale).toBe(0.0768);
+    expect(zoomAt(view, 2, { x: 400, y: 300 }, lowerBound(view.scale)).scale).toBeCloseTo(0.1536, 10);
   });
 
   it('returns the identity view for an empty content or an empty viewport', () => {
