@@ -1,0 +1,43 @@
+{
+  "project": "Document flow",
+  "source": { "nodes": "nodes", "id": "id", "kind": "kind" },
+  "fields": { "title": ["title"], "statement": ["summary"] },
+  "lifecycle": { "field": "status", "fallback": "open" },
+  "kinds": [
+    { "id": "paper", "label": "Paper", "plural": "papers", "role": "hierarchy", "color": { "light": "#1c7ed6", "dark": "#74c0fc" }, "chips": ["lifecycle"] },
+    { "id": "occurrence", "label": "Occurrence", "plural": "occurrences", "role": "hierarchy", "color": { "light": "#d9480f", "dark": "#ffa94d" }, "chips": [] }
+  ],
+  "edges": {},
+  "diagrams": [
+    {
+      "id": "paper-machine",
+      "label": "Paper machine",
+      "type": "state",
+      "owner": "paper",
+      "state": {
+        "notation": "flowchart",
+        "states": { "field": "statuses", "name": "slug", "end": "terminal", "group": "section" },
+        "groups": { "field": "sections", "name": "code", "title": "caption" },
+        "transitions": { "field": "flow", "from": "src", "to": "dst", "label": "event", "note": "extra" },
+        "labelField": "code",
+        "splitAfter": "short"
+      }
+    },
+    {
+      "id": "paper-machine-plain",
+      "label": "Paper machine (state notation)",
+      "type": "state",
+      "owner": "paper",
+      "state": {
+        "states": { "field": "statuses", "name": "slug", "end": "terminal", "group": "section" },
+        "groups": { "field": "sections", "name": "code", "title": "caption" },
+        "transitions": { "field": "flow", "from": "src", "to": "dst", "label": "event", "note": "extra" },
+        "labelField": "code",
+        "splitAfter": "short"
+      }
+    }
+  ],
+  "entry": { "kind": "paper", "childKind": "occurrence", "title": "Pick a paper", "countLabel": "occurrences" },
+  "groups": { "hierarchy": "Tree" },
+  "details": { "properties": [{ "label": "Status", "field": "status" }] }
+}

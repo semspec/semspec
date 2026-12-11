@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
-// Draws Mermaid text with pele. The page loads the core of pele and the 2 diagram types that the profile key `diagrams` can use.
+// Draws Mermaid text with pele. The page loads the core of pele and the 3 diagram types that the profile key `diagrams` can use.
 // The result is an SVG text or the error of pele. A diagram that pele cannot draw never throws into the page.
 import { register, render } from 'pele/core';
 import eventmodeling from 'pele/diagrams/eventmodeling';
+import flowchart from 'pele/diagrams/flowchart';
 import state from 'pele/diagrams/state';
 
-register(state, eventmodeling);
+register(state, eventmodeling, flowchart);
 
 export type Drawn = { svg: string } | { error: string };
 

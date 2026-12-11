@@ -1,0 +1,128 @@
+id: req-inline-state-machine
+kind: requirement
+title: Draw a state machine that a node holds in its own fields
+statement: "A state diagram can read the states, the groups of states and the transitions from list fields of the owner node, and can draw them as a Mermaid flowchart with a start mark, a box for each group and a mark for each final state."
+rationale: "A team can keep the whole state machine of an owner in the file of the owner: a list of states, a list of stages that group the states, and a list of transitions. A transition with no source creates the owner. The team reviews it in its own notation."
+capabilities:
+  - cap-views
+area:
+  - core
+  - app
+acceptance:
+  - id: inline
+    text: "The map of a state diagram can name list fields of the owner node instead of state nodes: the field of the states with the key of the state name, the key that marks an end state and the key that names the group of a state, and the field of the transitions with the keys of the source state, the target state, the label and the note. A map uses 1 mode, and the check of the profile refuses a map that mixes the modes or misses a key."
+    status: verified
+    tests:
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "reads the states, the groups and the transitions from the list fields of the owner, with different key names in 2 fixtures"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "refuses a map that mixes the node mode and the inline mode, and a map that misses a key"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "leaves a transition that names an unknown state out of the drawing and lists it in the problems"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "draws an owner with no state as an empty diagram"
+      - type: unit
+        file: test/app/state-machine.test.tsx
+        name: "draws the machine of the selected owner in the notation flowchart and in the notation state, in 2 sections of the details panel"
+      - type: unit
+        file: test/app/state-machine.test.tsx
+        name: "marks only the labels that name a node, because a state is no node"
+      - type: unit
+        file: test/app/state-machine.test.tsx
+        name: "opens nothing with a click on a state box"
+  - id: creation
+    text: "A transition with no source state starts at the start mark of the diagram."
+    status: verified
+    tests:
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "draws a transition with no source from the start mark, in each notation"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "draws no start mark when no transition creates the owner"
+  - id: groups
+    text: "The map can name a list field of groups with the key of the group name and the key of its title. The diagram draws each group as a box with its title, in the order of the list, around its states. A state with no group is drawn outside the boxes. An owner with no groups draws all states outside any box."
+    status: verified
+    tests:
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "draws each group as a box with its title in the order of the list, and a state with no group outside the boxes"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "draws an owner with no groups with all states outside any box"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "draws no box for a group with no state and keeps the state with an unknown group outside the boxes"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "gives a name that is no safe id a safe id and keeps the text escaped"
+  - id: flowchart
+    text: "A notation option draws the state diagram as a Mermaid flowchart from top to bottom: a round start mark, a rounded box for each state, a group as a subgraph, a thick border on each end state, and 1 arrow for each transition with its label. The class lines of the start mark and of the end states appear only when a transition or a state uses them. The class of the end states that has the name of a keyword gets a prefix. The label of each arrow has an id in the SVG that no other label of the diagram has."
+    status: verified
+    tests:
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "writes the Mermaid flowchart text line by line for 2 fixtures"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "writes the same text on each call"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "names the class of an end state after the key that marks it, made safe, with a prefix for a keyword, and writes no class line without an end state"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "draws each text with pele and gives each state, each group and each arrow a mark in the SVG"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "names the label of an arrow by its id in the SVG, also for 2 arrows between the same 2 states"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "gives each label its own id in the SVG when 2 pairs of state ids join to the same name"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "writes the state notation by default, line by line for 2 fixtures"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "draws the state notation with pele and names the label of an arrow by its edge"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "uses the state notation when the key notation says state"
+      - type: unit
+        file: test/app/state-machine.test.tsx
+        name: "draws the machine in the Graph view with the switch, and opens the node of a label from there"
+  - id: label
+    text: "The label of a transition can come from a named field of the node that the label key names, such as the name of an event. When no node has that id, the label is the value as it is. When that text starts with the text of a named field of the owner and is longer than it, the label breaks the line after that part. Any other text stays on 1 line."
+    status: verified
+    tests:
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "breaks the line after the part that the field of the owner names when the text starts with it"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "writes the whole text on 1 line when the text does not start with that part, or equals it"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "writes the raw value when the label names no node, and the title of the node when the map has no labelField"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "writes the same label in the state notation with a line break that pele draws"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "maps the label of an arrow to the id of the node that it names"
+      - type: unit
+        file: test/app/state-machine.test.tsx
+        name: "opens the node that a label of the machine names with a click on the label"
+  - id: note
+    text: "A transition with a note adds the note in square brackets on its own line of the label, as the last line."
+    status: verified
+    tests:
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "adds the note in square brackets as the last line of the label, in each notation"
+      - type: unit
+        file: test/state-machine.test.ts
+        name: "writes the note alone when the label is empty, escapes the note and leaves the label of an unmarked arrow bare"
