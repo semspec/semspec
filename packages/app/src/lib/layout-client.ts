@@ -68,13 +68,25 @@ function start(): Promise<Worker | null> {
   return worker;
 }
 
-// Waits until the page painted: after the next frame and the timer that follows it.
+// Waits until the page painted: after 2 frames and the timer that follows them. The first frame commits the loader, the second paints it.
 function afterPaint(): Promise<void> {
   return new Promise((resolve) => {
-    const next = () => setTimeout(resolve, 0);
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(next);
-    else next();
+    const done = () => setTimeout(resolve, 0);
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(done));
+    else done();
   });
+}
+
+// True while a worker can still run the layout. A page that cannot start one runs the layout on the main thread.
+export function workerPossible(): boolean {
+  return !unavailable && typeof Worker !== 'undefined';
+}
+
+export interface LayoutOptions {
+  // Stops the job: the worker restarts, or the layout on the main thread does not start.
+  signal?: AbortSignal;
+  // Called when the layout runs on the main thread, before it starts. The caller shows its loader at once then.
+  onMainThread?: () => void;
 }
 
 // Stops the running layout. The next request starts a new worker.
@@ -87,12 +99,19 @@ function restart() {
 
 // The layout of the nodes, named by the job. A request that comes while another one runs replaces it: the worker restarts,
 // so it does not finish the old layout first. The caller drops a result that it no longer wants.
-export async function layoutAsync(job: LayoutJob): Promise<Map<string, Pos>> {
+export async function layoutAsync(job: LayoutJob, options: LayoutOptions = {}): Promise<Map<string, Pos>> {
+  const { signal } = options;
   const id = ++sequence;
+  const stopped = () => id !== sequence || !!signal?.aborted;
   if (waiting.size) restart();
   const w = await start();
-  if (id !== sequence) throw new SupersededError();
+  if (stopped()) throw new SupersededError();
   if (w) {
+    // An abort stops the worker job. The worker restarts on the next request.
+    const onAbort = () => {
+      if (waiting.has(id)) restart();
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
     try {
       return await new Promise<Map<string, Pos>>((resolve, reject) => {
         waiting.set(id, { resolve, reject });
@@ -100,10 +119,13 @@ export async function layoutAsync(job: LayoutJob): Promise<Map<string, Pos>> {
       });
     } catch (error) {
       if (error instanceof SupersededError) throw error;
+    } finally {
+      signal?.removeEventListener('abort', onAbort);
     }
   }
+  options.onMainThread?.();
   await afterPaint();
-  if (id !== sequence) throw new SupersededError();
+  if (stopped()) throw new SupersededError();
   return runLayout(job);
 }
 

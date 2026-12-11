@@ -11,6 +11,7 @@ import { EMPTY_FILTERS, patchGraph } from '@/lib/store';
 import { largeGraph } from './../helpers/large-graph';
 import { installStorage, pickInTree, renderApp, renderWorkspace, settle, wait } from './harness';
 import * as layered from '@/lib/layered';
+import * as client from '@/lib/layout-client';
 
 // The layout function runs on the main thread in jsdom, so a spy on it counts every layout of the page.
 vi.mock('@/lib/layered', async (original) => {
@@ -18,7 +19,14 @@ vi.mock('@/lib/layered', async (original) => {
   return { ...module, layeredLayout: vi.fn(module.layeredLayout) };
 });
 
+// The spy counts the jobs that the canvas starts, in the worker or on the main thread.
+vi.mock('@/lib/layout-client', async (original) => {
+  const module = await original<typeof import('@/lib/layout-client')>();
+  return { ...module, layoutAsync: vi.fn(module.layoutAsync) };
+});
+
 const layouts = () => vi.mocked(layered.layeredLayout);
+const jobs = () => vi.mocked(client.layoutAsync);
 
 function workspaceOf(name: string, count: number): WorkspaceData {
   const { model } = largeGraph(name, count, 5);
@@ -34,6 +42,7 @@ const afterLayout = async () => {
 beforeEach(() => {
   installStorage();
   layouts().mockClear();
+  jobs().mockClear();
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -69,6 +78,23 @@ describe.each(['product', 'safety'])('req-large-graph, no-hidden-layout (%s prof
     await afterLayout();
     expect(layouts()).toHaveBeenCalledTimes(1);
     expect(document.querySelectorAll('.react-flow__node').length).toBeGreaterThan(0);
+  });
+});
+
+describe('req-large-graph, no-hidden-layout: draw anyway', () => {
+  it('starts no layout for another scope above the limit until the reader chooses to draw it', async () => {
+    renderWorkspace(workspaceOf('product', 400));
+    act(() => patchGraph('product', { scope: { type: 'all' }, layoutChoice: 'layered' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Draw \d+ nodes anyway$/ }));
+    await afterLayout();
+    expect(jobs()).toHaveBeenCalledTimes(1);
+    expect(document.querySelectorAll('.react-flow__node').length).toBeGreaterThan(0);
+    jobs().mockClear();
+    // The root node is another scope with more nodes than the limit. The choice for the first scope does not carry over.
+    act(() => patchGraph('product', { scope: { type: 'node', id: 'prd-0' } }));
+    expect(screen.getByText(/nodes are too many for a canvas/)).toBeTruthy();
+    await afterLayout();
+    expect(jobs()).not.toHaveBeenCalled();
   });
 });
 

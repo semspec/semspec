@@ -4,6 +4,7 @@
 // The generator in test/helpers/large-graph.ts builds the graph for 2 profiles, so a hard-coded term fails a test.
 import { describe, expect, it } from 'vitest';
 import { applyFilters, buildIndex, facetCounts, fieldValues, type Filters } from '@semspec/core';
+import { cachedFieldValues } from '../packages/core/src/carriers';
 import { LARGE_PROFILES, largeGraph, seeded } from './helpers/large-graph';
 
 const filters = (extra: Partial<Filters>): Filters => ({ q: '', kinds: [], lifecycles: [], deliveries: [], modules: [], statuses: [], ...extra });
@@ -46,15 +47,25 @@ describe.each(LARGE_PROFILES)('a graph of 5000 nodes of the %s profile', (name) 
   // The conditions `cached-carriers` and `open-facet-counts`.
   it('reads the values of a node from the cache of the index', () => {
     const id = ids.find((x) => index.byId.get(x)!.kind === lowKind)!;
-    const first = fieldValues(index, tagField, id);
+    const first = cachedFieldValues(index, tagField, id);
     expect(first.size).toBeGreaterThan(0);
-    expect(fieldValues(index, tagField, id)).toBe(first);
+    expect(cachedFieldValues(index, tagField, id)).toBe(first);
+  });
+
+  it('hands out a new set from the public fieldValues, so a caller cannot change the cache', () => {
+    const id = ids.find((x) => index.byId.get(x)!.kind === lowKind)!;
+    const own = fieldValues(index, tagField, id);
+    const before = [...own];
+    own.add('changed by a caller');
+    expect(fieldValues(index, tagField, id)).not.toBe(own);
+    expect([...fieldValues(index, tagField, id)]).toEqual(before);
+    expect(cachedFieldValues(index, tagField, id).has('changed by a caller')).toBe(false);
   });
 
   it('starts with empty caches on a rebuilt index', () => {
     const id = ids.find((x) => index.byId.get(x)!.kind === lowKind)!;
     const next = buildIndex(large.model);
-    expect(fieldValues(next, tagField, id)).not.toBe(fieldValues(index, tagField, id));
+    expect(cachedFieldValues(next, tagField, id)).not.toBe(cachedFieldValues(index, tagField, id));
     expect(fieldValues(next, tagField, id)).toEqual(fieldValues(index, tagField, id));
   });
 

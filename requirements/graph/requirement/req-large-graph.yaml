@@ -23,6 +23,10 @@ acceptance:
       - type: unit
         file: test/app/large-graph.test.tsx
         name: "lays out nothing for a filter change that stays above the limit, and lays out the nodes below it"
+      - type: unit
+        file: test/app/large-graph.test.tsx
+        name: "starts no layout for another scope above the limit until the reader chooses to draw it"
+
   - id: background-layout
     text: "The layout of the canvas runs off the main thread. While it runs, the canvas shows a loader, and the tree, the filters and the header answer input. A layout result for an earlier set of nodes is dropped."
     status: verified
@@ -60,6 +64,19 @@ acceptance:
       - type: unit
         file: test/app/layout-worker.test.tsx
         name: "lays out on the main thread when the worker fails while it runs"
+      - type: unit
+        file: test/app/layout-worker.test.tsx
+        name: "stops the job of the worker when the canvas goes away"
+      - type: unit
+        file: test/app/layout-worker.test.tsx
+        name: "starts no layout on the main thread for a canvas that went away"
+      - type: unit
+        file: test/app/layout-worker.test.tsx
+        name: "shows the loader at once when the layout runs on the main thread"
+      - type: unit
+        file: test/app/layout-worker.test.tsx
+        name: "fits the canvas after a switch of the layout and does not restore the viewport of the old layout"
+
   - id: deferred-search
     text: "A key in the search box shows in the box at once. The views apply the text after the input, so a fast typist never waits for a filter of the whole graph."
     status: verified
@@ -70,6 +87,10 @@ acceptance:
       - type: unit
         file: test/app/search-deferred.test.tsx
         name: "keeps the filters other than the text applied while the text waits"
+      - type: unit
+        file: test/app/search-deferred.test.tsx
+        name: "filters nothing and counts nothing again for a key that the views wait for"
+
   - id: open-facet-counts
     text: "The filter bar counts the values of a facet only when the menu of that facet is open. A change of the search or of another filter counts nothing for a closed menu."
     status: verified
@@ -93,6 +114,10 @@ acceptance:
       - type: unit
         file: test/large-graph.test.ts
         name: "starts with empty caches on a rebuilt index"
+      - type: unit
+        file: test/large-graph.test.ts
+        name: "hands out a new set from the public fieldValues, so a caller cannot change the cache"
+
   - id: budget
     text: "On an invented graph of 5000 nodes in 2 profiles, the filter of a search text and a kind, with the counts of 1 open facet, takes less than 100 ms."
     status: verified
@@ -129,3 +154,6 @@ acceptance:
       - type: unit
         file: test/app/layout-worker.test.tsx
         name: "runs the layout in the worker, shows a loader after 150 ms, and keeps the page open to input"
+      - type: unit
+        file: test/app/search-deferred.test.tsx
+        name: "shows the search status over the notice that the nodes are too many for a canvas"

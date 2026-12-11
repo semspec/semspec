@@ -67,7 +67,10 @@ export function useViewer(plain: Model, graph: string) {
   // The stored filters and the address keep the text of the box.
   const deferredQ = useDeferredValue(filters.q);
   const searchPending = deferredQ !== filters.q;
-  const viewFilters = useMemo(() => (searchPending ? { ...filters, q: deferredQ } : filters), [filters, deferredQ, searchPending]);
+  // Each key makes a new `filters` object. The views keep the same object until the deferred text or another filter changes, so a key that the views wait for filters nothing and counts nothing again.
+  const otherFilters = JSON.stringify({ ...filters, q: '' });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const viewFilters = useMemo(() => ({ ...filters, q: deferredQ }), [otherFilters, deferredQ]);
   const filteredIds = useMemo(() => Core.applyFilters(index, baseIds, viewFilters), [index, baseIds, viewFilters]);
   // The canvas shows the whole walk, or the filtered scope. The table follows the canvas.
   const canvasIds = useMemo(() => (walk ? baseIds : filteredIds), [walk, baseIds, filteredIds]);

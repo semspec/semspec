@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 // Tests of the worker of the layered layout: it answers a request with the positions of the pure layout function.
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { layeredLayout } from '../packages/app/src/lib/layered';
 import { forceLayout, grouped } from '../packages/app/src/lib/layouts';
 import { wireBy } from '../packages/app/src/lib/layout-run';
@@ -9,9 +9,14 @@ import { wireBy } from '../packages/app/src/lib/layout-run';
 const send = vi.fn();
 (globalThis as unknown as { self: object }).self = { postMessage: send, onmessage: null };
 
+// The worker module sets `onmessage` of the scope when it loads, so it loads once after the fake scope exists. Each case starts with a clean spy.
+beforeAll(async () => {
+  await import('../packages/app/src/lib/layout.worker');
+});
+beforeEach(() => send.mockClear());
+
 describe('req-large-graph, background-layout: the worker', () => {
-  it('answers a request with the positions of the layout function', async () => {
-    await import('../packages/app/src/lib/layout.worker');
+  it('answers a request with the positions of the layout function', () => {
     const scope = (globalThis as unknown as { self: { onmessage: (e: { data: unknown }) => void } }).self;
     const ids = ['a', 'b', 'c', 'd'];
     const edges = [

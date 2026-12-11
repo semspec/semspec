@@ -29,7 +29,7 @@ import { CHANGE_VALUES, CHANGE_LABEL, type ChangeValue } from '@semspec/core';
 import { ChangeDot, ChangeTag, CountBadge, KindDot, NodeSummaryView, StatusDot, changeBorder, changeColor, changeOf, kindColor, statusShare, toneColor } from '@/components/kind';
 import { Core, type Kind, type NodeStatus, type Summary, type VEdge } from '@/lib/core';
 import { SIZE, placeNear, type Mode, type Pos } from '@/lib/layout';
-import { layoutAsync, SupersededError } from '@/lib/layout-client';
+import { layoutAsync, SupersededError, workerPossible } from '@/lib/layout-client';
 import { wireBy } from '@/lib/layout-run';
 import { LAYOUTS, boundsOf, facingSides, findContainers, moveWithMembers, rectsOf, type GroupBy, type LayoutName } from '@/lib/layouts';
 import type { Viewer } from '@/lib/use-viewer';
@@ -183,12 +183,23 @@ const JUMP_ZOOM = 1;
 // notice at once and a filter change that stays above the limit lays out nothing.
 function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?: CenterTarget | null; onCentered?: (seq: number) => void }) {
   const ids = v.canvasIds;
-  const [confirmed, setConfirmed] = useState(false);
+  // The scope that the reader chose to draw anyway. The comparison runs in the render, so a new scope never draws with the choice of the old one.
   const scopeKey = v.scope ? (v.scope.type === 'all' ? 'all' : v.scope.id) : `walk:${v.walkRoot}`;
-  useEffect(() => setConfirmed(false), [scopeKey]);
+  const [confirmedFor, setConfirmedFor] = useState<string | null>(null);
+  const confirmed = confirmedFor === scopeKey;
+  useEffect(() => {
+    if (confirmedFor !== null && confirmedFor !== scopeKey) setConfirmedFor(null);
+  }, [confirmedFor, scopeKey]);
 
+  // The search status covers the notice and the empty state too, which show the result of the earlier text while the new text waits.
+  const searching = v.searchPending && (
+    <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center">
+      <Loader text={`Searching ${Core.countText(v.baseIds.length, 'node', 'nodes')}`} className="rounded-lg border bg-card px-3 py-1.5 shadow-xs" />
+    </div>
+  );
+  let body: React.ReactNode;
   if (ids.length > BIG && !confirmed) {
-    return (
+    body = (
       <div className="flex h-full items-center justify-center p-8">
         <div className="flex max-w-md flex-col items-center gap-3 rounded-xl border bg-card p-6 text-center">
           <Waypoints className="size-8 text-warn" />
@@ -203,20 +214,24 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
             <Button variant="outline" onClick={() => v.setView('table')}>
               Open the table
             </Button>
-            <Button variant="secondary" onClick={() => setConfirmed(true)}>
+            <Button variant="secondary" onClick={() => setConfirmedFor(scopeKey)}>
               Draw {ids.length} nodes anyway
             </Button>
           </div>
         </div>
       </div>
     );
+  } else if (!ids.length) {
+    body = <div className="flex h-full items-center justify-center p-8 text-sm text-muted-foreground">No node matches the scope and the filters.</div>;
+  } else {
+    body = <Layouter v={v} mode={mode} center={center} onCentered={onCentered} confirmed={confirmed} scopeKey={scopeKey} />;
   }
-  if (!ids.length) {
-    return (
-      <div className="flex h-full items-center justify-center p-8 text-sm text-muted-foreground">No node matches the scope and the filters.</div>
-    );
-  }
-  return <Layouter v={v} mode={mode} center={center} onCentered={onCentered} confirmed={confirmed} scopeKey={scopeKey} />;
+  return (
+    <div className="relative h-full w-full">
+      {body}
+      {searching}
+    </div>
+  );
 }
 
 // The positions of the nodes. A walk step, a stored layout, the grouped layout and the force layout run here at once.
@@ -271,11 +286,14 @@ function Layouter({ v, mode, center, onCentered, confirmed, scopeKey }: { v: Vie
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, edges, mode, v.layoutTick, walk, layout, nesting, finished]);
 
+  // True when the layout runs on the main thread. The loader shows at once then, because the layout blocks its timer.
+  const [instant, setInstant] = useState(() => !workerPossible());
   useEffect(() => {
     if (positions) return;
     let dropped = false;
+    const stop = new AbortController();
     const tick = v.layoutTick;
-    layoutAsync({ layout, ids, edges, mode, down: [...Core.DOWN_EDGES], by: layout === 'grouped' ? wireBy(nesting, ids) : undefined })
+    layoutAsync({ layout, ids, edges, mode, down: [...Core.DOWN_EDGES], by: layout === 'grouped' ? wireBy(nesting, ids) : undefined }, { signal: stop.signal, onMainThread: () => setInstant(true) })
       .then((map) => {
         // A result for an earlier set of nodes is dropped.
         if (dropped) return;
@@ -288,7 +306,9 @@ function Layouter({ v, mode, center, onCentered, confirmed, scopeKey }: { v: Vie
         if (!(error instanceof SupersededError)) throw error;
       });
     return () => {
+      // The job stops too: the worker restarts, or the layout on the main thread does not start.
       dropped = true;
+      stop.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [positions, ids, edges, mode, v.layoutTick, key, store, layout]);
@@ -296,7 +316,7 @@ function Layouter({ v, mode, center, onCentered, confirmed, scopeKey }: { v: Vie
   if (!positions) {
     return (
       <div className="flex h-full items-center justify-center p-8">
-        <Loader text={`Laying out ${Core.countText(ids.length, 'node', 'nodes')}`} />
+        <Loader text={`Laying out ${Core.countText(ids.length, 'node', 'nodes')}`} delay={instant ? 0 : undefined} />
       </div>
     );
   }
@@ -516,7 +536,12 @@ function Flow({ v, mode, center, onCentered, confirmed, scopeKey, layout, nestin
         {tool('Re-layout the canvas', <LayoutGrid />, v.relayout)}
         {tool('Fit the canvas', <Maximize2 />, () => fit(true))}
         <span className="mx-0.5 h-4 w-px bg-border" />
-        <ToggleGroup value={[layout]} onValueChange={(next) => next[0] && setChosen(next[0] as LayoutName)} variant="outline" size="sm" spacing={0} aria-label="Layout">
+        <ToggleGroup value={[layout]} onValueChange={(next) => {
+            if (!next[0]) return;
+            setChosen(next[0] as LayoutName);
+            // The saved viewport belongs to the old layout. The new positions get a fit.
+            v.relayout();
+          }} variant="outline" size="sm" spacing={0} aria-label="Layout">
           {LAYOUTS.map((name) => (
             <Tooltip key={name}>
               <TooltipTrigger render={<ToggleGroupItem value={name} className="max-md:size-10" aria-label={LAYOUT_LABEL[name]} disabled={name === 'grouped' && !nesting} />}>
@@ -534,11 +559,6 @@ function Flow({ v, mode, center, onCentered, confirmed, scopeKey, layout, nestin
         <span className="mx-0.5 h-4 w-px bg-border" />
         {tool('Undo the last expand or collapse', <Undo2 />, v.undo, !v.canUndo)}
       </Panel>
-      {v.searchPending && (
-        <Panel position="bottom-center">
-          <Loader text={`Searching ${Core.countText(v.baseIds.length, 'node', 'nodes')}`} className="rounded-lg border bg-card px-3 py-1.5 shadow-xs" />
-        </Panel>
-      )}
       <Panel position="top-right" className="flex max-w-[55%] flex-col items-end gap-1.5">
         {v.walk && (
           <div className="flex items-center gap-2 rounded-lg border bg-card/95 px-2.5 py-1 text-xs shadow-xs">

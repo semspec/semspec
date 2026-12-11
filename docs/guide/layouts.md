@@ -31,6 +31,6 @@ A profile that nests by the parents rule:
 
 The canvas draws at most 300 nodes. Above that, it shows a notice with the number of nodes and lays out none of them. The notice offers to open the table or to draw the nodes anyway.
 
-The layered layout runs in a Web Worker. While it runs, the canvas shows a loader and the rest of the page answers input. A page that cannot start a worker runs the layout on the main thread after the loader has shown.
+The layered, grouped and force layouts run in a Web Worker. While a layout runs, the canvas shows a loader and the rest of the page answers input. A page that cannot start a worker runs the layout on the main thread after the loader has shown.
 
 The search box shows each key at once. The views apply the text after the input, and show a loader when that takes more than 150 ms. A filter menu counts its values only while it is open.
