@@ -8,7 +8,7 @@ import type { WorkspaceData } from '@semspec/core';
 import { runLayout } from '@/lib/layout-run';
 import * as layouts from '@/lib/layouts';
 import { resetLayoutClient, type LayoutRequest } from '@/lib/layout-client';
-import { EMPTY_FILTERS, patchGraph } from '@/lib/store';
+import { EMPTY_FILTERS, patchGraph, useAppStore } from '@/lib/store';
 import { largeGraph } from './../helpers/large-graph';
 import { fixtureModel, installStorage, renderWorkspace, settle, wait } from './harness';
 
@@ -38,6 +38,12 @@ const { FakeWorker } = fake;
 
 vi.mock('@/lib/layout.worker?worker&inline', () => ({ default: fake.FakeWorker }));
 
+// The spy counts every job that the layout function runs, in the worker double or on the main thread.
+vi.mock('@/lib/layout-run', async (original) => {
+  const module = await original<typeof import('@/lib/layout-run')>();
+  return { ...module, runLayout: vi.fn(module.runLayout) };
+});
+
 // The spies count the layouts that run on the main thread.
 vi.mock('@/lib/layouts', async (original) => {
   const module = await original<typeof import('@/lib/layouts')>();
@@ -61,6 +67,7 @@ beforeEach(() => {
   installStorage();
   FakeWorker.all.length = 0;
   FakeWorker.fail = false;
+  vi.mocked(runLayout).mockClear();
   vi.mocked(layouts.grouped).mockClear();
   vi.mocked(layouts.forceLayout).mockClear();
   vi.stubGlobal('Worker', FakeWorker);
@@ -181,5 +188,62 @@ describe('req-large-graph, background-layout', () => {
     await act(async () => answer(worker, worker.requests[0]));
     await settle();
     expect(drawn()).toHaveLength(60);
+  });
+
+  it('stops the job of the worker when the canvas goes away', async () => {
+    renderWorkspace(workspace(60));
+    act(() => patchGraph('safety', { scope: { type: 'all' } }));
+    await wait(50);
+    const worker = FakeWorker.all[0];
+    expect(worker.requests).toHaveLength(1);
+    expect(worker.terminated).toBe(false);
+    // The Table replaces the canvas. The worker must not go on with the layout.
+    act(() => patchGraph('safety', { view: 'table' }));
+    await wait(50);
+    expect(worker.terminated).toBe(true);
+  });
+
+  it('starts no layout on the main thread for a canvas that went away', async () => {
+    vi.unstubAllGlobals();
+    renderWorkspace(workspace(60));
+    act(() => patchGraph('safety', { scope: { type: 'all' } }));
+    await wait(5);
+    expect(runLayout).not.toHaveBeenCalled();
+    act(() => patchGraph('safety', { view: 'table' }));
+    await wait(300);
+    expect(runLayout).not.toHaveBeenCalled();
+  });
+
+  it('shows the loader at once when the layout runs on the main thread', async () => {
+    vi.unstubAllGlobals();
+    renderWorkspace(workspace(60));
+    act(() => patchGraph('safety', { scope: { type: 'all' } }));
+    await wait(5);
+    expect(screen.getByRole('status', { name: 'Laying out 60 nodes' })).toBeTruthy();
+    expect(runLayout).not.toHaveBeenCalled();
+    await wait(300);
+    expect(runLayout).toHaveBeenCalledTimes(1);
+    expect(drawn()).toHaveLength(60);
+  });
+
+  it('fits the canvas after a switch of the layout and does not restore the viewport of the old layout', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => ({ x: 0, y: 0, left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, toJSON: () => ({}) }) as DOMRect);
+    const stored = { x: 10, y: 20, zoom: 0.9 };
+    renderWorkspace(workspace(40));
+    act(() => patchGraph('safety', { scope: { type: 'all' }, layoutChoice: 'layered', viewport: { graph: stored } }));
+    await wait(50);
+    let worker = FakeWorker.all[FakeWorker.all.length - 1];
+    await act(async () => answer(worker, worker.requests[worker.requests.length - 1]));
+    await settle();
+    expect(useAppStore.getState().graphs.safety.viewport.graph).toEqual(stored);
+    fireEvent.click(screen.getByLabelText('Force layout'));
+    await wait(50);
+    worker = FakeWorker.all[FakeWorker.all.length - 1];
+    expect(worker.requests[worker.requests.length - 1].layout).toBe('force');
+    await act(async () => answer(worker, worker.requests[worker.requests.length - 1]));
+    await settle();
+    await settle();
+    expect(useAppStore.getState().graphs.safety.viewport.graph).not.toEqual(stored);
+    vi.restoreAllMocks();
   });
 });

@@ -4,8 +4,10 @@
 // each key at once, the stored state keeps the text, the views apply the text later, and a loader shows while they wait.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, within } from '@testing-library/react';
+import { Core } from '@/lib/core';
 import { EMPTY_FILTERS, patchGraph, useAppStore } from '@/lib/store';
-import { installStorage, renderApp, settle, wait } from './harness';
+import { largeGraph } from './../helpers/large-graph';
+import { installStorage, renderApp, renderWorkspace, settle, wait } from './harness';
 
 // While `held` is a text, a string that goes through useDeferredValue stays that text, so the page waits for the deferred render.
 const stale = vi.hoisted(() => ({ held: null as string | null }));
@@ -48,6 +50,28 @@ describe('req-large-graph, deferred-search', () => {
     expect(stored()).toBe('checkout!');
   });
 
+  it('filters nothing and counts nothing again for a key that the views wait for', async () => {
+    renderApp('product');
+    act(() => patchGraph('product', { scope: { type: 'all' }, view: 'table' }));
+    await settle();
+    stale.held = '';
+    const apply = vi.spyOn(Core, 'applyFilters');
+    const counts = vi.spyOn(Core, 'facetCounts');
+    type('c');
+    type('ch');
+    type('che');
+    expect(box().value).toBe('che');
+    expect(apply).not.toHaveBeenCalled();
+    expect(counts).not.toHaveBeenCalled();
+    // The deferred text arrives: the views filter once.
+    stale.held = null;
+    type('chec');
+    await settle();
+    expect(apply).toHaveBeenCalled();
+    apply.mockRestore();
+    counts.mockRestore();
+  });
+
   it('keeps the filters other than the text applied while the text waits', async () => {
     renderApp('product');
     act(() => patchGraph('product', { scope: { type: 'all' }, view: 'table', filters: { ...EMPTY_FILTERS, kinds: ['epic'] } }));
@@ -59,6 +83,21 @@ describe('req-large-graph, deferred-search', () => {
 });
 
 describe('req-large-graph, loader', () => {
+  it('shows the search status over the notice that the nodes are too many for a canvas', async () => {
+    const { model } = largeGraph('product', 400, 5);
+    renderWorkspace({ title: 'Large', graphs: [{ id: 'product', label: model.profile.project, model }] });
+    act(() => patchGraph('product', { scope: { type: 'all' } }));
+    await settle();
+    expect(screen.getByText(/nodes are too many for a canvas/)).toBeTruthy();
+    stale.held = '';
+    type('basket');
+    await wait(100);
+    expect(screen.queryByRole('status', { name: /^Searching/ })).toBeNull();
+    await wait(100);
+    expect(screen.getByRole('status', { name: 'Searching 400 nodes' })).toBeTruthy();
+    expect(screen.getByText(/nodes are too many for a canvas/)).toBeTruthy();
+  });
+
   async function showsLoader(view: 'table' | 'graph') {
     renderApp('product');
     act(() => patchGraph('product', { scope: { type: 'node', id: 'epic-checkout' }, view }));

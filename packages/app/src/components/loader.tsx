@@ -13,7 +13,10 @@ export const LOADER_DELAY = 150;
 export function Loader({ text, delay = LOADER_DELAY, className }: { text: string; delay?: number; className?: string }) {
   const [late, setLate] = useState(delay <= 0);
   useEffect(() => {
-    if (delay <= 0) return;
+    if (delay <= 0) {
+      setLate(true);
+      return;
+    }
     const t = setTimeout(() => setLate(true), delay);
     return () => clearTimeout(t);
   }, [delay]);
