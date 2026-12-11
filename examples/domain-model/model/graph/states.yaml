@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+# The states of the aggregate Order. The state Paid holds 2 inner states.
+- id: st-placed
+  kind: lifecycle-state
+  title: Placed
+  ofAggregate: [agg-order]
+  initial: true
+  leadsTo:
+    - { nextState: st-picking, drivenBy: ev-order-paid }
+    - { nextState: st-cancelled, drivenBy: ev-order-cancelled }
+- id: st-paid
+  kind: lifecycle-state
+  title: Paid
+  summary: "The order is paid. A person picks and packs it."
+  ofAggregate: [agg-order]
+  leadsTo:
+    - { nextState: st-cancelled, drivenBy: ev-order-cancelled }
+- id: st-picking
+  kind: lifecycle-state
+  title: Picking
+  ofAggregate: [agg-order]
+  withinState: [st-paid]
+  leadsTo:
+    - { nextState: st-packed, drivenBy: ev-items-packed }
+- id: st-packed
+  kind: lifecycle-state
+  title: Packed
+  ofAggregate: [agg-order]
+  withinState: [st-paid]
+  leadsTo:
+    - { nextState: st-shipped, drivenBy: ev-order-shipped }
+- { id: st-shipped, kind: lifecycle-state, title: Shipped, ofAggregate: [agg-order], final: true }
+- { id: st-cancelled, kind: lifecycle-state, title: Cancelled, ofAggregate: [agg-order], final: true }
+# The states of the aggregate Payment.
+- id: st-pending
+  kind: lifecycle-state
+  title: Pending
+  ofAggregate: [agg-payment]
+  initial: true
+  leadsTo:
+    - { nextState: st-captured, drivenBy: ev-payment-captured }
+    - { nextState: st-refused, drivenBy: ev-payment-failed }
+- { id: st-captured, kind: lifecycle-state, title: Captured, ofAggregate: [agg-payment], final: true }
+- { id: st-refused, kind: lifecycle-state, title: Refused, ofAggregate: [agg-payment], final: true }

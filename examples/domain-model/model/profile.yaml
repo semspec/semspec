@@ -1,0 +1,183 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+# The profile of a domain model of a small shop. This example is invented.
+# Semspec has no code for any term below. Rename the kinds, the fields and the edges to fit your project.
+project: Shop domain model
+source: { nodes: nodes, id: id, kind: kind }
+fields:
+  title: [title]
+  statement: [summary]
+  idPrefixPattern: "^[a-z]+-"
+lifecycle: { field: maturity, fallback: stable }
+kinds:
+  # The owner of a state machine. The state nodes, the commands and the events sit below it.
+  - { id: aggregate-root, label: Aggregate, plural: aggregates, prefix: agg-, role: hierarchy, shape: subroutine, color: { light: "#5f3dc4", dark: "#b197fc" }, chips: [members] }
+  - { id: lifecycle-state, label: State, plural: states, prefix: st-, role: hierarchy, placedUnder: aggregate-root, shape: rounded, parents: [[ofAggregate]], color: { light: "#1971c2", dark: "#74c0fc" }, chips: [] }
+  - { id: domain-command, label: Command, plural: commands, prefix: cmd-, role: hierarchy, placedUnder: aggregate-root, parents: [[ofAggregate]], color: { light: "#1864ab", dark: "#a5d8ff" }, chips: [] }
+  - { id: domain-event, label: Event, plural: events, prefix: ev-, role: hierarchy, placedUnder: aggregate-root, shape: stadium, parents: [[ofAggregate]], color: { light: "#d9480f", dark: "#ffa94d" }, chips: [] }
+  - { id: domain-query, label: Query, plural: queries, prefix: qry-, role: linked, color: { light: "#0b7285", dark: "#66d9e8" }, chips: [] }
+  - { id: read-model, label: View, plural: views, prefix: rm-, role: linked, shape: cylinder, color: { light: "#2b8a3e", dark: "#69db7c" }, chips: [] }
+  - { id: ui-screen, label: Screen, plural: screens, prefix: scr-, role: linked, shape: parallelogram, color: { light: "#862e9c", dark: "#e599f7" }, chips: [] }
+  - { id: user-flow, label: Flow, plural: flows, prefix: flow-, role: hierarchy, shape: hexagon, color: { light: "#c2255c", dark: "#f783ac" }, chips: [] }
+  - { id: value-type, label: Type, plural: types, prefix: vt-, role: linked, shape: box, color: { light: "#495057", dark: "#adb5bd" }, chips: [] }
+edges:
+  ofAggregate: { labels: [Part of, Has part], down: true }
+  # A transition. The property drivenBy names the event that moves the state machine.
+  leadsTo:
+    labels: [Leads to, Reached from]
+    from: [lifecycle-state]
+    to: [lifecycle-state]
+    properties: { drivenBy: { type: string, required: true } }
+  withinState: { labels: [Inside state, Has inner state] }
+  causedBy: { labels: [Caused by, Causes] }
+  readsFrom: { labels: [Reads from, Read by] }
+  projectsFrom: { labels: [Built from, Feeds] }
+  showsModel: { labels: [Shows, Shown on] }
+  sendsCommand: { labels: [Sends, Sent from] }
+  # Each field of a payload, of metadata, of a query, of a view and of a composite type names a type. The note of the edge is the field name.
+  payloadFields: { labels: [Payload type, Used in payload] }
+  metaFields: { labels: [Metadata type, Used in metadata] }
+  memberFields: { labels: [Member type, Used as member] }
+links: [withinState, causedBy, readsFrom, projectsFrom, showsModel, sendsCommand]
+refs:
+  - { field: leadsTo, target: nextState, note: edgeNote }
+  - { field: payloadFields, target: valueType, note: fieldName }
+  - { field: metaFields, target: valueType, note: fieldName }
+  - { field: memberFields, target: valueType, note: fieldName }
+rules:
+  - id: one-start
+    type: count
+    select: { kind: lifecycle-state, owner: aggregate-root }
+    where: { name: initial, value: true }
+    exactly: 1
+    message: Mark exactly 1 state of an aggregate as initial.
+  - id: all-reached
+    type: reachable
+    select: { kind: lifecycle-state, owner: aggregate-root }
+    start: { name: initial, value: true }
+    edges: [leadsTo, withinState]
+    message: Add a transition into the state, or into 1 of its inner states.
+  - id: no-leaving-final
+    type: no-out
+    select: { kind: lifecycle-state, owner: aggregate-root }
+    where: { name: final, value: true }
+    edges: [leadsTo]
+    message: A final state has no transition. Remove the transition or the mark final.
+  - id: transition-owner
+    type: same-owner
+    select: { kind: lifecycle-state, owner: aggregate-root }
+    edge: leadsTo
+    property: drivenBy
+    message: Use a target state and an event of the same aggregate.
+  - id: parent-owner
+    type: same-owner
+    select: { kind: lifecycle-state, owner: aggregate-root }
+    edge: withinState
+    message: Put a state inside a state of the same aggregate.
+  - id: transition-event-kind
+    type: target-kind
+    select: { kind: lifecycle-state }
+    edge: leadsTo
+    property: drivenBy
+    targetKind: domain-event
+    message: Name an event node in the property drivenBy.
+  - id: payload-equals-command
+    type: equal
+    select: { kind: domain-event }
+    edge: causedBy
+    field: payloadFields
+    key: fieldName
+    message: Give the event the same payload as the command that causes it.
+  - id: command-payload-type
+    type: target-kind
+    select: { kind: domain-command }
+    field: payloadFields
+    key: valueType
+    targetKind: value-type
+  - id: command-meta-type
+    type: target-kind
+    select: { kind: domain-command }
+    field: metaFields
+    key: valueType
+    targetKind: value-type
+  - id: event-payload-type
+    type: target-kind
+    select: { kind: domain-event }
+    field: payloadFields
+    key: valueType
+    targetKind: value-type
+  - id: event-meta-type
+    type: target-kind
+    select: { kind: domain-event }
+    field: metaFields
+    key: valueType
+    targetKind: value-type
+  - id: query-payload-type
+    type: target-kind
+    select: { kind: domain-query }
+    field: payloadFields
+    key: valueType
+    targetKind: value-type
+  - id: view-payload-type
+    type: target-kind
+    select: { kind: read-model }
+    field: payloadFields
+    key: valueType
+    targetKind: value-type
+  - id: member-type
+    type: target-kind
+    select: { kind: value-type }
+    field: memberFields
+    key: valueType
+    targetKind: value-type
+  - id: type-shape
+    type: one-of
+    select: { kind: value-type }
+    fields: [memberFields, representation]
+    message: Give a type either memberFields or a representation, not both and not none.
+diagrams:
+  - id: aggregate-states
+    label: State machine
+    type: state
+    owner: aggregate-root
+    state: { kind: lifecycle-state, edge: leadsTo, label: drivenBy, start: initial, end: final, parent: withinState }
+  - id: flow-events
+    label: Event model
+    type: eventmodeling
+    owner: user-flow
+    eventmodeling:
+      steps: timeline
+      node: stepNode
+      data: sampleData
+      lanes: { ui-screen: ui, domain-command: command, domain-event: event, read-model: readmodel }
+      fields: { list: payloadFields, name: fieldName, type: valueType }
+gates:
+  fail:
+    - unresolved-link
+    - unplaced
+    - bad-step
+    - one-start
+    - all-reached
+    - no-leaving-final
+    - transition-owner
+    - parent-owner
+    - transition-event-kind
+    - payload-equals-command
+    - command-payload-type
+    - command-meta-type
+    - event-payload-type
+    - event-meta-type
+    - query-payload-type
+    - view-payload-type
+    - member-type
+    - type-shape
+facets: { groupKind: aggregate-root, groupLabel: Aggregate }
+entry: { kind: aggregate-root, childKind: lifecycle-state, title: Pick an aggregate to see its states, countLabel: states }
+groups: { hierarchy: Model tree }
+details:
+  properties:
+    - { label: Initial state, field: initial }
+    - { label: Final state, field: final }
+    - { label: Representation, field: representation }
+    - { label: Defined by, field: definedBy }
+  statementTitle: { default: Description }

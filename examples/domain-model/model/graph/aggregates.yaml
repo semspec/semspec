@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- { id: agg-order, kind: aggregate-root, title: Order, summary: "A customer order. It starts when the customer places it and ends when it ships or is cancelled." }
+- { id: agg-payment, kind: aggregate-root, title: Payment, summary: "The payment of 1 order. It ends when the payment provider captures the money or refuses it." }

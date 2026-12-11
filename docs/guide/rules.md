@@ -4,7 +4,7 @@ kind: guide
 title: Rules of the profile
 description: Check your own model with rules that the profile composes from 7 generic rule types, and fail the check on their findings.
 order: 19
-related: [gates, profile, cli, mcp]
+related: [gates, profile, cli, mcp, model-views]
 documents: [cap-rules, req-profile-rules, req-rule-types]
 ---
 A profile can check the model of a team. For example, a team can model an order process. Each process has steps, and each step leads to the next step. The team wants 1 first step in each process, and a path from the first step to every other step.
@@ -186,3 +186,5 @@ The rule types can check a state machine without a word of the domain in the cod
 | A type node holds exactly 1 of 2 named fields, for example a list of members or an alias. | `one-of`. |
 
 The names of the kinds, the edges and the fields come from your profile.
+
+The [shop example](model-views.md) checks a state machine, the payloads of its events and its types with 15 rules, and the [document review example](model-views.md#the-document-review-example) checks the same things with other names.

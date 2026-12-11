@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- { id: feat-ordering, kind: feature, title: Ordering, statement: "A customer orders goods, pays for them and gets them." }

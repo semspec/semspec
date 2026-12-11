@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- id: ev-order-placed
+  kind: domain-event
+  title: Order placed
+  ofAggregate: [agg-order]
+  causedBy: [cmd-place-order]
+  payloadFields:
+    - { fieldName: orderId, valueType: vt-uuid }
+    - { fieldName: customerId, valueType: vt-uuid }
+    - { fieldName: lines, valueType: vt-order-line }
+    - { fieldName: total, valueType: vt-money }
+  metaFields:
+    - { fieldName: occurredAt, valueType: vt-timestamp }
+- id: ev-order-paid
+  kind: domain-event
+  title: Order paid
+  ofAggregate: [agg-order]
+  causedBy: [cmd-mark-paid]
+  payloadFields:
+    - { fieldName: orderId, valueType: vt-uuid }
+    - { fieldName: paymentId, valueType: vt-uuid }
+  metaFields:
+    - { fieldName: occurredAt, valueType: vt-timestamp }
+- id: ev-items-packed
+  kind: domain-event
+  title: Items packed
+  ofAggregate: [agg-order]
+  causedBy: [cmd-pack-items]
+  payloadFields:
+    - { fieldName: orderId, valueType: vt-uuid }
+  metaFields:
+    - { fieldName: occurredAt, valueType: vt-timestamp }
+- id: ev-order-shipped
+  kind: domain-event
+  title: Order shipped
+  ofAggregate: [agg-order]
+  causedBy: [cmd-ship-order]
+  payloadFields:
+    - { fieldName: orderId, valueType: vt-uuid }
+    - { fieldName: trackingCode, valueType: vt-text }
+  metaFields:
+    - { fieldName: occurredAt, valueType: vt-timestamp }
+- id: ev-order-cancelled
+  kind: domain-event
+  title: Order cancelled
+  ofAggregate: [agg-order]
+  causedBy: [cmd-cancel-order]
+  payloadFields:
+    - { fieldName: orderId, valueType: vt-uuid }
+    - { fieldName: reason, valueType: vt-text }
+  metaFields:
+    - { fieldName: occurredAt, valueType: vt-timestamp }
+- id: ev-payment-captured
+  kind: domain-event
+  title: Payment captured
+  ofAggregate: [agg-payment]
+  causedBy: [cmd-capture-payment]
+  payloadFields:
+    - { fieldName: paymentId, valueType: vt-uuid }
+    - { fieldName: orderId, valueType: vt-uuid }
+    - { fieldName: amount, valueType: vt-money }
+  metaFields:
+    - { fieldName: occurredAt, valueType: vt-timestamp }
+# The payment provider calls the shop when it refuses a payment. No command causes this event.
+- id: ev-payment-failed
+  kind: domain-event
+  title: Payment failed
+  summary: "The payment provider refuses the payment and calls the shop."
+  ofAggregate: [agg-payment]
+  payloadFields:
+    - { fieldName: paymentId, valueType: vt-uuid }
+    - { fieldName: reason, valueType: vt-text }
+  metaFields:
+    - { fieldName: occurredAt, valueType: vt-timestamp }

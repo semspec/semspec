@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- { key: rv-submit-form, type: reviewer-screen, label: Submit form, about: "The author sends the report.", offersAction: [act-submit, act-withdraw] }
+- { key: rv-review-desk, type: reviewer-screen, label: Review desk, about: "The reviewer reads the report and decides.", offersAction: [act-open-thread, act-approve, act-request-changes] }
