@@ -123,21 +123,59 @@ function ownValues(n: VNode, field: string, from?: 'keys'): string[] {
 
 const fromOf = (index: Index, field: string) => index.profile.fieldFilters?.find((f) => f.field === field)?.from;
 
-function carriersAbove(index: Index, id: string, field: string, seen = new Set<string>()): string[] {
+// The carrier caches live and die with the index, so a rebuilt index (a live reload) starts empty.
+// Each cache holds the answer for 1 field and 1 node, so a filter change reads it and walks nothing.
+interface CarrierCaches {
+  above: Map<string, Map<string, string[]>>;
+  below: Map<string, Map<string, string[]>>;
+  values: Map<string, Map<string, ReadonlySet<string>>>;
+}
+const carrierCaches = new WeakMap<Index, CarrierCaches>();
+
+function cachesOf(index: Index): CarrierCaches {
+  let found = carrierCaches.get(index);
+  if (!found) carrierCaches.set(index, (found = { above: new Map(), below: new Map(), values: new Map() }));
+  return found;
+}
+
+// The entry of 1 field in a cache of a node.
+function slot<T>(cache: Map<string, Map<string, T>>, field: string): Map<string, T> {
+  let found = cache.get(field);
+  if (!found) cache.set(field, (found = new Map()));
+  return found;
+}
+
+function walkAbove(index: Index, id: string, field: string, seen: Set<string>): string[] {
   const n = index.byId.get(id);
   if (!n || seen.has(id)) return [];
   seen.add(id);
   if (carrierKinds(index, field).has(n.kind)) return [id];
-  return n.up.flatMap((p) => carriersAbove(index, p, field, seen));
+  return n.up.flatMap((p) => walkAbove(index, p, field, seen));
 }
 
-function carriersBelow(index: Index, id: string, field: string, out = new Set<string>(), seen = new Set<string>()): Set<string> {
+// The nearest carriers above a node, through the scope parents. A carrier returns itself.
+function carriersAbove(index: Index, id: string, field: string): string[] {
+  const cache = slot(cachesOf(index).above, field);
+  let found = cache.get(id);
+  if (!found) cache.set(id, (found = walkAbove(index, id, field, new Set())));
+  return found;
+}
+
+function walkBelow(index: Index, id: string, field: string, out: Set<string>, seen: Set<string>): Set<string> {
   const n = index.byId.get(id);
   if (!n || seen.has(id)) return out;
   seen.add(id);
   if (carrierKinds(index, field).has(n.kind)) out.add(id);
-  (index.scopeChildren.get(id) ?? []).forEach((c) => carriersBelow(index, c, field, out, seen));
+  (index.scopeChildren.get(id) ?? []).forEach((c) => walkBelow(index, c, field, out, seen));
   return out;
+}
+
+// Every carrier at or below a node, through the scope children.
+function carriersBelow(index: Index, id: string, field: string): string[] {
+  const cache = slot(cachesOf(index).below, field);
+  let found = cache.get(id);
+  if (!found) cache.set(id, (found = Array.from(walkBelow(index, id, field, new Set(), new Set()))));
+  return found;
 }
 
 function treeNeighbours(index: Index, id: string): string[] {
@@ -146,7 +184,11 @@ function treeNeighbours(index: Index, id: string): string[] {
 }
 
 // The values of a field for a node, taken from the node or from its relatives.
-export function fieldValues(index: Index, field: string, id: string): Set<string> {
+// The index caches the result for each field and node, so the set is read-only.
+export function fieldValues(index: Index, field: string, id: string): ReadonlySet<string> {
+  const cache = slot(cachesOf(index).values, field);
+  const hit = cache.get(id);
+  if (hit) return hit;
   const n = index.byId.get(id);
   const out = new Set<string>();
   if (!n) return out;
@@ -154,6 +196,7 @@ export function fieldValues(index: Index, field: string, id: string): Set<string
   let list = relatives(id);
   if (!list.length && !treeKinds(index.profile).includes(n.kind)) list = treeNeighbours(index, id).flatMap(relatives);
   list.forEach((c) => ownValues(index.byId.get(c)!, field, fromOf(index, field)).forEach((v) => out.add(v)));
+  cache.set(id, out);
   return out;
 }
 
@@ -322,13 +365,34 @@ export function applyFilters(index: Index, ids: Iterable<string>, f: Filters, sk
     result.push(id);
   }
   if (!q) return result;
-  const contains = (id: string) => {
-    const n = index.byId.get(id)!;
-    return `${n.id}\n${n.title}\n${n.sub}\n${n.statement}`.toLowerCase().indexOf(q) >= 0;
-  };
-  const ranked = rankQuery(rankIndexOf(index), q, new Set(result)).hits.slice(0, RANKED_LIMIT).map((h) => h.id);
+  const found = searchOf(index, q);
+  const allowed = new Set(result);
+  const ranked = found.ranked.filter((id) => allowed.has(id)).slice(0, RANKED_LIMIT);
   const first = new Set(ranked);
-  return [...ranked, ...result.filter((id) => !first.has(id) && contains(id))];
+  return [...ranked, ...result.filter((id) => !first.has(id) && found.contains.has(id))];
+}
+
+// The result of a search text over all nodes of the index: the nodes in the order of their rank, and the nodes that contain the text.
+// The rank of a node does not depend on the other filters, so the filters only cut this result.
+// The cache holds the last text of each index. A facet count, which applies the filters again with the same text, reuses it.
+interface Search {
+  q: string;
+  ranked: string[];
+  contains: Set<string>;
+}
+const searches = new WeakMap<Index, Search>();
+
+function searchOf(index: Index, q: string): Search {
+  const hit = searches.get(index);
+  if (hit && hit.q === q) return hit;
+  const ranked = rankQuery(rankIndexOf(index), q).hits.map((h) => h.id);
+  const contains = new Set<string>();
+  index.byId.forEach((n, id) => {
+    if (`${n.id}\n${n.title}\n${n.sub}\n${n.statement}`.toLowerCase().indexOf(q) >= 0) contains.add(id);
+  });
+  const found = { q, ranked, contains };
+  searches.set(index, found);
+  return found;
 }
 
 // The number of nodes for each value of 1 facet, with every other filter applied.

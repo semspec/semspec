@@ -1,0 +1,131 @@
+id: req-large-graph
+kind: requirement
+title: Keep the page fast on a large graph
+statement: "The page answers each filter, search, scope and view change on a graph of thousands of nodes without a freeze. Work that takes longer runs off the main thread or after the input, and the page shows a loader while it runs."
+rationale: "A team with a graph of thousands of nodes changes a filter and waits seconds for a frozen page. The canvas laid out every node on each change, also when it showed only the notice that the nodes are too many to draw."
+capabilities:
+  - cap-tree-graph
+  - cap-filters
+area:
+  - core
+  - app
+acceptance:
+  - id: no-hidden-layout
+    text: "The Graph view and the Cards view lay out no node when the nodes to show are more than the limit of the canvas. The notice that the nodes are too many shows at once, and a filter change that stays above the limit lays out nothing."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/large-graph.test.tsx
+        name: "shows the notice at once and lays out no node above the limit"
+      - type: unit
+        file: test/app/large-graph.test.tsx
+        name: "lays out no node in the Cards view above the limit"
+      - type: unit
+        file: test/app/large-graph.test.tsx
+        name: "lays out nothing for a filter change that stays above the limit, and lays out the nodes below it"
+  - id: background-layout
+    text: "The layout of the canvas runs off the main thread. While it runs, the canvas shows a loader, and the tree, the filters and the header answer input. A layout result for an earlier set of nodes is dropped."
+    status: verified
+    tests:
+      - type: unit
+        file: test/layout-worker.test.ts
+        name: "answers a request with the positions of the layout function"
+      - type: unit
+        file: test/layout-worker.test.ts
+        name: "answers with the number of the request and an error text when the layout fails"
+      - type: unit
+        file: test/layout-worker.test.ts
+        name: "answers a grouped request with the grouped layout, with the parents rule that the request carries"
+      - type: unit
+        file: test/layout-worker.test.ts
+        name: "answers a force request with the force layout"
+      - type: unit
+        file: test/app/layout-worker.test.tsx
+        name: "runs the grouped layout in the worker and lays out nothing on the main thread meanwhile"
+      - type: unit
+        file: test/app/layout-worker.test.tsx
+        name: "runs the force layout in the worker and lays out nothing on the main thread meanwhile"
+      - type: unit
+        file: test/build.test.ts
+        name: "holds the layout worker inside the page and sets no content security policy"
+      - type: unit
+        file: test/app/layout-worker.test.tsx
+        name: "runs the layout in the worker, shows a loader after 150 ms, and keeps the page open to input"
+      - type: unit
+        file: test/app/layout-worker.test.tsx
+        name: "drops the result for an earlier set of nodes"
+      - type: unit
+        file: test/app/layout-worker.test.tsx
+        name: "lays out on the main thread when the worker cannot start"
+      - type: unit
+        file: test/app/layout-worker.test.tsx
+        name: "lays out on the main thread when the worker fails while it runs"
+  - id: deferred-search
+    text: "A key in the search box shows in the box at once. The views apply the text after the input, so a fast typist never waits for a filter of the whole graph."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/search-deferred.test.tsx
+        name: "shows a key in the box at once, keeps the text in the stored state, and applies it to the views after the input"
+      - type: unit
+        file: test/app/search-deferred.test.tsx
+        name: "keeps the filters other than the text applied while the text waits"
+  - id: open-facet-counts
+    text: "The filter bar counts the values of a facet only when the menu of that facet is open. A change of the search or of another filter counts nothing for a closed menu."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/large-graph.test.tsx
+        name: "counts no facet for a closed menu, and counts only the open menu"
+      - type: unit
+        file: test/app/large-graph.test.tsx
+        name: "keeps the label of a selected value in a chip while its menu is closed"
+      - type: unit
+        file: test/large-graph.test.ts
+        name: "counts the same with and without the cache of the search"
+  - id: cached-carriers
+    text: "The values that a node takes from the nodes above it and below it are computed once for each node and field of a graph, and a filter change reads them from the cache."
+    status: verified
+    tests:
+      - type: unit
+        file: test/large-graph.test.ts
+        name: "reads the values of a node from the cache of the index"
+      - type: unit
+        file: test/large-graph.test.ts
+        name: "starts with empty caches on a rebuilt index"
+  - id: budget
+    text: "On an invented graph of 5000 nodes in 2 profiles, the filter of a search text and a kind, with the counts of 1 open facet, takes less than 100 ms."
+    status: verified
+    tests:
+      - type: unit
+        file: test/large-graph.test.ts
+        name: "is generated again with the same seed and has 5000 nodes"
+      - type: unit
+        file: test/large-graph.test.ts
+        name: "filters by a search text and a kind, and counts 1 facet, in less than 100 ms"
+  - id: tree-rows
+    text: "A selection in the tree renders again only the rows whose state changes, also with 2000 rows open."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/large-graph.test.tsx
+        name: "renders again only the rows whose state changes when a row is selected, with 2000 rows open"
+  - id: loader
+    text: "When a view takes more than 150 ms to show its result, the part of the page that changes shows a loader until the result shows. The loader names what runs, such as the layout of the nodes, and the rest of the page stays usable."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/loader.test.tsx
+        name: "shows after 150 ms with the role status and the name of the work"
+      - type: unit
+        file: test/app/loader.test.tsx
+        name: "shows no loader when the work is done before the delay"
+      - type: unit
+        file: test/app/search-deferred.test.tsx
+        name: "shows a loader that names the search after 150 ms while the table view waits"
+      - type: unit
+        file: test/app/search-deferred.test.tsx
+        name: "shows a loader that names the search after 150 ms while the graph view waits"
+      - type: unit
+        file: test/app/layout-worker.test.tsx
+        name: "runs the layout in the worker, shows a loader after 150 ms, and keeps the page open to input"

@@ -2,7 +2,7 @@
 // Copyright 2026 The Semspec Authors
 // The state of the viewer: scope, filters, view, selection and the walk on the canvas.
 // The rules live in the core module. This hook only holds the state and calls them.
-import { useCallback, useMemo, type SetStateAction } from 'react';
+import { useCallback, useDeferredValue, useMemo, type SetStateAction } from 'react';
 import { withChanges } from '@semspec/core';
 import { Core, type Model, type VEdge, type Walk } from './core';
 import { EMPTY_FILTERS, diffOfView, patchGraph, positionsOf, setChangesMode, setStatusMode, useAppStore, type CanvasMode, type GraphState, type Panel, type Scope, type View, type Viewport } from './store';
@@ -63,7 +63,12 @@ export function useViewer(plain: Model, graph: string) {
 
   // The nodes that the facets count: the walk when one is on the canvas, else the scope.
   const baseIds = useMemo<string[]>(() => (walk ? Array.from(walk.shown) : scopeIds), [walk, scopeIds]);
-  const filteredIds = useMemo(() => Core.applyFilters(index, baseIds, filters), [index, baseIds, filters]);
+  // The search box shows each key at once. The views and the counts apply the text after the input, so a fast typist never waits for a filter of the whole graph.
+  // The stored filters and the address keep the text of the box.
+  const deferredQ = useDeferredValue(filters.q);
+  const searchPending = deferredQ !== filters.q;
+  const viewFilters = useMemo(() => (searchPending ? { ...filters, q: deferredQ } : filters), [filters, deferredQ, searchPending]);
+  const filteredIds = useMemo(() => Core.applyFilters(index, baseIds, viewFilters), [index, baseIds, viewFilters]);
   // The canvas shows the whole walk, or the filtered scope. The table follows the canvas.
   const canvasIds = useMemo(() => (walk ? baseIds : filteredIds), [walk, baseIds, filteredIds]);
   const canvasSet = useMemo(() => new Set(canvasIds), [canvasIds]);
@@ -192,6 +197,10 @@ export function useViewer(plain: Model, graph: string) {
     depth,
     setDepth,
     filters,
+    // The filters that the views apply. The text of the search is the deferred text.
+    viewFilters,
+    // The views show the result of an earlier search text while the page applies the new one.
+    searchPending,
     setFilters,
     view,
     setView,

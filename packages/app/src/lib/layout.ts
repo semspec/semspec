@@ -2,46 +2,16 @@
 // Copyright 2026 The Semspec Authors
 // Layout of the canvas: a layered layout from dagre, and a placement of new nodes next to the
 // node they come from, so a walk keeps its orientation.
-import * as dagre from '@dagrejs/dagre';
 import { Core, type VEdge } from './core';
+import { SIZE, layeredLayout, type Mode, type Pos, type Size } from './layered';
 
-export type Mode = 'graph' | 'cards';
-export interface Pos {
-  x: number;
-  y: number;
-}
-export interface Size {
-  w: number;
-  h: number;
-}
-
-// The size of a node of each mode. The layout and the placement use it to keep nodes apart.
-export const SIZE: Record<Mode, Size> = {
-  graph: { w: 230, h: 40 },
-  cards: { w: 232, h: 120 },
-};
+export { SIZE };
+export type { Mode, Pos, Size };
 
 // A layered layout from left to right: the hierarchy reads from the left. An edge that the profile
 // marks `down` runs from the general node to the specific node. The others follow the edge itself.
 export function layered(ids: string[], edges: VEdge[], mode: Mode): Map<string, Pos> {
-  const size = SIZE[mode];
-  const down = Core.DOWN_EDGES;
-  const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: 'LR', nodesep: mode === 'cards' ? 28 : 18, ranksep: mode === 'cards' ? 90 : 110, marginx: 20, marginy: 20 });
-  g.setDefaultEdgeLabel(() => ({}));
-  ids.forEach((id) => g.setNode(id, { width: size.w, height: size.h }));
-  edges.forEach((e) => {
-    if (!g.hasNode(e.s) || !g.hasNode(e.t)) return;
-    if (down.has(e.k)) g.setEdge(e.t, e.s);
-    else g.setEdge(e.s, e.t);
-  });
-  dagre.layout(g);
-  const out = new Map<string, Pos>();
-  ids.forEach((id) => {
-    const n = g.node(id);
-    out.set(id, { x: n.x - size.w / 2, y: n.y - size.h / 2 });
-  });
-  return out;
+  return layeredLayout(ids, edges, mode, Core.DOWN_EDGES);
 }
 
 function overlaps(a: Pos, b: Pos, size: Size): boolean {
