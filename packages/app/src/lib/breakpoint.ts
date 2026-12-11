@@ -6,11 +6,11 @@ export const PHONE_BREAKPOINT = 768;
 // The width from which the app uses the wide layout. It equals the Tailwind `xl:` breakpoint.
 export const WIDE_BREAKPOINT = 1280;
 
-// The media query that matches the phone layout.
-export const PHONE_QUERY = `(max-width: ${PHONE_BREAKPOINT - 1}px)`;
+// The media query that matches the phone layout. The range syntax matches a fractional width the same way as the Tailwind `max-md:` variant.
+export const PHONE_QUERY = `(width < ${PHONE_BREAKPOINT}px)`;
 
 // The media query that matches a width below the wide layout. A phone matches it too.
-export const MEDIUM_QUERY = `(max-width: ${WIDE_BREAKPOINT - 1}px)`;
+export const MEDIUM_QUERY = `(width < ${WIDE_BREAKPOINT}px)`;
 
 // The 3 layouts of the page.
 // - phone: the tree and the details panel open in sheets.

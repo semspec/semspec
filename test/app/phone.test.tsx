@@ -145,8 +145,8 @@ describe('the toolbar, the filters and the tabs on a phone', () => {
     expect(document.querySelector('.react-flow__minimap')).toBeNull();
     const tool = screen.getByRole('button', { name: 'Re-layout the canvas' });
     expect(tool.className).toMatch(/pointer-coarse:size-10/);
-    expect(tool.closest('.react-flow__panel')!.className).toMatch(/max-md:flex-wrap/);
-    expect(screen.getByText('Scenario', { selector: 'span' }).closest('div')!.className).toMatch(/max-md:hidden/);
+    expect(tool.closest('.react-flow__panel')!.className).toMatch(/@max-xl:flex-wrap/);
+    expect(screen.getByText('Scenario', { selector: 'span' }).closest('div')!.className).toMatch(/@max-xl:hidden/);
   });
 
   it('shows the mini map on the desktop layout', async () => {

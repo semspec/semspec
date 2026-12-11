@@ -142,7 +142,6 @@
     "tests:test/markdown.test.ts:rejects the id key as the body field",
     "tests:test/packages.test.ts:keeps the script names",
     "tests:test/phone-layout.test.ts:equals the Tailwind md breakpoint of 768 px",
-    "tests:test/phone-layout.test.ts:gives a media query that ends at 767 px",
     "tests:test/provenance.test.ts:counts every node of the graph that needs a source",
     "tests:test/provenance.test.ts:gives no problem for a profile with no provenance",
     "tests:test/provenance.test.ts:gives the marker the codes of its vocabulary and the date the ISO pattern",

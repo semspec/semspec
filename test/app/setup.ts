@@ -63,7 +63,7 @@ export function setPhone(on: boolean) {
 }
 
 window.matchMedia = ((query: string) => {
-  const matches = () => (query.includes('max-width: 767px') ? layout === 'phone' : query.includes('max-width: 1279px') ? layout !== 'wide' : false);
+  const matches = () => (query.includes('width < 768px') ? layout === 'phone' : query.includes('width < 1280px') ? layout !== 'wide' : false);
   const mq = {
     media: query,
     onchange: null,

@@ -38,3 +38,18 @@ acceptance:
       - type: unit
         file: test/app/medium.test.tsx
         name: shows the facet buttons from 1280 px up
+  - id: popover-height
+    text: "The popover of the filters is at most as high as the space that is left in the viewport. Its list of facets scrolls."
+    status: verified
+    note: The test reads the classes. jsdom computes no CSS and no layout, so no test measures the height. A browser check on 2026-12-11 in a viewport of 900 x 330 px showed the popover from 29 px to 325 px, inside the viewport.
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: limits the filters popover to the available height and scrolls it
+  - id: depth-row
+    text: "Below 1280 px, the depth control of a hierarchy scope has its own row below the row of the search and the Filters button. From 1280 px, it stays in the row of the facets."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: puts the depth control in its own row below the search row

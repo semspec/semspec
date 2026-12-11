@@ -15,6 +15,9 @@ acceptance:
       - type: unit
         file: test/app/phone.test.tsx
         name: shows the touch size of a control on a coarse pointer only
+      - type: unit
+        file: test/app/decisions.test.tsx
+        name: gives the entry of the phone header the touch size on a coarse pointer only
   - id: header-rows
     text: "The phone header has at most 2 rows. The second row holds the view tabs at their natural width, the scope chip and the base picker. It wraps only when it does not fit."
     status: verified

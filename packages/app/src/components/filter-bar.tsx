@@ -16,6 +16,7 @@ import { ChangeDot, KindDot, StatusDot } from '@/components/kind';
 import { Core, type Filters, type Kind, type StatusTone, type Vocabulary } from '@/lib/core';
 import { EMPTY_FILTERS, type Viewer } from '@/lib/use-viewer';
 import { useLayout } from '@/lib/use-phone';
+import { cn } from '@/lib/utils';
 
 // A built-in facet, or "field:" and the field of a field filter of the profile.
 type FacetKey = 'kinds' | 'lifecycles' | 'deliveries' | 'modules' | 'statuses' | 'markers' | 'changes' | 'signoffs' | `field:${string}`;
@@ -204,6 +205,28 @@ export function FilterBar({ v }: { v: Viewer }) {
   const searching = filters.q.trim().length > 0;
   const rootScope = v.scope && v.scope.type === 'node' && Core.HIERARCHY_KINDS.includes(index.byId.get(v.scope.id)!.kind);
 
+  // The depth control of a hierarchy node. A wide page shows it in the row of the facets. A compact page gives it its own row.
+  const depthControl =
+    rootScope && !v.walk ? (
+      <div className={cn('flex shrink-0 items-center gap-2 text-xs text-muted-foreground', !compact && 'ml-1')} data-testid="depth-control">
+        Depth
+        <ToggleGroup
+          value={[v.depth === null ? 'all' : String(v.depth)]}
+          onValueChange={(val: string[]) => val[0] && v.setDepth(val[0] === 'all' ? null : Number(val[0]))}
+          variant="outline"
+          size="sm"
+          spacing={0}
+          aria-label="Depth below the scope node"
+        >
+          {['all', '1', '2', '3', '4'].map((d) => (
+            <ToggleGroupItem key={d} value={d} className="h-7 min-w-7 px-2 text-xs pointer-coarse:h-10 pointer-coarse:min-w-10">
+              {d === 'all' ? 'All' : d}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+    ) : null;
+
   return (
     <div className="flex flex-col gap-2 border-b bg-card px-3 py-2" data-testid="filter-bar">
       {/* Below 1280 px the row holds the search and the Filters button. From 1280 px it holds the facet buttons. */}
@@ -232,7 +255,7 @@ export function FilterBar({ v }: { v: Viewer }) {
               Filters
               {activeFacets > 0 && <Badge variant="secondary" className="h-4 px-1.5">{activeFacets}</Badge>}
             </PopoverTrigger>
-            <PopoverContent align="start" className="w-auto max-w-[min(28rem,calc(100vw-1rem))] min-w-60 gap-0 p-0" data-testid="filters-popover">
+            <PopoverContent align="start" className="max-h-(--available-height) w-auto max-w-[min(28rem,calc(100vw-1rem))] min-w-60 gap-0 overflow-y-auto p-0" data-testid="filters-popover">
               {picked ? (
                 <>
                   <Button variant="ghost" size="sm" className="m-1 justify-start pointer-coarse:h-10" aria-label="Back to the facets" onClick={() => setPick(null)}>
@@ -274,26 +297,10 @@ export function FilterBar({ v }: { v: Viewer }) {
             </Popover>
           );
         })}
-        {rootScope && !v.walk && (
-          <div className="ml-1 flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-            Depth
-            <ToggleGroup
-              value={[v.depth === null ? 'all' : String(v.depth)]}
-              onValueChange={(val: string[]) => val[0] && v.setDepth(val[0] === 'all' ? null : Number(val[0]))}
-              variant="outline"
-              size="sm"
-              spacing={0}
-              aria-label="Depth below the scope node"
-            >
-              {['all', '1', '2', '3', '4'].map((d) => (
-                <ToggleGroupItem key={d} value={d} className="h-7 min-w-7 px-2 text-xs pointer-coarse:h-10 pointer-coarse:min-w-10">
-                  {d === 'all' ? 'All' : d}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-        )}
+        {!compact && depthControl}
       </div>
+      {/* Below 1280 px the depth control has its own row, so it does not crowd the search and the Filters button. */}
+      {compact && depthControl}
       {chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           {chips.map((c) => (

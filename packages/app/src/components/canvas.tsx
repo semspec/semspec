@@ -429,6 +429,7 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
 
   return (
     <ReactFlow
+      className="@container"
       colorMode={theme}
       nodes={nodes}
       edges={rfEdges}
@@ -466,7 +467,7 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
           const d = n.data as NodeData;
           return d.change ? changeColor(d.change) : d.status ? toneColor(d.status.tone) : kindColor(d.kind);
         }} nodeStrokeWidth={0} nodeBorderRadius={4} className="rounded-md! border! bg-card!" maskColor="color-mix(in oklab, var(--foreground) 8%, transparent)" />}
-      <Panel position="top-left" className="flex items-center gap-1.5 rounded-lg border bg-card/95 p-1 shadow-xs max-md:max-w-[calc(100%-1.5rem)] max-md:flex-wrap">
+      <Panel position="top-left" className="flex items-center gap-1.5 rounded-lg border bg-card/95 p-1 shadow-xs @max-xl:max-w-[calc(100%-1.5rem)] @max-xl:flex-wrap">
         {tool('Re-layout the canvas', <LayoutGrid />, v.relayout)}
         {tool('Fit the canvas', <Maximize2 />, () => fit(true))}
         <span className="mx-0.5 h-4 w-px bg-border" />
@@ -498,7 +499,7 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
             </Button>
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-lg border bg-card/95 px-2.5 py-1 text-[11px] shadow-xs max-md:hidden">
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-lg border bg-card/95 px-2.5 py-1 text-[11px] shadow-xs @max-xl:hidden">
           {v.changes
             ? CHANGE_VALUES.map((x) => (
                 <span key={x} className="inline-flex items-center gap-1.5" data-legend="change">

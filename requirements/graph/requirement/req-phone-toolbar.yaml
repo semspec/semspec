@@ -34,3 +34,11 @@ acceptance:
       - type: unit
         file: test/app/phone.test.tsx
         name: puts the view tabs, the scope and the base in 1 wrapping row below the title row
+  - id: toolbar-width
+    text: "The tools of the canvas wrap and the legend hides by the width of the canvas (under 36 rem), not by the width of the viewport."
+    status: verified
+    note: The test reads the classes. jsdom computes no CSS and no layout, so no test measures the canvas. A browser check on 2026-12-11 at 768 px with the tree panel open showed the tools on 1 row and no legend.
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: wraps the canvas tools and hides the legend by the width of the canvas

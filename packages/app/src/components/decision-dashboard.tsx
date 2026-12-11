@@ -51,7 +51,7 @@ export function DecisionsEntry({ phone = false, compact = false }: { phone?: boo
   const name = `Decisions: ${open} open${blocking ? `, ${blocking} blocking` : ''}`;
   if (phone || compact) {
     return (
-      <Button variant="outline" size={phone ? 'icon' : 'icon-sm'} className={phone ? 'relative size-10' : 'relative shrink-0'} aria-label={name} data-testid="decisions-entry" onClick={() => setDashboard(true)}>
+      <Button variant="outline" size={phone ? 'icon' : 'icon-sm'} className={phone ? 'relative pointer-coarse:size-10' : 'relative shrink-0'} aria-label={name} data-testid="decisions-entry" onClick={() => setDashboard(true)}>
         <Inbox />
         {open > 0 && (
           <Badge variant={blocking ? 'destructive' : 'secondary'} className="absolute -top-1.5 -right-1.5 h-4 min-w-4 px-1 text-[10px]">

@@ -88,6 +88,15 @@ const questions = () => cards().map((c) => c.getAttribute('data-decision'));
 const card = (id: string) => cards().find((c) => c.getAttribute('data-decision') === id)!;
 
 describe('req-decision-dashboard: the entry', () => {
+  it('gives the entry of the phone header the touch size on a coarse pointer only', async () => {
+    setPhone(true);
+    render(<App data={workspaceData()} />);
+    await settle();
+    const cls = screen.getByTestId('decisions-entry').className;
+    expect(cls).toMatch(/pointer-coarse:size-10/);
+    expect(cls).not.toMatch(/(^|\s)size-10/);
+  });
+
   it('shows the entry with the count of the open decisions and marks the blocking ones', async () => {
     setPhone(false);
     render(<App data={workspaceData()} />);

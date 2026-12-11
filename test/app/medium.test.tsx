@@ -3,9 +3,10 @@
 // DOM tests of the medium layout, from 768 px to 1279 px. A mock of matchMedia sets the layout. jsdom computes
 // no CSS, so a test of a style reads the classes of the component. A check in a browser measures the widths.
 import { describe, expect, it } from 'vitest';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { flowNode, pickInTree, renderApp, renderWorkspace, settle, twoGraphs } from './harness';
+import { App } from '@/App';
+import { flowEdge, flowNode, pickInTree, renderApp, renderWorkspace, settle, twoGraphs, wait, workspaceOf } from './harness';
 import { setLayout } from './setup';
 
 const detailsSheet = () => screen.queryByTestId('details-sheet');
@@ -205,5 +206,119 @@ describe('the filters in the medium layout', () => {
     renderApp('product', { layout: 'wide' });
     expect(screen.queryByRole('button', { name: 'Open the filters' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Filter by kind' })).toBeTruthy();
+  });
+});
+
+describe('the state across the 1280 px breakpoint', () => {
+  it('keeps the search of the tree and the tree panel when the viewport grows to the wide layout and shrinks again', async () => {
+    renderApp('product', { layout: 'medium' });
+    const search = () => screen.getByRole('textbox', { name: 'Find in the tree' }) as HTMLInputElement;
+    fireEvent.change(search(), { target: { value: 'Check' } });
+    expect(search().value).toBe('Check');
+    const panel = screen.getByTestId('tree-panel');
+    act(() => setLayout('wide'));
+    await settle();
+    expect(screen.getByTestId('tree-panel')).toBe(panel);
+    expect(search().value).toBe('Check');
+    act(() => setLayout('medium'));
+    await settle();
+    expect(screen.getByTestId('tree-panel')).toBe(panel);
+    expect(search().value).toBe('Check');
+  });
+
+  it('keeps the sort and the column filter of the table when the viewport grows to the wide layout', async () => {
+    renderApp('product', { layout: 'medium' });
+    await pickInTree('epic-checkout');
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Table' }));
+    const table = screen.getByTestId('table-view');
+    act(() => setLayout('wide'));
+    await settle();
+    expect(screen.getByTestId('table-view')).toBe(table);
+  });
+});
+
+describe('the sheet and the clicks in the medium layout', () => {
+  async function withEdge() {
+    renderApp('product', { layout: 'medium' });
+    await pickInTree('epic-checkout');
+    await settle();
+    await waitFor(() => expect(flowEdge('dec-use-psp', 'epic-checkout')).toBeTruthy());
+  }
+
+  it('opens the details sheet again when the same edge is picked again after the sheet closes', async () => {
+    await withEdge();
+    fireEvent.click(flowEdge('dec-use-psp', 'epic-checkout'));
+    expect(await screen.findByTestId('edge-details')).toBeTruthy();
+    await userEvent.setup().keyboard('{Escape}');
+    await waitFor(() => expect(detailsSheet()).toBeNull());
+    fireEvent.click(flowEdge('dec-use-psp', 'epic-checkout'));
+    expect(await screen.findByTestId('edge-details')).toBeTruthy();
+    expect(detailsSheet()).toBeTruthy();
+  });
+
+  it('opens no sheet on a double click of a node and still expands the node', async () => {
+    renderApp('product', { layout: 'medium' });
+    await pickInTree('epic-checkout');
+    await settle();
+    const node = flowNode('story-pay-by-card');
+    fireEvent.click(node);
+    fireEvent.click(node);
+    fireEvent.doubleClick(node);
+    await wait(1000);
+    expect(detailsSheet()).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('walk');
+  });
+
+  it('opens the sheet after a single click once the double-click interval has passed', async () => {
+    renderApp('product', { layout: 'medium' });
+    await pickInTree('epic-checkout');
+    await settle();
+    fireEvent.click(flowNode('story-pay-by-card'));
+    expect(detailsSheet()).toBeNull();
+    await wait(400);
+    expect(detailsSheet()).toBeTruthy();
+  });
+});
+
+describe('the widths in the medium layout', () => {
+  it('limits the filters popover to the available height and scrolls it', async () => {
+    renderApp('product', { layout: 'medium' });
+    await pickInTree('epic-checkout');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Open the filters' }));
+    const popover = await screen.findByTestId('filters-popover');
+    expect(popover.className).toMatch(/max-h-\(--available-height\)/);
+    expect(popover.className).toMatch(/\boverflow-y-auto\b/);
+  });
+
+  it('puts the depth control in its own row below the search row', async () => {
+    renderApp('product', { layout: 'medium' });
+    await pickInTree('epic-checkout');
+    const depth = screen.getByTestId('depth-control');
+    expect(screen.getByTestId('filter-row').contains(depth)).toBe(false);
+    expect(within(depth).getByRole('group', { name: 'Depth below the scope node' })).toBeTruthy();
+    act(() => setLayout('wide'));
+    await settle();
+    expect(screen.getByTestId('filter-row').contains(screen.getByTestId('depth-control'))).toBe(true);
+  });
+
+  it('truncates the name of the base and shows it on hover', () => {
+    setLayout('medium');
+    const base = 'release/a-very-long-name-of-a-branch-that-does-not-fit-the-header';
+    render(<App data={workspaceOf('product')} diff={{ base, choose: false, graphs: {} }} />);
+    const label = screen.getByTestId('base-label');
+    expect(label.getAttribute('title')).toBe(`The page compares with ${base}`);
+    expect(label.className).toMatch(/\bmax-w-56\b/);
+    expect(label.className).toMatch(/\bmin-w-0\b/);
+    expect(within(label).getByTestId('base-name').className).toMatch(/\btruncate\b/);
+  });
+
+  it('wraps the canvas tools and hides the legend by the width of the canvas', async () => {
+    renderApp('product', { layout: 'medium' });
+    await pickInTree('epic-checkout');
+    await settle();
+    const panel = screen.getByRole('button', { name: 'Re-layout the canvas' }).closest('.react-flow__panel')!;
+    expect(panel.className).toMatch(/@max-xl:flex-wrap/);
+    expect(panel.className).not.toMatch(/max-md:/);
+    expect(document.querySelector('.react-flow')!.className).toMatch(/@container/);
   });
 });

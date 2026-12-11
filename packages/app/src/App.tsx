@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 import { useMemo, useRef, useState, useEffect } from 'react';
+import { usePanelRef } from 'react-resizable-panels';
 import { ArrowLeft, ChevronDown, ClipboardCheck, GitCompare, Info, Layers, ListTree, Menu, Monitor, Moon, Network, Palette, RotateCcw, Sun, Table2, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -192,6 +193,9 @@ interface Focus {
   center: boolean;
 }
 
+// The time that a pick waits before it opens a sheet. A double click inside this time opens no sheet.
+const DOUBLE_CLICK_MS = 300;
+
 // The workspace state: the trail of jumps. The store holds the active view and the state of each view.
 export function App({ data, diff }: { data: WorkspaceData; diff?: PageDiff }) {
   // The store loads the stored state and the hash once for each workspace, before the first render of a graph.
@@ -334,14 +338,25 @@ function GraphApp({
 
   // Below 768 px the tree and the details panel open as sheets. Below 1280 px the details panel opens as a sheet.
   const layout = useLayout();
+  // The theme listeners (system colour, other tabs) run at each width, also when no switch or menu shows.
+  useTheme();
   const phone = layout === 'phone';
   const sheets = layout !== 'wide';
   const [treeOpen, setTreeOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const treeRef = usePanelRef();
   const firstSeq = useRef(v.selectSeq);
   // A pick in the start list or in the tree side panel sets the scope. The canvas shows then, not the details.
   const skipOpen = useRef(false);
-  // A pick opens the details sheet. A pick in the tree sheet closes the tree sheet instead.
+  // A pick opens the details sheet after the double-click interval. A double click on the canvas cancels it,
+  // so the backdrop of the sheet does not take the second click of the double click.
+  const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelOpen = () => {
+    if (openTimer.current !== null) clearTimeout(openTimer.current);
+    openTimer.current = null;
+  };
+  useEffect(() => cancelOpen, []);
+  // A pick of a node or an edge opens the details sheet. A pick in the tree sheet closes the tree sheet instead.
   useEffect(() => {
     if (v.selectSeq === firstSeq.current) return;
     firstSeq.current = v.selectSeq;
@@ -349,21 +364,28 @@ function GraphApp({
     const skip = skipOpen.current;
     skipOpen.current = false;
     if (!sheets || skip) return;
-    if (treeOpen) setTreeOpen(false);
-    else setDetailsOpen(true);
+    if (treeOpen) {
+      setTreeOpen(false);
+      return;
+    }
+    cancelOpen();
+    openTimer.current = setTimeout(() => {
+      openTimer.current = null;
+      setDetailsOpen(true);
+    }, DOUBLE_CLICK_MS);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.selectSeq]);
-  useEffect(() => {
-    if (sheets && v.selectedEdge) setDetailsOpen(true);
-  }, [sheets, v.selectedEdge]);
   // A sheet does not stay open after the layout changes. The first render is not a change.
   const lastLayout = useRef(layout);
   useEffect(() => {
     if (lastLayout.current === layout) return;
     lastLayout.current = layout;
     skipOpen.current = false;
+    cancelOpen();
     setTreeOpen(false);
     setDetailsOpen(false);
+    // The tree panel keeps its place in the page, so it takes the size of the new layout with a call.
+    if (layout !== 'phone') treeRef.current?.resize(TREE_PANEL[layout].defaultSize);
   }, [layout]);
 
   const panelTitle = v.panel === 'details' ? 'Details' : 'Neighbours';
@@ -373,7 +395,7 @@ function GraphApp({
   const backText = `Back${ws.backLabel ? ` to ${ws.backLabel}` : ''}`;
   const panelBody = <ScrollArea className="min-h-0 flex-1">{v.panel === 'details' ? <DetailsPanel v={v} /> : <ExpandPanel v={v} />}</ScrollArea>;
   const mainColumn = (
-    <main className="flex h-full min-h-0 flex-col">
+    <main className="flex h-full min-h-0 flex-col" onDoubleClickCapture={cancelOpen}>
       <FilterBar v={v} />
       <div className="min-h-0 flex-1">
         <CenterView v={v} onStart={() => (skipOpen.current = true)} center={center} onCentered={(s) => (centered.current = s)} />
@@ -442,7 +464,7 @@ function GraphApp({
             )}
             {!sheets && <ChangesToggle v={v} />}
             {!sheets && <ReviewToggle v={v} />}
-            <BaseControl className="shrink-0" />
+            <BaseControl className="shrink" />
             <DecisionsEntry compact={sheets} />
             <Tabs value={v.view} onValueChange={(val) => v.setView(val as View)}>
               <TabsList aria-label="View">
@@ -478,9 +500,9 @@ function GraphApp({
         {phone ? (
           <div className="min-h-0 flex-1">{mainColumn}</div>
         ) : (
-        // The group mounts again when the layout changes, so the panels take the sizes of the new layout.
-        <ResizablePanelGroup key={layout} orientation="horizontal" className="min-h-0 flex-1">
-          <ResizablePanel {...TREE_PANEL[layout === 'medium' ? 'medium' : 'wide']} className="bg-sidebar" data-testid="tree-column">
+        // The group stays mounted between the medium and the wide layout, so the tree search and the table state stay.
+        <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
+          <ResizablePanel panelRef={treeRef} {...TREE_PANEL[layout === 'medium' ? 'medium' : 'wide']} className="bg-sidebar" data-testid="tree-column">
             <TreePanel v={v} onPick={sheets ? () => (skipOpen.current = true) : undefined} />
           </ResizablePanel>
           <ResizableHandle />

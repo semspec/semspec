@@ -56,3 +56,17 @@ acceptance:
       - type: unit
         file: test/app/medium.test.tsx
         name: moves the Changes mode and the review into the menu
+  - id: base-label
+    text: "The label of the base has a maximum width and ends a name that does not fit with an ellipsis. The full name is the hover text."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: truncates the name of the base and shows it on hover
+  - id: theme-follows
+    text: "At each width, the page follows a change of the system colour and a change of the theme in another tab, also when no theme switch shows and the menu is closed."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/theme-subscription.test.tsx
+        name: follows a theme change of another tab while the start page shows and the menu stays closed
