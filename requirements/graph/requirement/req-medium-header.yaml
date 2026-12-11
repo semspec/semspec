@@ -1,0 +1,72 @@
+id: req-medium-header
+kind: requirement
+title: Keep the header on 1 row
+statement: "From 768 px to 1279 px wide, the header fits 1 row and no text of the header is cut at the top or wraps."
+capabilities:
+  - cap-phone-layout
+area:
+  - app
+acceptance:
+  - id: one-line
+    text: "The title and the subtitle of the header each have the style that keeps the text on 1 line and ends it with an ellipsis. The subtitle shows its full text on hover."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: keeps the title and the subtitle of the header on 1 line each
+  - id: menu
+    text: "In the medium layout, the colour switch of the status and the theme switch are in the menu of the header."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: moves the status colour and the theme into the menu
+  - id: subtitle
+    text: "In the medium layout, when the workspace has more than 1 view, the subtitle shows only the counts. The view button shows the label of the view."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: shows only the counts in the subtitle when the view button shows the label
+  - id: shrink
+    text: "In the medium layout, the view button and the scope chip have the style that lets them shrink below the width of their text."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: lets the view button and the scope chip shrink
+  - id: no-wrap
+    text: "In the medium layout, no text of the header wraps. The header has the style that keeps its text on 1 line, and each button and chip keeps its text on 1 line."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: keeps the text of the header on 1 line
+  - id: scope-name
+    text: "In the medium layout, the scope chip shows the name of the scope on 1 line and ends a name that does not fit with an ellipsis. The chip of the whole graph does the same. The name is the hover text of the chip."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: truncates the name of the scope chip and shows it on hover
+  - id: items
+    text: "In the medium layout, the Changes mode and the review are items of the header menu, and the entry for the decisions shows an icon with its count. The base control, the view tabs, the details button and the menu stay in the header."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: moves the Changes mode and the review into the menu
+  - id: base-label
+    text: "The label of the base has a maximum width and ends a name that does not fit with an ellipsis. The full name is the hover text."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: truncates the name of the base and shows it on hover
+  - id: theme-follows
+    text: "At each width, the page follows a change of the system colour and a change of the theme in another tab, also when no theme switch shows and the menu is closed."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/theme-subscription.test.tsx
+        name: follows a theme change of another tab while the start page shows and the menu stays closed

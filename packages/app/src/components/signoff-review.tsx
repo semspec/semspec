@@ -76,7 +76,7 @@ function SinceBlock({ graph, id }: { graph: string; id: string }) {
     <div className="flex min-w-0 flex-col gap-2" data-testid="since-block">
       {!state && (
         <div>
-          <Button variant="outline" size="sm" className="max-md:h-10" onClick={() => void loadSince(graph, id)}>
+          <Button variant="outline" size="sm" className="pointer-coarse:h-10" onClick={() => void loadSince(graph, id)}>
             Show the changes since the sign-off
           </Button>
         </div>
@@ -159,7 +159,7 @@ function Decide({ graph, id, file, fingerprint }: { graph: string; id: string; f
             </div>
           )}
           <div>
-            <Button variant="outline" size="sm" className="max-md:h-10" disabled={busy} onClick={() => void withdrawNode(graph, id)}>
+            <Button variant="outline" size="sm" className="pointer-coarse:h-10" disabled={busy} onClick={() => void withdrawNode(graph, id)}>
               <Undo2 /> Withdraw
             </Button>
           </div>
@@ -175,10 +175,10 @@ function Decide({ graph, id, file, fingerprint }: { graph: string; id: string; f
           </Label>
           <Textarea id={`rc-${key}`} value={comment} disabled={busy} placeholder="What must change" onChange={(e) => setComment(graph, id, e.target.value)} />
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" className="max-md:h-10" disabled={busy} onClick={() => void decideNode(graph, id, 'signoff', fingerprint)}>
+            <Button size="sm" className="pointer-coarse:h-10" disabled={busy} onClick={() => void decideNode(graph, id, 'signoff', fingerprint)}>
               Sign off
             </Button>
-            <Button variant="outline" size="sm" className="max-md:h-10" disabled={busy || !comment.trim()} onClick={() => void decideNode(graph, id, 'return', fingerprint)}>
+            <Button variant="outline" size="sm" className="pointer-coarse:h-10" disabled={busy || !comment.trim()} onClick={() => void decideNode(graph, id, 'return', fingerprint)}>
               Return for revision
             </Button>
           </div>
@@ -210,7 +210,7 @@ function ReviewCard({ v, id, graph, diff }: { v: Viewer; id: string; graph: stri
           {isNew && <ChangeTag change="new" />}
         </div>
         <CardTitle className="break-words">
-          <Button variant="link" size="sm" className="h-auto min-w-0 p-0 text-left text-base font-medium break-words whitespace-normal max-md:min-h-10" onClick={() => v.select(id)}>
+          <Button variant="link" size="sm" className="h-auto min-w-0 p-0 text-left text-base font-medium break-words whitespace-normal pointer-coarse:min-h-10" onClick={() => v.select(id)}>
             {node.title}
           </Button>
         </CardTitle>
@@ -281,7 +281,7 @@ export function ReviewPanel({ v }: { v: Viewer }) {
             setMore(false);
           }}
         >
-          <TabsList aria-label="Review groups" className="w-full group-data-horizontal/tabs:h-9 max-md:group-data-horizontal/tabs:h-12">
+          <TabsList aria-label="Review groups" className="w-full group-data-horizontal/tabs:h-9 pointer-coarse:group-data-horizontal/tabs:h-12">
             {groups.map((g) => (
               <TabsTrigger key={g.key} value={g.key}>
                 {label(g.key)} ({counts[g.key]})
@@ -297,7 +297,7 @@ export function ReviewPanel({ v }: { v: Viewer }) {
           {!ids.length && !(active === 'changed' && !diff) && <p className="text-sm text-muted-foreground">No node in this group.</p>}
           {ids.length > shown.length && (
             <div>
-              <Button variant="outline" size="sm" className="max-md:h-10" onClick={() => setMore(true)}>
+              <Button variant="outline" size="sm" className="pointer-coarse:h-10" onClick={() => setMore(true)}>
                 Show {ids.length - shown.length} more
               </Button>
             </div>
@@ -317,7 +317,7 @@ function useTitleOf(): (graph: string, node: string) => string {
 function BarList({ label, count, children, testId }: { label: string; count: number; children: ReactNode; testId: string }) {
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="outline" size="sm" className="max-md:h-10" disabled={count === 0} data-testid={testId} aria-label={`${count} ${label}`} />}>
+      <PopoverTrigger render={<Button variant="outline" size="sm" className="pointer-coarse:h-10" disabled={count === 0} data-testid={testId} aria-label={`${count} ${label}`} />}>
         <Badge variant="secondary">{count}</Badge> {label}
       </PopoverTrigger>
       <PopoverContent align="start" className="max-h-80 w-[min(28rem,calc(100vw-2rem))] overflow-y-auto">
@@ -407,7 +407,7 @@ export function SignoffBar({ v }: { v: Viewer }) {
     <ul className="flex flex-col gap-2 text-sm">
       {items.map(({ graph, item }) => (
         <li key={`${graph}:${item.node}`} className="flex min-w-0 flex-col gap-0.5" data-testid="bar-item" data-node={item.node}>
-          <Button variant="link" size="sm" className="h-auto min-w-0 justify-start p-0 text-left break-words whitespace-normal max-md:min-h-10" onClick={() => openNode(graph, item.node)}>
+          <Button variant="link" size="sm" className="h-auto min-w-0 justify-start p-0 text-left break-words whitespace-normal pointer-coarse:min-h-10" onClick={() => openNode(graph, item.node)}>
             {titleOf(graph, item.node)}
           </Button>
           <code className="font-mono text-[11px] break-all text-muted-foreground">{item.file || item.node}</code>
@@ -431,7 +431,7 @@ export function SignoffBar({ v }: { v: Viewer }) {
           <ul className="flex flex-col gap-2 text-sm">
             {lists.others.map(({ graph, node }) => (
               <li key={`${graph}:${node}`} className="flex min-w-0 flex-col gap-0.5" data-testid="bar-item" data-node={node}>
-                <Button variant="link" size="sm" className="h-auto min-w-0 justify-start p-0 text-left break-words whitespace-normal max-md:min-h-10" onClick={() => openNode(graph, node)}>
+                <Button variant="link" size="sm" className="h-auto min-w-0 justify-start p-0 text-left break-words whitespace-normal pointer-coarse:min-h-10" onClick={() => openNode(graph, node)}>
                   {titleOf(graph, node)}
                 </Button>
                 <code className="font-mono text-[11px] break-all text-muted-foreground">{fileOf(graph, node)}</code>
@@ -440,10 +440,10 @@ export function SignoffBar({ v }: { v: Viewer }) {
           </ul>
         </BarList>
         <div className="ml-auto flex flex-wrap items-center gap-2 max-md:ml-0">
-          <Button variant="outline" size="sm" className="max-md:h-10" disabled={pending === 0} onClick={() => void openPatch()}>
+          <Button variant="outline" size="sm" className="pointer-coarse:h-10" disabled={pending === 0} onClick={() => void openPatch()}>
             <Download /> Patch
           </Button>
-          <Button size="sm" className="max-md:h-10" disabled={pending === 0 || commit.busy} onClick={() => void commitDecisions()}>
+          <Button size="sm" className="pointer-coarse:h-10" disabled={pending === 0 || commit.busy} onClick={() => void commitDecisions()}>
             <GitCommitHorizontal /> {commit.busy ? 'Committing' : 'Commit'}
           </Button>
         </div>

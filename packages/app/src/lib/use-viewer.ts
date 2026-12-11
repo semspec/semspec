@@ -83,7 +83,8 @@ export function useViewer(plain: Model, graph: string) {
 
   const selectEdge = useCallback(
     (edge: VEdge | null) => {
-      patchGraph(graph, edge ? { selectedEdge: edge, selected: null, panel: 'details' } : { selectedEdge: null });
+      // Each pick of an edge counts as a pick, so a pick of the same edge again opens the sheet again.
+      patchGraph(graph, (g) => (edge ? { selectedEdge: edge, selected: null, panel: 'details', selectSeq: g.selectSeq + 1 } : { selectedEdge: null }));
     },
     [graph],
   );

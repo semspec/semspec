@@ -1,0 +1,111 @@
+id: req-medium-layout
+kind: requirement
+title: Fit a medium screen
+statement: "From 768 px to 1279 px wide, the tree stays a side panel and the details panel opens in a sheet."
+capabilities:
+  - cap-phone-layout
+area:
+  - app
+acceptance:
+  - id: breakpoints
+    text: "The page uses the phone layout below 768 px, the medium layout from 768 px to 1279 px, and the wide layout from 1280 px."
+    status: verified
+    tests:
+      - type: unit
+        file: test/phone-layout.test.ts
+        name: picks the phone, the medium and the wide layout by the width
+      - type: unit
+        file: test/phone-layout.test.ts
+        name: uses the phone layout below 768 px only
+      - type: unit
+        file: test/phone-layout.test.ts
+        name: gives a media query that ends below 1280 px for the medium layout
+  - id: details-sheet
+    text: "In the medium layout, a header button opens the details panel in a sheet on the right. No details column shows."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: opens the details panel in a sheet with a header button and shows no details column
+  - id: pick-opens
+    text: "In the medium layout, a pick of a node on the canvas opens the details sheet. A pick in the tree sets the scope and opens no sheet."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: opens the details sheet when a node on the canvas is picked
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: opens no sheet when a node in the tree is picked
+  - id: tree-panel
+    text: "In the medium layout, the tree is a side panel and no tree button shows."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: keeps the tree in its side panel and shows no tree button
+  - id: tree-width
+    text: "In the medium layout, the page gives the tree panel a size of 280 px when it opens and a minimum size of 220 px."
+    status: verified
+    tests:
+      - type: unit
+        file: test/phone-layout.test.ts
+        name: gives the tree panel a size in px in the medium layout
+  - id: tree-labels
+    text: "A group label of the tree that does not fit ends with an ellipsis and shows the full text on hover."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: shows the full text of a tree label on hover
+  - id: measured
+    text: "At 768 px and 1024 px wide, the header and the filters each fit 1 row, no group label of the fixture trees is cut, and the page width equals the viewport width."
+    status: partial
+    note: jsdom has no layout, so no test can measure the rows, the labels or the page width. A check in a real browser at 768 px and 1024 px is not automated.
+  - id: layout-change
+    text: "An open sheet closes when the layout changes."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: closes the details sheet when the viewport grows to the wide layout
+      - type: unit
+        file: test/app/phone.test.tsx
+        name: closes an open sheet when the viewport grows to the desktop layout
+  - id: table-state
+    text: "The state of the table (sort and column filters) and the search of the tree stay when the viewport crosses 1280 px, in both directions. The tree panel is not mounted again."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: keeps the search of the tree and the tree panel when the viewport grows to the wide layout and shrinks again
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: keeps the sort and the column filter of the table when the viewport grows to the wide layout
+  - id: edge-reopens
+    text: "In the medium layout, a pick of an edge opens the details sheet each time, also when the same edge is picked again after the sheet closed."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: opens the details sheet again when the same edge is picked again after the sheet closes
+  - id: double-click
+    text: "In the medium layout, a pick opens the details sheet after 300 ms. A double click on a node inside that time opens no sheet and expands the node."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: opens no sheet on a double click of a node and still expands the node
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: opens the sheet after a single click once the double-click interval has passed
+  - id: fractional-width
+    text: "At a fractional width such as 1279.5 px, the layout of the code is the layout of the CSS. The media queries use a strict range bound (width < 1280px and width < 768px)."
+    status: verified
+    tests:
+      - type: unit
+        file: test/phone-layout.test.ts
+        name: uses range queries with a strict bound, so a fractional width matches the CSS breakpoint
+      - type: unit
+        file: test/phone-layout.test.ts
+        name: gives a media query that ends below 768 px
