@@ -171,8 +171,9 @@ export function FilterBar({ v }: { v: Viewer }) {
 
   return (
     <div className="flex flex-col gap-2 border-b bg-card px-3 py-2" data-testid="filter-bar">
-      <div className="flex flex-wrap items-center gap-2">
-        <InputGroup className="h-8 w-64 max-w-full max-md:h-10 max-md:w-full">
+      {/* From 768 px to 1279 px the search and the filters share 1 row. The row does not wrap. */}
+      <div className="flex flex-wrap items-center gap-2 md:max-xl:flex-nowrap">
+        <InputGroup className="h-8 w-64 max-w-full max-md:h-10 max-md:w-full md:max-xl:w-56 md:max-xl:shrink-0">
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>
@@ -189,8 +190,9 @@ export function FilterBar({ v }: { v: Viewer }) {
             </InputGroupAddon>
           )}
         </InputGroup>
-        {/* From 768 px the wrapper has no box. On a phone the facets scroll in a row of their own. */}
-        <div className="flex min-w-0 items-center gap-2 max-md:w-full max-md:overflow-x-auto max-md:pb-1 md:contents">
+        {/* On a phone the facets scroll in a row of their own. From 768 px to 1279 px they scroll in the rest of the
+            row of the search. From 1280 px the wrapper has no box. */}
+        <div className="flex min-w-0 items-center gap-2 max-md:w-full max-md:overflow-x-auto max-md:pb-1 md:max-xl:flex-1 md:max-xl:overflow-x-auto xl:contents">
         {FACETS.map(({ key, label }) => {
           const list = options[key];
           const selected = selectedOf(filters, key);

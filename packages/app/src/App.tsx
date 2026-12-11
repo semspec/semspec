@@ -23,7 +23,8 @@ import { ReviewPanel, ReviewToggle, SignoffBar, useReviewAvailable } from '@/com
 import { incomingCrossLinks, kindColorCss, workspaceViews, type PageDiff, type WorkspaceData } from '@semspec/core';
 import { fetchDiff } from '@/lib/base-source';
 import { Core, setProfile, type Model } from '@/lib/core';
-import { usePhone } from '@/lib/use-phone';
+import { useLayout } from '@/lib/use-phone';
+import { TREE_PANEL } from '@/lib/breakpoint';
 import { useTheme } from '@/lib/use-theme';
 import type { ThemeChoice } from '@/lib/theme';
 import { useViewer, type View, type Viewer } from '@/lib/use-viewer';
@@ -58,7 +59,7 @@ function ScopeControl({ v }: { v: Viewer }) {
   if (v.scope?.type === 'node') {
     const n = v.index.byId.get(v.scope.id)!;
     return (
-      <span className="inline-flex h-7 max-md:h-10 max-w-[min(28rem,100%)] items-center gap-1.5 rounded-md border bg-secondary pr-0.5 pl-2 text-[13px]" data-testid="scope-chip">
+      <span className="inline-flex h-7 min-w-0 max-md:h-10 max-w-[min(28rem,100%)] items-center gap-1.5 rounded-md border bg-secondary pr-0.5 pl-2 text-[13px]" data-testid="scope-chip">
         <span className="shrink-0 text-muted-foreground">Scope</span>
         <KindDot kind={n.kind} />
         <span className="truncate font-medium" title={n.id}>{n.title}</span>
@@ -71,7 +72,7 @@ function ScopeControl({ v }: { v: Viewer }) {
   if (v.walk && v.walkRoot) {
     const n = v.index.byId.get(v.walkRoot)!;
     return (
-      <span className="inline-flex h-7 max-md:h-10 max-w-[min(28rem,100%)] items-center gap-1.5 rounded-md border bg-secondary pr-0.5 pl-2 text-[13px]" data-testid="scope-chip">
+      <span className="inline-flex h-7 min-w-0 max-md:h-10 max-w-[min(28rem,100%)] items-center gap-1.5 rounded-md border bg-secondary pr-0.5 pl-2 text-[13px]" data-testid="scope-chip">
         <span className="shrink-0 text-muted-foreground">Walk from</span>
         <KindDot kind={n.kind} />
         <span className="truncate font-medium">{n.title}</span>
@@ -83,8 +84,8 @@ function ScopeControl({ v }: { v: Viewer }) {
   }
   if (v.scope?.type === 'all') {
     return (
-      <span className="inline-flex h-7 items-center gap-1.5 rounded-md border bg-secondary pr-0.5 pl-2 text-[13px]">
-        <span className="font-medium">Whole graph</span>
+      <span className="inline-flex h-7 min-w-0 max-md:h-10 max-w-[min(28rem,100%)] items-center gap-1.5 rounded-md border bg-secondary pr-0.5 pl-2 text-[13px] whitespace-nowrap" data-testid="scope-chip">
+        <span className="truncate font-medium" title="Whole graph">Whole graph</span>
         <Button variant="ghost" size="icon-xs" className="max-md:size-10" aria-label="Remove the scope" onClick={() => v.setScope(null)}>
           <X />
         </Button>
@@ -92,7 +93,7 @@ function ScopeControl({ v }: { v: Viewer }) {
     );
   }
   return (
-    <Button variant="outline" size="sm" className="max-md:h-10" onClick={() => v.setScope({ type: 'all' })}>
+    <Button variant="outline" size="sm" className="shrink-0 whitespace-nowrap max-md:h-10" onClick={() => v.setScope({ type: 'all' })}>
       Whole graph
     </Button>
   );
@@ -331,37 +332,45 @@ function GraphApp({
   const noSource = active ? Core.missingSource(v.index, v.baseIds) : null;
   const status = `${Core.countText(v.canvasIds.length, 'node', 'nodes')} · ${Core.countText(v.canvasEdges.length, 'edge', 'edges')}${v.walk ? ' · walk' : ''}${noSource ? ` · ${noSource.missing} of ${noSource.total} without a source` : ''}`;
 
-  // Below 768 px the tree and the details panel open as sheets.
-  const phone = usePhone();
+  // Below 768 px the tree and the details panel open as sheets. Below 1280 px the details panel opens as a sheet.
+  const layout = useLayout();
+  const phone = layout === 'phone';
+  const sheets = layout !== 'wide';
   const [treeOpen, setTreeOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const firstSeq = useRef(v.selectSeq);
-  // A pick in the start list sets the scope. The canvas shows then, not the details.
+  // A pick in the start list or in the tree side panel sets the scope. The canvas shows then, not the details.
   const skipOpen = useRef(false);
-  // A pick on the phone opens the details sheet. A pick in the tree sheet closes the tree sheet instead.
+  // A pick opens the details sheet. A pick in the tree sheet closes the tree sheet instead.
   useEffect(() => {
-    if (!phone || v.selectSeq === firstSeq.current) return;
+    if (v.selectSeq === firstSeq.current) return;
     firstSeq.current = v.selectSeq;
-    if (skipOpen.current) {
-      skipOpen.current = false;
-      return;
-    }
+    // Each pick uses the skip flag up, in each layout, so the flag does not stay for a later pick.
+    const skip = skipOpen.current;
+    skipOpen.current = false;
+    if (!sheets || skip) return;
     if (treeOpen) setTreeOpen(false);
     else setDetailsOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.selectSeq]);
   useEffect(() => {
-    if (phone && v.selectedEdge) setDetailsOpen(true);
-  }, [phone, v.selectedEdge]);
-  // A sheet does not stay open after the viewport grows to the desktop layout.
+    if (sheets && v.selectedEdge) setDetailsOpen(true);
+  }, [sheets, v.selectedEdge]);
+  // A sheet does not stay open after the layout changes. The first render is not a change.
+  const lastLayout = useRef(layout);
   useEffect(() => {
-    if (!phone) {
-      setTreeOpen(false);
-      setDetailsOpen(false);
-    }
-  }, [phone]);
+    if (lastLayout.current === layout) return;
+    lastLayout.current = layout;
+    skipOpen.current = false;
+    setTreeOpen(false);
+    setDetailsOpen(false);
+  }, [layout]);
 
   const panelTitle = v.panel === 'details' ? 'Details' : 'Neighbours';
+  // In the medium layout the view button shows the label, so the subtitle shows only the counts.
+  const counts = `${Core.countText(model.nodes.length, 'node', 'nodes')} · ${Core.countText(model.edges.length, 'edge', 'edges')}`;
+  const subtitle = layout === 'medium' && ws.views.length > 1 ? counts : `${label} · ${counts}`;
+  const backText = `Back${ws.backLabel ? ` to ${ws.backLabel}` : ''}`;
   const panelBody = <ScrollArea className="min-h-0 flex-1">{v.panel === 'details' ? <DetailsPanel v={v} /> : <ExpandPanel v={v} />}</ScrollArea>;
   const mainColumn = (
     <main className="flex h-full min-h-0 flex-col">
@@ -389,22 +398,23 @@ function GraphApp({
         {phone ? (
           <PhoneHeader v={v} ws={ws} label={label} model={model} onTree={() => setTreeOpen(true)} onDetails={() => setDetailsOpen(true)} />
         ) : (
-        <header className="flex h-12 shrink-0 items-center gap-4 border-b bg-card px-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+        <header className="flex h-12 shrink-0 items-center gap-4 border-b bg-card px-3 whitespace-nowrap max-xl:gap-2" data-testid="header">
+          {/* Each line of the title stays on 1 line. A line that does not fit ends with an ellipsis. */}
+          <div className="flex min-w-0 shrink items-center gap-2.5">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Network className="size-4" />
             </span>
-            <div className="leading-tight">
-              <div className="text-sm font-semibold">Semspec</div>
-              <div className="text-[11px] text-muted-foreground tabular-nums">
-                {label} · {Core.countText(model.nodes.length, 'node', 'nodes')} · {Core.countText(model.edges.length, 'edge', 'edges')}
+            <div className="min-w-0 leading-tight" data-testid="header-title">
+              <div className="truncate text-sm font-semibold">Semspec</div>
+              <div className="truncate text-[11px] text-muted-foreground tabular-nums" title={subtitle}>
+                {subtitle}
               </div>
             </div>
           </div>
           {ws.views.length > 1 && (
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="outline" size="sm" aria-label="Views" />}>
-                <Layers /> {label} <ChevronDown />
+              <DropdownMenuTrigger render={<Button variant="outline" size="sm" aria-label="Views" title={label} className="min-w-0 shrink" />}>
+                <Layers /> <span className="truncate">{label}</span> <ChevronDown />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 <DropdownMenuRadioGroup value={ws.activeId} onValueChange={(id: string) => ws.setActive(id)}>
@@ -418,21 +428,22 @@ function GraphApp({
             </DropdownMenu>
           )}
           {ws.canBack && (
-            <Button variant="outline" size="sm" onClick={ws.back}>
-              <ArrowLeft /> Back{ws.backLabel ? ` to ${ws.backLabel}` : ''}
+            // In the medium layout the button shows only Back, so the scope chip keeps its room. The hover text names the view.
+            <Button variant="outline" size="sm" className={cn(!sheets && 'min-w-0 shrink')} title={backText} aria-label={backText} onClick={ws.back}>
+              <ArrowLeft /> <span className="truncate">{sheets ? 'Back' : backText}</span>
             </Button>
           )}
           <ScopeControl v={v} />
-          <div className="ml-auto flex items-center gap-3">
-            {model.profile.status && (
+          <div className="ml-auto flex shrink-0 items-center gap-3 max-xl:gap-2">
+            {!sheets && model.profile.status && (
               <Toggle variant="outline" size="sm" pressed={v.statusColour} onPressedChange={v.setStatusColour} aria-label={`Colour the nodes by ${model.profile.status.label.toLowerCase()}`}>
                 <Palette /> {model.profile.status.label}
               </Toggle>
             )}
-            <ChangesToggle v={v} />
-            <ReviewToggle v={v} />
-            <BaseControl />
-            <DecisionsEntry />
+            {!sheets && <ChangesToggle v={v} />}
+            {!sheets && <ReviewToggle v={v} />}
+            <BaseControl className="shrink-0" />
+            <DecisionsEntry compact={sheets} />
             <Tabs value={v.view} onValueChange={(val) => v.setView(val as View)}>
               <TabsList aria-label="View">
                 <TabsTrigger value="graph">Graph</TabsTrigger>
@@ -440,15 +451,25 @@ function GraphApp({
                 <TabsTrigger value="table">Table</TabsTrigger>
               </TabsList>
             </Tabs>
-            <ThemeSwitch />
+            {sheets ? (
+              <Button variant="outline" size="icon-sm" aria-label="Open the details" onClick={() => setDetailsOpen(true)}>
+                <Info />
+              </Button>
+            ) : (
+              <ThemeSwitch />
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline" size="icon-sm" aria-label="Menu" />}>
                 <Menu />
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <DropdownMenuItem onClick={ws.resetView}>
-                  <RotateCcw /> Reset the view
-                </DropdownMenuItem>
+                {sheets ? (
+                  <MenuItems v={v} ws={ws} model={model} />
+                ) : (
+                  <DropdownMenuItem onClick={ws.resetView}>
+                    <RotateCcw /> Reset the view
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -457,15 +478,17 @@ function GraphApp({
         {phone ? (
           <div className="min-h-0 flex-1">{mainColumn}</div>
         ) : (
-        <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
-          <ResizablePanel defaultSize="21%" minSize="14%" maxSize="40%" className="bg-sidebar">
-            <TreePanel v={v} />
+        // The group mounts again when the layout changes, so the panels take the sizes of the new layout.
+        <ResizablePanelGroup key={layout} orientation="horizontal" className="min-h-0 flex-1">
+          <ResizablePanel {...TREE_PANEL[layout === 'medium' ? 'medium' : 'wide']} className="bg-sidebar" data-testid="tree-column">
+            <TreePanel v={v} onPick={sheets ? () => (skipOpen.current = true) : undefined} />
           </ResizablePanel>
           <ResizableHandle />
-          <ResizablePanel defaultSize="51%" minSize="30%">
+          <ResizablePanel {...(sheets ? {} : { defaultSize: '51%' })} minSize="30%">
             {mainColumn}
           </ResizablePanel>
-          <ResizableHandle />
+          {!sheets && <ResizableHandle />}
+          {!sheets && (
           <ResizablePanel defaultSize="28%" minSize="20%" maxSize="45%">
             <aside className="flex h-full min-h-0">
               <div className="flex min-w-0 flex-1 flex-col bg-card">
@@ -493,11 +516,11 @@ function GraphApp({
               </nav>
             </aside>
           </ResizablePanel>
+          )}
         </ResizablePanelGroup>
         )}
         <SignoffBar v={v} />
         {phone && (
-          <>
             <Sheet open={treeOpen} onOpenChange={setTreeOpen}>
               <SheetContent side="left" className="w-[88vw] gap-0 bg-sidebar" data-testid="tree-sheet">
                 <SheetHeader className="border-b py-3 pr-12">
@@ -508,12 +531,14 @@ function GraphApp({
                 </div>
               </SheetContent>
             </Sheet>
+        )}
+        {sheets && (
             <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
               <SheetContent side="right" className="w-[92vw] gap-0 bg-card" data-testid="details-sheet">
                 <SheetHeader className="gap-2 border-b py-3 pr-12">
                   <SheetTitle>{panelTitle}</SheetTitle>
                   <Tabs value={v.panel} onValueChange={(val) => v.setPanel(val as 'details' | 'expand')}>
-                    <TabsList aria-label="Side panels" className="w-full group-data-horizontal/tabs:h-12">
+                    <TabsList aria-label="Side panels" className={cn('w-full', phone && 'group-data-horizontal/tabs:h-12')}>
                       <TabsTrigger value="details">Details</TabsTrigger>
                       <TabsTrigger value="expand">Neighbours</TabsTrigger>
                     </TabsList>
@@ -522,11 +547,48 @@ function GraphApp({
                 {panelBody}
               </SheetContent>
             </Sheet>
-          </>
         )}
       </div>
     </TooltipProvider>
     </WorkspaceContext.Provider>
+  );
+}
+
+// The items of the header menu below 1280 px: the status colour, the Changes mode, the review, the theme and the reset of the view.
+function MenuItems({ v, ws, model }: { v: Viewer; ws: WorkspaceApi; model: Model }) {
+  const { choice, setChoice } = useTheme();
+  const status = model.profile.status;
+  const hasDiff = useAppStore((s) => s.diff.base !== null && !!diffOfView(s.diff, v.graph));
+  const reviewAvailable = useReviewAvailable(v.graph);
+  return (
+    <>
+      {status && (
+        <DropdownMenuCheckboxItem checked={v.statusColour} onCheckedChange={v.setStatusColour}>
+          <Palette /> Colour by {status.label.toLowerCase()}
+        </DropdownMenuCheckboxItem>
+      )}
+      <DropdownMenuCheckboxItem checked={v.changes} disabled={!hasDiff} onCheckedChange={v.setChanges}>
+        <GitCompare /> Colour by change{hasDiff ? '' : ' (needs a base)'}
+      </DropdownMenuCheckboxItem>
+      {reviewAvailable && (
+        <DropdownMenuCheckboxItem checked={v.review} onCheckedChange={v.setReview} data-testid="review-menu-item">
+          <ClipboardCheck /> Review
+        </DropdownMenuCheckboxItem>
+      )}
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>Theme</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={choice} onValueChange={(c: string) => setChoice(c as ThemeChoice)}>
+          <DropdownMenuRadioItem value="light"><Sun /> Light</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark"><Moon /> Dark</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="system"><Monitor /> System</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onClick={ws.resetView}>
+        <RotateCcw /> Reset the view
+      </DropdownMenuItem>
+    </>
   );
 }
 
@@ -547,10 +609,6 @@ function PhoneHeader({
   onTree: () => void;
   onDetails: () => void;
 }) {
-  const { choice, setChoice } = useTheme();
-  const status = model.profile.status;
-  const hasDiff = useAppStore((s) => s.diff.base !== null && !!diffOfView(s.diff, v.graph));
-  const reviewAvailable = useReviewAvailable(v.graph);
   return (
     <header className="flex shrink-0 flex-col gap-1.5 border-b bg-card px-2 py-1.5" data-testid="phone-header">
       <div className="flex items-center gap-1.5">
@@ -592,32 +650,7 @@ function PhoneHeader({
                 <ArrowLeft /> Back{ws.backLabel ? ` to ${ws.backLabel}` : ''}
               </DropdownMenuItem>
             )}
-            {status && (
-              <DropdownMenuCheckboxItem checked={v.statusColour} onCheckedChange={v.setStatusColour}>
-                <Palette /> Colour by {status.label.toLowerCase()}
-              </DropdownMenuCheckboxItem>
-            )}
-            <DropdownMenuCheckboxItem checked={v.changes} disabled={!hasDiff} onCheckedChange={v.setChanges}>
-              <GitCompare /> Colour by change{hasDiff ? '' : ' (needs a base)'}
-            </DropdownMenuCheckboxItem>
-            {reviewAvailable && (
-              <DropdownMenuCheckboxItem checked={v.review} onCheckedChange={v.setReview} data-testid="review-menu-item">
-                <ClipboardCheck /> Review
-              </DropdownMenuCheckboxItem>
-            )}
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Theme</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={choice} onValueChange={(c: string) => setChoice(c as ThemeChoice)}>
-                <DropdownMenuRadioItem value="light"><Sun /> Light</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="dark"><Moon /> Dark</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="system"><Monitor /> System</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={ws.resetView}>
-              <RotateCcw /> Reset the view
-            </DropdownMenuItem>
+            <MenuItems v={v} ws={ws} model={model} />
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

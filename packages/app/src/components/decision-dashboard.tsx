@@ -42,15 +42,16 @@ import { openNodeInExplorer, setDashboard, viewOfGraph } from '@/lib/store';
 import { cn } from '@/lib/utils';
 
 // The entry in the header. It shows only when the server gave decisions for at least 1 graph. The count marks the blocking decisions.
-export function DecisionsEntry({ phone = false }: { phone?: boolean }) {
+// The medium layout shows an icon with the count, the same as the phone, but with the size of a header control.
+export function DecisionsEntry({ phone = false, compact = false }: { phone?: boolean; compact?: boolean }) {
   const payload = useDecisionsStore((s) => s.payload);
   const status = useDecisionsStore((s) => s.status);
   if (status !== 'ready' || !hasDecisionGraphs(payload)) return null;
   const { open, blocking } = countOpen(payload);
   const name = `Decisions: ${open} open${blocking ? `, ${blocking} blocking` : ''}`;
-  if (phone) {
+  if (phone || compact) {
     return (
-      <Button variant="outline" size="icon" className="relative size-10" aria-label={name} data-testid="decisions-entry" onClick={() => setDashboard(true)}>
+      <Button variant="outline" size={phone ? 'icon' : 'icon-sm'} className={phone ? 'relative size-10' : 'relative shrink-0'} aria-label={name} data-testid="decisions-entry" onClick={() => setDashboard(true)}>
         <Inbox />
         {open > 0 && (
           <Badge variant={blocking ? 'destructive' : 'secondary'} className="absolute -top-1.5 -right-1.5 h-4 min-w-4 px-1 text-[10px]">

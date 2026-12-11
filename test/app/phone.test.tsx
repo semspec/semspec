@@ -88,7 +88,7 @@ describe('the sheets on a phone', () => {
   });
 });
 
-describe('the layout from 768 px', () => {
+describe('the layout from 1280 px', () => {
   it('keeps the tree and the details panel in their side panels and shows no sheet button', async () => {
     renderApp('product', { phone: false });
     expect(screen.queryByTestId('phone-header')).toBeNull();

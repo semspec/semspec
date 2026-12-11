@@ -137,7 +137,8 @@ const Row = memo(function Row(props: {
   );
 });
 
-export function TreePanel({ v }: { v: Viewer }) {
+// `onPick` runs before a pick in the tree sets the scope.
+export function TreePanel({ v, onPick }: { v: Viewer; onPick?: () => void }) {
   const { index } = v;
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
@@ -192,7 +193,10 @@ export function TreePanel({ v }: { v: Viewer }) {
             below={v.changes ? Core.changesBelow(index, id) : undefined}
             statusBelow={v.statusColour ? Core.statusCountsBelow(index, id) : undefined}
             onToggle={() => v.toggleOpen(id)}
-            onPick={() => v.setScope({ type: 'node', id })}
+            onPick={() => {
+              onPick?.();
+              v.setScope({ type: 'node', id });
+            }}
           />
           {open && renderList(sortIds(index, shown), depth + 1, nextTrail)}
         </div>
@@ -226,7 +230,7 @@ export function TreePanel({ v }: { v: Viewer }) {
                 >
                   <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} />
                   {g.warn && <TriangleAlert className="size-3.5" />}
-                  <span className="truncate">{g.label}</span>
+                  <span className="truncate" title={g.label}>{g.label}</span>
                   <span className={cn('ml-auto rounded-full px-1.5 text-[10px] leading-4 tabular-nums', g.warn ? 'bg-warn/15' : 'bg-muted')}>{matches ? items.length : g.count}</span>
                 </button>
                 {open && !g.sections && renderList(items, 0, new Set())}
@@ -246,7 +250,7 @@ export function TreePanel({ v }: { v: Viewer }) {
                         >
                           <ChevronRight className={cn('size-3.5 transition-transform', secOpen && 'rotate-90')} />
                           <KindDot kind={sec.kind} />
-                          <span className="truncate">{capitalise(Core.KIND_PLURAL[sec.kind])}</span>
+                          <span className="truncate" title={capitalise(Core.KIND_PLURAL[sec.kind])}>{capitalise(Core.KIND_PLURAL[sec.kind])}</span>
                           <span className="ml-auto rounded-full bg-muted px-1.5 text-[10px] leading-4 tabular-nums">{matches ? secItems.length : sec.ids.length}</span>
                         </button>
                         {secOpen && renderList(secItems, 2, new Set())}

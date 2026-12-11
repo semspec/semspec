@@ -1,0 +1,16 @@
+id: req-medium-filters
+kind: requirement
+title: Keep the filters on 1 row
+statement: "From 768 px to 1279 px wide, the search and the filters share 1 row."
+capabilities:
+  - cap-phone-layout
+area:
+  - app
+acceptance:
+  - id: one-row
+    text: "In the medium layout, the row of the search and the filters has the style that stops a wrap. The search keeps its width, and the filters scroll sideways in their own box."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: keeps the search and the filters on 1 row and scrolls the filters
