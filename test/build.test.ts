@@ -187,6 +187,19 @@ describe('the command line tool', () => {
     expect(html).toContain('id="graph-data"');
     expect(pageData(html).nodes.length).toBeGreaterThan(8);
   });
+
+  it('builds the app with the production JSX runtime when NODE_ENV is test', async () => {
+    // Vitest sets NODE_ENV to test. A development JSX call fails in the page, because the bundle sets React to production.
+    expect(process.env.NODE_ENV).toBe('test');
+    const { build } = await import('vite');
+    const config = new URL('../packages/app/vite.config.ts', import.meta.url).pathname;
+    const result = await build({ configFile: config, logLevel: 'silent', build: { write: false } });
+    const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) => ('output' in r ? r.output : []));
+    const chunk = outputs.find((o) => o.type === 'chunk');
+    const code = chunk && 'code' in chunk ? chunk.code : '';
+    expect(code.length).toBeGreaterThan(0);
+    expect(code.includes('jsxDEV'), 'the bundle calls jsxDEV').toBe(false);
+  }, 120000);
   it('refuses a missing option and an invalid profile', async () => {
     expect(await run(['build', '--graph', 'a.json'])).toBe(1);
     expect(await run(['nothing'])).toBe(1);

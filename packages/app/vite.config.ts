@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defaultClientConditions, defineConfig } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -32,9 +32,17 @@ const moduleList = () => ({
 export default defineConfig({
   root: here('.'),
   plugins: [react(), tailwindcss(), moduleList()],
+  // The build is always a production build. Vite takes the JSX mode, the export condition and import.meta.env.DEV
+  // from NODE_ENV of the process, and Vitest sets NODE_ENV to test. The 4 settings below fix each one to production.
+  // A development JSX call with the production React fails in the page.
   // 1 copy of React for the app and for every library. 2 copies break the hooks.
-  resolve: { alias: { '@': here('./src'), '@semspec/core': here('../core/src/index.ts') }, dedupe: ['react', 'react-dom'] },
-  define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+  resolve: {
+    alias: { '@': here('./src'), '@semspec/core': here('../core/src/index.ts') },
+    dedupe: ['react', 'react-dom'],
+    conditions: defaultClientConditions.map((c) => (c === 'development|production' ? 'production' : c)),
+  },
+  define: { 'process.env.NODE_ENV': JSON.stringify('production'), 'import.meta.env.DEV': 'false', 'import.meta.env.PROD': 'true' },
+  oxc: { jsx: { development: false } },
   build: {
     lib: { entry: 'src/main.tsx', formats: ['iife'], name: 'Semspec', fileName: () => 'viewer.js', cssFileName: 'viewer' },
     outDir: 'dist',
