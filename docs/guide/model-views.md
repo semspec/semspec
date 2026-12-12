@@ -22,7 +22,7 @@ Semspec has no code for any term of a domain model. A command, a query and an ev
 
 | Part | What it does in the model | Page |
 | --- | --- | --- |
-| Kinds | Each kind of node has a name, a colour and a role. An aggregate, a state, a command, an event, a query, a view, a screen, a flow and a type are kinds of the example. | [Profile](../reference/profile.md) |
+| Kinds | Each kind of node has a name, a colour and a role. An aggregate, a state, a command, an event, a query, a projection, a screen, a flow and a type are kinds of the example. | [Profile](../reference/profile.md) |
 | Parent fields | A state, a command and an event name their owner in a parent field. The owner is the nearest node above them of a kind. | [Rules](rules.md#the-owner) |
 | Refs with edge properties | A state holds a list of transitions. Each item names the target state, and its edge property names the event that drives the transition. | [Edges](../concept/edges.md) |
 | Rules | The rule types check the state machine, the payloads and the types. | [Rules](rules.md) |
@@ -40,7 +40,7 @@ examples/domain-model/
   requirements/profile.yaml
   requirements/graph/        features and requirements, with acceptance conditions
   model/profile.yaml
-  model/graph/               aggregates, states, commands, events, queries, views, screens, flows, types
+  model/graph/               aggregates, states, commands, events, queries, projections, screens, flows, types
 ```
 
 Check it with:
@@ -61,9 +61,9 @@ kinds:
   - { id: domain-event, label: Event, role: hierarchy, parents: [[ofAggregate]], ... }
 ```
 
-A query, a view, a screen and a type have no owner. A flow holds ordered steps. The kinds with an owner have `placedUnder: aggregate-root`, and the gate `unplaced` fails the check for a state, a command or an event with no owner link.
+A query, a projection, a screen and a type have no owner. A flow holds ordered steps. The kinds with an owner have `placedUnder: aggregate-root`, and the gate `unplaced` fails the check for a state, a command or an event with no owner link.
 
-A query holds typed input fields in `payloadFields`. A view holds the fields of its data in `payloadFields` too, so the event model draws the data block of a view with the same field list as for a command and an event.
+A query holds typed input fields in `payloadFields`. A projection holds the fields of its data in `payloadFields` too, so the event model draws the data block of a projection with the same field list as for a command and an event.
 
 ### The data of a command, an event and a type
 
@@ -160,7 +160,7 @@ The nested state `Picking` has no start mark. A transition enters it from outsid
 
 ### The flow and its event model
 
-A flow node holds a list of steps. A step names a screen, a command, an event or a view, and it can hold example data. The profile maps each kind to a lane.
+A flow node holds a list of steps. A step names a screen, a command, an event or a projection, and it can hold example data. The profile maps each kind to a lane.
 
 ```yaml
 - id: flow-ship-order
@@ -172,17 +172,17 @@ A flow node holds a list of steps. A step names a screen, a command, an event or
     - stepNode: cmd-ship-order
       sampleData: { orderId: "5b1c0e2a-0000-4000-8000-000000000001", trackingCode: "TRK-0042" }
     - { stepNode: ev-order-shipped }
-    - { stepNode: rm-order-status }
+    - { stepNode: proj-order-status }
 ```
 
 ```mermaid
 eventmodeling
-tf 01 ui scr_packing_list
-tf 02 command cmd_pack_items [[f_cmd_pack_items]]
-tf 03 event ev_items_packed [[f_ev_items_packed]]
-tf 04 command cmd_ship_order [[d_04]]
-tf 05 event ev_order_shipped [[f_ev_order_shipped]]
-tf 06 readmodel rm_order_status
+tf 01 ui Packing_list
+tf 02 command Pack_items [[f_cmd_pack_items]]
+tf 03 event Items_packed [[f_ev_items_packed]]
+tf 04 command Ship_order [[d_04]]
+tf 05 event Order_shipped [[f_ev_order_shipped]]
+tf 06 readmodel Order_status [[f_proj_order_status]]
 data f_cmd_pack_items `json` {
   "orderId": "vt-uuid"
 }
@@ -197,7 +197,14 @@ data f_ev_order_shipped `json` {
   "orderId": "vt-uuid",
   "trackingCode": "vt-text"
 }
+data f_proj_order_status `json` {
+  "orderId": "vt-uuid",
+  "status": "vt-text",
+  "total": "vt-money"
+}
 ```
+
+The map of the event model has `rowLabels: { ui: Presentation, command: Application, event: Domain }`. The page names the 3 rows Presentation, Application and Domain, and shows the title of each node in its box.
 
 A step with example data shows that data. A step with no example data shows the name and the type of each field of its node.
 
@@ -215,7 +222,7 @@ Each rule is in `gates.fail`, so a break fails `semspec check`.
 | `transition-owner` | `same-owner` | The 2 states and the event of a transition have the same aggregate. |
 | `parent-owner` | `same-owner` | A parent state has the same aggregate. |
 | `payload-equals-command` | `equal` | The payload of an event equals the payload of the command that causes it. |
-| `command-payload-type`, `command-meta-type`, `event-payload-type`, `event-meta-type`, `query-payload-type`, `view-payload-type`, `member-type` | `target-kind` | Each field of a payload, of metadata, of a query, of a view and of a composite type names a type node. |
+| `command-payload-type`, `command-meta-type`, `event-payload-type`, `event-meta-type`, `query-payload-type`, `projection-payload-type`, `member-type` | `target-kind` | Each field of a payload, of metadata, of a query, of a projection and of a composite type names a type node. |
 | `type-shape` | `one-of` | A type node holds exactly 1 of `memberFields` and `representation`. |
 
 ### The requirements and the workspace

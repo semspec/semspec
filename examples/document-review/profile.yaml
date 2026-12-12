@@ -120,6 +120,7 @@ diagrams:
       data: exampleBody
       lanes: { reviewer-screen: ui, review-action: command, review-record: event }
       fields: { list: carriedSlots, name: slotName, type: shapeRef }
+      rowLabels: { ui: Presentation, command: Application, event: Domain }
 gates:
   fail:
     - unresolved-link

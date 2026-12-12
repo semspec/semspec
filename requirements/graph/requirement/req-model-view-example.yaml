@@ -11,15 +11,15 @@ area:
   - app
 acceptance:
   - id: data-nodes
-    text: "The commands, the queries, the events and the views of the example are plain data nodes of kinds that the profile declares. Their fields give the shape of their data."
+    text: "The commands, the queries, the events and the projections of the example are plain data nodes of kinds that the profile declares. Their fields give the shape of their data."
     status: verified
     tests:
       - type: unit
         file: test/model-examples.test.ts
-        name: declares the commands, the queries, the events and the views as plain data nodes with the shape of their data in fields
+        name: declares the commands, the queries, the events and the projections as plain data nodes with the shape of their data in fields
       - type: unit
         file: test/model-examples.test.ts
-        name: writes a data block for each read model step of the event model, from the same field list as the commands and the events
+        name: writes a data block for each projection step of the event model, from the same field list as the commands and the events
   - id: compose
     text: "The example profile declares the states as nodes below their owner, the transitions as refs between state nodes with the event as an edge property, a state diagram for each owner of a state machine, and an event model for each flow."
     status: verified
@@ -72,6 +72,13 @@ acceptance:
       - type: unit
         file: test/model-examples.test.ts
         name: fixes no word of either example in the source code under packages
+  - id: row-names
+    text: "The event model of each example names its 3 rows Presentation, Application and Domain, and shows the title of each node in its box."
+    status: verified
+    tests:
+      - type: unit
+        file: test/model-examples.test.ts
+        name: names the rows of the event model of each example and draws the title of each node in its box
   - id: guide
     text: "A guide page shows how to compose a model view from these parts, with both examples."
     status: verified

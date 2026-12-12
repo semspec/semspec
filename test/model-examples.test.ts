@@ -51,10 +51,10 @@ function reviewIndex(): Index {
 const diagramsOf = (index: Index) => index.model.nodes.flatMap((n) => nodeDiagrams(index, n.id));
 
 describe('req-model-view-example: the shop example', () => {
-  it('declares the commands, the queries, the events and the views as plain data nodes with the shape of their data in fields', () => {
+  it('declares the commands, the queries, the events and the projections as plain data nodes with the shape of their data in fields', () => {
     const model = shopIndex('model').model;
     const of = (kind: string) => model.nodes.filter((n) => n.kind === kind);
-    for (const kind of ['domain-command', 'domain-query', 'domain-event', 'read-model', 'ui-screen', 'user-flow', 'value-type', 'aggregate-root', 'lifecycle-state']) expect(of(kind).length, kind).toBeGreaterThan(0);
+    for (const kind of ['domain-command', 'domain-query', 'domain-event', 'projection', 'ui-screen', 'user-flow', 'value-type', 'aggregate-root', 'lifecycle-state']) expect(of(kind).length, kind).toBeGreaterThan(0);
     // The profile gives each of them no role of its own: a kind is a name, a colour and a parent field.
     expect(model.profile.kinds.map((k) => k.role).sort()).toEqual(['hierarchy', 'hierarchy', 'hierarchy', 'hierarchy', 'hierarchy', 'linked', 'linked', 'linked', 'linked']);
     // A command and an event hold a payload and metadata. A field has a name and a type.
@@ -110,7 +110,7 @@ describe('req-model-view-example: the shop example', () => {
     expect(types('transition-owner', 'parent-owner')).toEqual(['same-owner', 'same-owner']);
     expect(types('payload-equals-command')).toEqual(['equal']);
     expect(types('type-shape')).toEqual(['one-of']);
-    expect(rules.filter((r) => r.type === 'target-kind').map((r) => r.id)).toEqual(['transition-event-kind', 'command-payload-type', 'command-meta-type', 'event-payload-type', 'event-meta-type', 'query-payload-type', 'view-payload-type', 'member-type']);
+    expect(rules.filter((r) => r.type === 'target-kind').map((r) => r.id)).toEqual(['transition-event-kind', 'command-payload-type', 'command-meta-type', 'event-payload-type', 'event-meta-type', 'query-payload-type', 'projection-payload-type', 'member-type']);
     for (const r of rules) expect(p.gates!.fail, r.id).toContain(r.id);
   });
 
@@ -135,7 +135,7 @@ describe('req-model-view-example: the shop example', () => {
       'command-meta-type': { file: 'commands', edit: add('commands', { id: 'cmd-extra', kind: 'domain-command', title: 'Extra', ofAggregate: ['agg-order'], metaFields: badType }) },
       'event-payload-type': { file: 'events', edit: add('events', { id: 'ev-extra', kind: 'domain-event', title: 'Extra', ofAggregate: ['agg-order'], payloadFields: badType }) },
       'event-meta-type': { file: 'events', edit: add('events', { id: 'ev-extra', kind: 'domain-event', title: 'Extra', ofAggregate: ['agg-order'], metaFields: badType }) },
-      'view-payload-type': { file: 'views', edit: add('views', { id: 'rm-extra', kind: 'read-model', title: 'Extra', payloadFields: badType }) },
+      'projection-payload-type': { file: 'projections', edit: add('projections', { id: 'proj-extra', kind: 'projection', title: 'Extra', payloadFields: badType }) },
       'query-payload-type': { file: 'queries', edit: add('queries', { id: 'qry-extra', kind: 'domain-query', title: 'Extra', payloadFields: badType }) },
       'transition-event-kind': { file: 'states', edit: (l) => (l.find((n) => n.id === 'st-pending').leadsTo[0].drivenBy = 'cmd-capture-payment') },
       'member-type': { file: 'types', edit: add('types', { id: 'vt-extra', kind: 'value-type', title: 'Extra', memberFields: badType }) },
@@ -160,17 +160,18 @@ describe('req-model-view-example: the shop example', () => {
     }
   }, 120_000);
 
-  it('writes a data block for each read model step of the event model, from the same field list as the commands and the events', () => {
+  it('writes a data block for each projection step of the event model, from the same field list as the commands and the events', () => {
     const index = shopIndex('model');
     for (const flow of ['flow-place-order', 'flow-ship-order']) {
       const text = diagramText(index, index.profile.diagrams![1], flow)!.mermaid;
       const steps = index.byId.get(flow)!.d.timeline as { stepNode: string }[];
-      const views = steps.map((x) => x.stepNode).filter((id) => index.byId.get(id)!.kind === 'read-model');
-      expect(views.length, flow).toBeGreaterThan(0);
-      for (const id of views) {
-        const name = id.replace(/-/g, '_');
-        expect(text, id).toContain(`readmodel ${name} [[f_${name}]]`);
-        expect(text, id).toContain(`data f_${name} \`json\` {\n  "orderId": "vt-uuid"`);
+      const projections = steps.map((x) => x.stepNode).filter((id) => index.byId.get(id)!.kind === 'projection');
+      expect(projections.length, flow).toBeGreaterThan(0);
+      for (const id of projections) {
+        const box = index.byId.get(id)!.title.replace(/[^A-Za-z0-9]+/g, '_');
+        const data = `f_${id.replace(/-/g, '_')}`;
+        expect(text, id).toContain(`readmodel ${box} [[${data}]]`);
+        expect(text, id).toContain(`data ${data} \`json\` {\n  "orderId": "vt-uuid"`);
       }
     }
   });
@@ -222,6 +223,21 @@ describe('req-model-view-example: the second example', () => {
     expect(Object.keys(review.edges).filter((e) => e in shop.edges)).toEqual([]);
   });
 
+  it('names the rows of the event model of each example and draws the title of each node in its box', () => {
+    for (const index of [shopIndex('model'), reviewIndex()]) {
+      const flows = diagramsOf(index).filter((d) => d.type === 'eventmodeling');
+      expect(flows.length).toBeGreaterThan(0);
+      for (const d of flows) {
+        expect(d.rowLabels, d.id).toEqual({ ui: 'Presentation', command: 'Application', event: 'Domain' });
+        expect(Object.keys(d.titles).length, d.id).toBeGreaterThan(0);
+        for (const [name, title] of Object.entries(d.titles)) {
+          expect(d.mermaid, name).toContain(` ${name}`);
+          expect(title.length, name).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
   it('draws each diagram of both examples with pele with no error', () => {
     for (const index of [shopIndex('model'), reviewIndex()]) {
       const all = diagramsOf(index);
@@ -237,7 +253,7 @@ describe('req-model-view-example: the second example', () => {
     // The review example has a state diagram for its document class and an event model for its scenario.
     const review = reviewIndex();
     expect(diagramText(review, review.profile.diagrams![0], 'dc-report')!.mermaid).toContain('state n_sg_in_review {');
-    expect(diagramText(review, review.profile.diagrams![1], 'sc-first-review')!.mermaid).toContain('tf 05 command act_approve');
+    expect(diagramText(review, review.profile.diagrams![1], 'sc-first-review')!.mermaid).toContain('tf 05 command Approve');
   });
 });
 
