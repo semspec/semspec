@@ -190,7 +190,10 @@ function resolveSection(graphs: GraphIndex[], doc: SpecDocument, marker: SpecMar
   } else if (raw.shape === 'diagram') problems.push('The shape diagram needs the option shape=diagram in the marker, with the options diagram and node. A preset cannot give it.');
   const allowed = allowedOptionNames(p, false);
   if (marker.type === 'section') for (const k of Object.keys(raw)) if (!allowed.includes(k)) problems.push(`Unknown option "${k}". The options are: ${allowed.join(', ')}.`);
-  problems.push(...optionValueProblems(raw, p));
+  // The value shape=diagram is no shape of the selection. A diagram section or the message above reports it, so the check of the values leaves it out.
+  const checked: RawOptions = { ...raw };
+  if (raw.shape === 'diagram') delete checked.shape;
+  problems.push(...optionValueProblems(checked, p));
   const shape = (raw.shape ?? 'list') as SpecShape;
   const list = (name: string): string[] | undefined => (raw[name] === undefined ? undefined : splitList(raw[name]));
   const byId = g.index.byId;

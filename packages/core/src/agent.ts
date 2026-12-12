@@ -163,7 +163,11 @@ export function nodeDetail(graphs: GraphIndex[], graphId: string | undefined, id
     ...(graphs.find((x) => x.id === c.graph)?.index.byId.get(c.s) ? { title: graphs.find((x) => x.id === c.graph)!.index.byId.get(c.s)!.title } : {}),
   }));
   // The Mermaid diagrams that the kind of the node owns. The page, the spec command and this tool use the same text.
-  const diagrams = nodeDiagrams(index, id).map((d) => ({ id: d.id, label: d.label, type: d.type, mermaid: d.mermaid, ...(d.problems.length ? { problems: d.problems } : {}) }));
+  // The list of diagrams and the problems of each diagram are capped like the other lists. Each diagram has its own key for the omitted problems.
+  const diagrams = cap(nodeDiagrams(index, id), limit, 'diagrams', truncated).map((d) => {
+    const problems = cap(d.problems, limit, `diagrams.${d.id}.problems`, truncated);
+    return { id: d.id, label: d.label, type: d.type, mermaid: d.mermaid, ...(problems.length ? { problems } : {}) };
+  });
   const parents = cap(n.up.map((u) => index.byId.get(u)).filter((x): x is VNode => !!x), limit, 'parents', truncated).map(brief);
   const result = {
     graph: g.id,

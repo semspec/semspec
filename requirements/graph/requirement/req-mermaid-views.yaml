@@ -276,3 +276,24 @@ acceptance:
       - type: unit
         file: test/diagrams.test.ts
         name: "refuses a node key that differs from the target key of the link field of the steps"
+  - id: capture
+    text: "A touch that starts on a part of the diagram keeps its drag or pinch when the canvas takes the pointer capture. The loss of the capture by that part does not end the gesture."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/diagrams-panzoom.test.tsx
+        name: "keeps a drag going when the canvas takes the capture from a part of the diagram"
+  - id: tool-limit
+    text: "The tool get caps the list of diagrams and the problems of each diagram with the option limit, and reports the omitted counts in truncated under distinct keys."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams-defects.test.ts
+        name: "caps the diagrams and the problems of each diagram with the limit and names the omitted counts"
+  - id: preset-diagram
+    text: "The profile check refuses a preset with the value diagram for the option shape, because only a section marker makes a diagram section."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams-defects.test.ts
+        name: "refuses a preset with shape=diagram in the profile check"

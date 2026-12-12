@@ -314,6 +314,12 @@ export function DiagramCanvas({ v, diagram }: { v: Viewer; diagram: DiagramText 
     }
     drag.current = null;
   };
+  // A touch that starts on a part of the SVG has the implicit capture of that part. When the viewport takes the capture, the part loses it
+  // and the event bubbles here. That loss does not end the drag or the pinch. Only the loss of the viewport itself does.
+  const onLostCapture = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
+    onPointerEnd(e);
+  };
   // The click that ends a drag opens no node.
   const onClickCapture = (e: MouseEvent<HTMLDivElement>) => {
     if (!dragged.current) return;
@@ -342,7 +348,7 @@ export function DiagramCanvas({ v, diagram }: { v: Viewer; diagram: DiagramText 
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
-        onLostPointerCapture={onPointerEnd}
+        onLostPointerCapture={onLostCapture}
         onClickCapture={onClickCapture}
         onKeyDown={onKeyDown}
       >

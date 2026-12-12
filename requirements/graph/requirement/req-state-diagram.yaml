@@ -64,3 +64,17 @@ acceptance:
       - type: unit
         file: test/diagrams.test.ts
         name: "draws a state at the top when its parent is no state of the diagram, is itself or closes a cycle"
+  - id: nested-link
+    text: "The parent state is read from the field that the map names. A field that the profile declares as a link or a refs field holds objects with its target key, and a plain field holds a text. A state in an object item is drawn inside its parent as well."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams-defects.test.ts
+        name: "reads the parent state from a link field and a refs field with their target keys, and from a plain field"
+  - id: mark-ids
+    text: "No state takes the identifier of the start mark or the end mark of a composite state in the drawing, so a state named like a mark is drawn as a state."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams-defects.test.ts
+        name: "gives no state the identifier of the start mark or the end mark of its parent state"

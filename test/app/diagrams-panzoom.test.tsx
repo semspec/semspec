@@ -232,6 +232,27 @@ describe.each(CASES)('req-mermaid-views: pan and zoom of the diagram with $fixtu
     expect(transform().x).toBeCloseTo(start.x + 100, 8);
   });
 
+  it('keeps a drag going when the canvas takes the capture from a part of the diagram', async () => {
+    await openDiagram(c);
+    const start = transform();
+    const box = dataNode(canvas(), c.box);
+    fireEvent.pointerDown(box, { pointerId: 1, button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(viewport(), { pointerId: 1, clientX: 140, clientY: 100 });
+    // The canvas takes the capture. The part that had it loses it, and the event bubbles to the canvas.
+    fireEvent.lostPointerCapture(box, { pointerId: 1 });
+    fireEvent.pointerMove(viewport(), { pointerId: 1, clientX: 160, clientY: 100 });
+    expect(transform().x).toBeCloseTo(start.x + 60, 8);
+    // The same for a pinch: the second finger makes the canvas take the capture of both fingers.
+    fireEvent.pointerUp(viewport(), { pointerId: 1 });
+    fireEvent.pointerDown(box, { pointerId: 3, button: 0, clientX: 300, clientY: 300 });
+    fireEvent.pointerDown(box, { pointerId: 4, button: 0, clientX: 400, clientY: 300 });
+    fireEvent.lostPointerCapture(box, { pointerId: 3 });
+    fireEvent.lostPointerCapture(box, { pointerId: 4 });
+    const before = transform();
+    fireEvent.pointerMove(viewport(), { pointerId: 4, clientX: 500, clientY: 300 });
+    expect(transform().scale).toBeCloseTo(before.scale * 2, 8);
+  });
+
   it('fits a very wide diagram below the minimum scale and zooms from that scale with no jump', async () => {
     await openDiagram(c);
     const svg = canvas().querySelector('.semspec-diagram > svg')!;

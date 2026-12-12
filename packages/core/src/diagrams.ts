@@ -77,7 +77,8 @@ const RESERVED = new Set([
 // Gives each node id an id for the Mermaid text, in the order of the calls. The id keeps the letters, the digits and the
 // underscores of the node id and replaces every other character by `_`. Every id gets `prefix`, so no id is a keyword. An id that starts
 // with a digit gets a `_` in front. A reserved word and an id that another node already has get a suffix. The same node id always gets the same id.
-function safeIds(prefix: string): (id: string) => string {
+// An id that matches `avoid` gets a suffix too.
+function safeIds(prefix: string, avoid?: RegExp): (id: string) => string {
   const byNode = new Map<string, string>();
   const taken = new Set<string>();
   return (id) => {
@@ -87,7 +88,7 @@ function safeIds(prefix: string): (id: string) => string {
     if (base === '') base = '_';
     if (/^[0-9]/.test(base)) base = `_${base}`;
     let name = RESERVED.has(base) ? `${base}_` : base;
-    for (let i = 2; taken.has(name); i++) name = `${base}_${i}`;
+    for (let i = 2; taken.has(name) || avoid?.test(name); i++) name = `${base}_${i}`;
     taken.add(name);
     byNode.set(id, name);
     return name;
@@ -112,11 +113,25 @@ function below(index: Index, root: string, kind: string): VNode[] {
   return index.model.nodes.filter((n) => n.kind === kind && seen.has(n.id));
 }
 
-// The id that a node field names: a text, or a list whose first item is a text or an object with the key `id`.
-function idOf(value: unknown): string | undefined {
+// Reads a field of a node. The model reads a field that the profile declares as a link field or a refs field by its exact name,
+// so a name with a dot is no path. The diagrams read such a field the same way. Any other field is a dotted path.
+function fieldOf(p: Profile, d: Record<string, any>, field: string): unknown {
+  const declared = allLinkFields(p).includes(field) || refsOf(p).some((r) => r.field === field);
+  return declared ? d[field] : getPath(d, field);
+}
+
+// The key that holds the node id in an item of a field. A refs field and a link field name it in the profile. Any other field uses `id`.
+function targetKeyOf(p: Profile, field: string): string {
+  const refs = refsOf(p).find((r) => r.field === field);
+  if (refs) return refs.target;
+  return allLinkFields(p).includes(field) ? linkTargetKey(p.edges, field) : 'id';
+}
+
+// The id that a node field names: a text, or a list whose first item is a text or an object with the target key.
+function idOf(value: unknown, key: string): string | undefined {
   const first = Array.isArray(value) ? value[0] : value;
   if (typeof first === 'string' && first) return first;
-  if (first && typeof first === 'object' && typeof (first as Record<string, unknown>).id === 'string') return (first as Record<string, string>).id;
+  if (first && typeof first === 'object' && typeof (first as Record<string, unknown>)[key] === 'string') return (first as Record<string, string>)[key];
   return undefined;
 }
 
@@ -129,8 +144,9 @@ function stateDiagram(index: Index, spec: DiagramSpec, owner: VNode): DiagramTex
   // The parent state of each state. A name that is no state of the diagram, the state itself and a cycle give no parent.
   const parentOf = new Map<string, string>();
   if (m.parent) {
+    const key = targetKeyOf(index.profile, m.parent);
     for (const s of states) {
-      const p = idOf(s.d[m.parent]);
+      const p = idOf(fieldOf(index.profile, s.d, m.parent), key);
       if (p && p !== s.id && ids.has(p)) parentOf.set(s.id, p);
     }
     for (const s of states) {
@@ -144,7 +160,8 @@ function stateDiagram(index: Index, spec: DiagramSpec, owner: VNode): DiagramTex
       }
     }
   }
-  const stateId = safeIds('n_');
+  // Pele names the marks inside a composite state `<id>_start` and `<id>_end`. No state id ends like that, so no state takes the name of a mark.
+  const stateId = safeIds('n_', /_(start|end)$/);
   const boxes: Record<string, string> = {};
   const labels: Record<string, string> = {};
   const lines: string[] = ['stateDiagram-v2'];
@@ -187,9 +204,11 @@ function stateDiagram(index: Index, spec: DiagramSpec, owner: VNode): DiagramTex
 
 // The characters of a JSON text that become an escape of the form \uXXXX. They never end a block, start a comment or open a tag.
 const JSON_ESCAPES = /[<>&%`\u2028\u2029]/g;
+// A hash that starts an entity such as `#65;`. Pele decodes the entity in a data block, so the hash becomes the entity `#35;`. Pele decodes once, so the text shows as written.
+const ENTITY_HASH = /#(?=[A-Za-z0-9]+;)/g;
 
 const jsonText = (value: unknown, indent: number): string =>
-  (JSON.stringify(value, null, 2) ?? '').replace(JSON_ESCAPES, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`).split('\n').map((l, i) => (i === 0 ? l : ' '.repeat(indent) + l)).join('\n');
+  (JSON.stringify(value, null, 2) ?? '').replace(ENTITY_HASH, '#35;').replace(JSON_ESCAPES, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`).split('\n').map((l, i) => (i === 0 ? l : ' '.repeat(indent) + l)).join('\n');
 
 // The lines of the content of a data block for a value. Every line has an indent, so no line starts with `}` in column 0.
 // An object gives 1 line for each member. Any other value gives its own text. An empty object, an empty list and no value give no block.
@@ -259,7 +278,7 @@ function eventModel(index: Index, spec: DiagramSpec, owner: VNode): DiagramText 
   const nodeData = new Map<string, string>();
   // The problem of the step limit is 1 line, however many steps follow.
   let cut = false;
-  const items = getPath(owner.d, m.steps);
+  const items = fieldOf(index.profile, owner.d, m.steps);
   const steps = Array.isArray(items) ? items : [];
   steps.forEach((item, i) => {
     const step = `Step ${i + 1} of "${owner.id}"`;

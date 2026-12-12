@@ -61,7 +61,7 @@ diagrams:
 | `label` | The edge property that labels a transition. |
 | `start` | The field of a state that marks a start state. The value `true`, `"true"` or `"yes"` marks it. |
 | `end` | The field of a state that marks an end state. The same values mark it. |
-| `parent` | Optional. The field of a state that holds the id of its parent state. A state with a parent is drawn inside it. Without this key the diagram is flat. |
+| `parent` | Optional. The field of a state that holds the id of its parent state. A state with a parent is drawn inside it. Without this key the diagram is flat. A link field or a refs field of the profile holds objects, and the diagram reads the id from the target key of that field. Any other field holds the id as a text. |
 
 A graph for this profile:
 
@@ -115,7 +115,7 @@ diagrams:
 
 | Key of `eventmodeling` | Meaning |
 | --- | --- |
-| `steps` | The list field of the owner that holds the steps. |
+| `steps` | The list field of the owner that holds the steps. A link field or a refs field is read by its exact name, as the graph reads it. |
 | `node` | The key of the node id in a step. When `steps` is a link field, this is the target key of its edge. |
 | `data` | Optional. The key of the example data in a step. |
 | `lanes` | The lane of each kind of node that a step can name. A lane is `ui`, `command`, `event`, `readmodel` or `processor`. |
@@ -158,7 +158,7 @@ The diagram has 1 timeframe for each step, in the order of the list. The timefra
 
 The syntax of an event model has no title, and the name of an entity has no space. Semspec makes the name of each box from the title of its node: every run of characters that are not ASCII letters or digits becomes `_`. A name that starts with a digit gets a `_` in front. A name that is a word of the syntax, or that another node already has, gets a suffix. A node with no such character in its title gets the name made from its id.
 
-The page draws the title of the node in each box, in place of the name. The page also writes the names of `rowLabels` in the rows. The Mermaid text in a spec file keeps the names and the labels of pele. A diagram holds at most 999 steps.
+The page draws the title of the node in each box, in place of the name. The page also writes the names of `rowLabels` in the rows. A title or a row name that is longer than the name that pele sized the box for is cut with an ellipsis. The full text is the tooltip. The Mermaid text in a spec file keeps the names and the labels of pele. A diagram holds at most 999 steps.
 
 ### The check of the steps
 
@@ -173,7 +173,7 @@ gates:
 
 ## Escaping
 
-Semspec escapes every title, label and value that it writes into the Mermaid text. In a state diagram, each character that is not a letter, a digit, a space or one of `. , ' ! ?` becomes an entity of the form `#34;`. In the data of an event model, the characters `<`, `>`, `&`, `%` and the backtick become a JSON escape such as `<`. A title cannot close a block, start a statement, add a link or add markup. No line of the text can close the fence of a Markdown code block.
+Semspec escapes every title, label and value that it writes into the Mermaid text. In a state diagram, each character that is not a letter, a digit, a space or one of `. , ' ! ?` becomes an entity of the form `#34;`. In the data of an event model, the characters `<`, `>`, `&`, `%` and the backtick become a JSON escape such as `<`. A hash that starts an entity, such as `#65;`, becomes the entity `#35;`, so the text shows as written. A title cannot close a block, start a statement, add a link or add markup. No line of the text can close the fence of a Markdown code block.
 
 ## The details panel
 

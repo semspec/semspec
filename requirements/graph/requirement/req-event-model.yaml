@@ -114,3 +114,31 @@ acceptance:
       - type: unit
         file: test/diagrams-fixes.test.ts
         name: "lists the bad steps in the deliverables report and in its lines, with no gate"
+  - id: steps-field
+    text: "The list of steps is read from the field that the map names, with the same lookup as the model. A link field or a refs field with a dot in its name is read by its exact name, so no step vanishes from the diagram and the check still reports a bad step."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams-defects.test.ts
+        name: "reads the steps from a link field with a dot in its name, as the model does, and reports its bad step"
+  - id: data-entities
+    text: "A text of example data that looks like an entity, such as #65;, shows as it is written and not as the character of the entity."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams-defects.test.ts
+        name: "shows a text of example data that looks like an entity as it is written"
+  - id: fit
+    text: "The text that the drawing shows in a box or a row fits the space that the renderer gave to the box or the row. A longer text is cut with an ellipsis, and the full text is the tooltip of the label."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagram-labels.test.ts
+        name: "cuts a title or a row label that is longer than the text of pele and keeps the full text as the tooltip"
+  - id: labels-only
+    text: "The drawing replaces the text of the box labels and the row labels only. A text of example data that equals the name of a box stays as it is."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagram-labels.test.ts
+        name: "replaces only the box labels and the row labels and keeps the example data"

@@ -92,8 +92,7 @@ export const isTrue = (v: string) => ['yes', 'true'].includes(v.toLowerCase());
 export function optionValueProblems(options: RawOptions, profile?: Profile): string[] {
   const out: string[] = [];
   for (const [name, value] of Object.entries(options)) {
-    // The value `diagram` is no shape of the selection. It makes a diagram section. See SPEC_DIAGRAM_OPTIONS.
-    if (name === 'shape') out.push(...(value === 'diagram' ? [] : oneOf(name, value, SPEC_SHAPES)));
+    if (name === 'shape') out.push(...oneOf(name, value, SPEC_SHAPES));
     else if (name === 'conditions') out.push(...oneOf(name, value, SPEC_CONDITION_FORMS));
     else if (name === 'sort') out.push(...oneOf(name, value, SPEC_SORTS));
     else if (name === 'show') for (const x of splitList(value)) out.push(...oneOf('show', x, SPEC_SHOW));
