@@ -4,6 +4,7 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { buildModel, type Graph, type Profile } from '@semspec/core';
@@ -187,6 +188,28 @@ describe('the command line tool', () => {
     expect(html).toContain('id="graph-data"');
     expect(pageData(html).nodes.length).toBeGreaterThan(8);
   });
+
+  // Builds the app in memory with the given NODE_ENV and checks that the bundle is a production build.
+  // A development JSX call fails in the page, because the bundle sets React to production.
+  const expectProductionBuild = async (mode: string) => {
+    vi.stubEnv('NODE_ENV', mode);
+    try {
+      const { build } = await import('vite');
+      const config = fileURLToPath(new URL('../packages/app/vite.config.ts', import.meta.url));
+      const result = await build({ configFile: config, logLevel: 'silent', build: { write: false } });
+      const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) => ('output' in r ? r.output : []));
+      const chunk = outputs.find((o) => o.type === 'chunk');
+      const code = chunk && 'code' in chunk ? chunk.code : '';
+      expect(code.length).toBeGreaterThan(0);
+      expect(code.includes('jsxDEV'), 'the bundle calls jsxDEV').toBe(false);
+      // Only the development entry of a library holds this warning.
+      expect(code.includes('Components should not switch from controlled to uncontrolled'), 'the bundle holds the development entry of a library').toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  };
+  it('builds the app as a production build when NODE_ENV is test', () => expectProductionBuild('test'), 120000);
+  it('builds the app as a production build when NODE_ENV is development', () => expectProductionBuild('development'), 120000);
   it('refuses a missing option and an invalid profile', async () => {
     expect(await run(['build', '--graph', 'a.json'])).toBe(1);
     expect(await run(['nothing'])).toBe(1);

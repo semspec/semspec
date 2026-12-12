@@ -14,3 +14,13 @@ acceptance:
       - type: unit
         file: test/build.test.ts
         name: writes 1 HTML file with the build command
+  - id: production-jsx
+    text: The app bundle is a production build when NODE_ENV of the build process is test or development. It calls the production JSX runtime and holds the production entry of each library. The bundle sets React to production, so a development JSX call breaks the page.
+    status: verified
+    tests:
+      - type: unit
+        file: test/build.test.ts
+        name: builds the app as a production build when NODE_ENV is test
+      - type: unit
+        file: test/build.test.ts
+        name: builds the app as a production build when NODE_ENV is development
