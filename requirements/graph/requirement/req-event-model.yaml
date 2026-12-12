@@ -54,6 +54,41 @@ acceptance:
       - type: unit
         file: test/diagrams.test.ts
         name: "draws the data blocks with pele"
+  - id: row-labels
+    text: "The map of an event model can name the 3 rows of the drawing: the row of the ui and processor steps, the row of the command and readmodel steps, and the row of the event steps. The drawing shows these names. A row with no name keeps the label of the renderer."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "gives the row labels of the map with the text of the diagram"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "refuses a row label for a row that does not exist and an empty row label"
+      - type: unit
+        file: test/diagram-labels.test.ts
+        name: "replaces the label of each row that the profile names and keeps the others"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "shows the row labels and the node titles of an event model in the drawing"
+  - id: box-titles
+    text: "Each box of an event model shows the title of its node. Two nodes with the same title give 2 boxes with that title. A box still opens its node."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "names each box from the title of its node and gives the map from each name to the title"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "falls back to the id of the node for an empty title and keeps each name unique"
+      - type: unit
+        file: test/diagram-labels.test.ts
+        name: "replaces the text of a box by the title of its node and escapes the title for XML"
+      - type: unit
+        file: test/diagram-labels.test.ts
+        name: "leaves each text that is not a box name or a row label as it is"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "shows the row labels and the node titles of an event model in the drawing"
   - id: check
     text: "The check reports a step that names a node that does not exist, and a step whose node has a kind with no lane."
     status: verified

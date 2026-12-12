@@ -6,7 +6,7 @@
 // The module reads no file and knows no kind, field or edge. The profile names them.
 import { linkTargetKey } from './edges.js';
 import { allLinkFields, getPath, refsOf } from './profile.js';
-import { DIAGRAM_TYPES, EVENT_LANES, type DiagramSpec, type EventLane, type Index, type Profile, type VNode } from './types.js';
+import { DIAGRAM_TYPES, EVENT_LANES, ROW_KEYS, type DiagramSpec, type EventLane, type Index, type Profile, type RowLabels, type VNode } from './types.js';
 
 // The result of 1 diagram for 1 owner node.
 export interface DiagramText {
@@ -21,6 +21,11 @@ export interface DiagramText {
   boxes: Record<string, string>;
   // The `data-id` of a transition label in the SVG of pele, and the id of the node that the label names.
   labels: Record<string, string>;
+  // The name of a box in the Mermaid text of an event model, and the title of its node. The page shows the title in place of the name.
+  // A state diagram has no entry.
+  titles: Record<string, string>;
+  // The names that the profile gives to the rows of an event model. A state diagram has none.
+  rowLabels: RowLabels;
   // The problems of the map and the owner. An event model lists a step that it cannot draw.
   problems: string[];
   // The same problems with their parts. The owner node is in `owner`.
@@ -175,7 +180,7 @@ function stateDiagram(index: Index, spec: DiagramSpec, owner: VNode): DiagramTex
     for (const s of here) if (isTrue(s.d[m.end])) relation(indent, `${stateId(s.id)} --> [*]`);
   };
   block(undefined, '  ');
-  return { id: spec.id, label: spec.label, type: spec.type, owner: owner.id, mermaid: lines.join('\n'), boxes, labels, problems: [], issues: [] };
+  return { id: spec.id, label: spec.label, type: spec.type, owner: owner.id, mermaid: lines.join('\n'), boxes, labels, titles: {}, rowLabels: {}, problems: [], issues: [] };
 }
 
 // ---------- event model ----------
@@ -216,12 +221,38 @@ function fieldData(spec: NonNullable<DiagramSpec['eventmodeling']>['fields'], no
   return entries.length ? Object.fromEntries(entries) : undefined;
 }
 
+// The row labels of the renderer. A box name never equals one, so the page can tell a row label from a box name.
+const ROW_TEXTS = new Set(['UI/Automation', 'Command/Read Model', 'Events']);
+
+// The name of a box for a node. Each run of characters that are not ASCII letters or digits becomes `_`. The renderer reads only
+// these characters in a name. A title with no such character gives the name of the node id. A name that a keyword, a row label or
+// another node already has gets a suffix. The same node always gets the same name.
+function boxNames(): (node: VNode) => string {
+  const byNode = new Map<string, string>();
+  const taken = new Set<string>();
+  return (node) => {
+    const known = byNode.get(node.id);
+    if (known) return known;
+    const clean = (text: string) => text.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    let base = clean(node.title);
+    if (base === '') base = clean(node.id) || '_';
+    if (/^[0-9]/.test(base)) base = `_${base}`;
+    let name = RESERVED.has(base) || ROW_TEXTS.has(base) ? `${base}_` : base;
+    for (let i = 2; taken.has(name); i++) name = `${base}_${i}`;
+    taken.add(name);
+    byNode.set(node.id, name);
+    return name;
+  };
+}
+
 const KEYWORD: Record<EventLane, string> = { ui: 'ui', command: 'command', event: 'event', readmodel: 'readmodel', processor: 'processor' };
 
 function eventModel(index: Index, spec: DiagramSpec, owner: VNode): DiagramText {
   const m = spec.eventmodeling!;
-  const name = safeIds('');
+  const dataName = safeIds('');
+  const boxName = boxNames();
   const boxes: Record<string, string> = {};
+  const titles: Record<string, string> = {};
   const issues: Omit<DiagramFinding, 'node'>[] = [];
   const frames: string[] = [];
   const blocks: string[] = [];
@@ -261,18 +292,25 @@ function eventModel(index: Index, spec: DiagramSpec, owner: VNode): DiagramText 
       const fields = fieldData(m.fields, target);
       if (fields) {
         if (!nodeData.has(target.id)) {
-          const id = `f_${name(target.id)}`;
+          const id = `f_${dataName(target.id)}`;
           nodeData.set(target.id, id);
           blocks.push(`data ${id} \`json\` {\n${dataLines(fields)!.join('\n')}\n}`);
         }
         ref = ` [[${nodeData.get(target.id)}]]`;
       }
     }
-    frames.push(`tf ${number} ${KEYWORD[lane]} ${name(target.id)}${ref}`);
+    const box = boxName(target);
+    titles[box] = oneLine(target.title) || target.id;
+    frames.push(`tf ${number} ${KEYWORD[lane]} ${box}${ref}`);
   });
   // The text has no indent: the closing brace of a data block must stand in column 0.
   const mermaid = ['eventmodeling', ...frames, ...blocks].join('\n');
-  return { id: spec.id, label: spec.label, type: spec.type, owner: owner.id, mermaid, boxes, labels: {}, problems: issues.map((x) => x.message), issues };
+  const rowLabels: RowLabels = {};
+  for (const key of ROW_KEYS) {
+    const label = m.rowLabels?.[key];
+    if (typeof label === 'string' && oneLine(label)) rowLabels[key] = oneLine(label);
+  }
+  return { id: spec.id, label: spec.label, type: spec.type, owner: owner.id, mermaid, boxes, labels: {}, titles, rowLabels, problems: issues.map((x) => x.message), issues };
 }
 
 // ---------- entry points ----------
@@ -346,6 +384,16 @@ export function profileDiagramProblems(p: Profile): string[] {
       for (const [kind, lane] of lanes) {
         if (!kinds.has(kind)) out.push(`${own} names the lane of the unknown kind "${kind}"`);
         if (!(EVENT_LANES as readonly string[]).includes(lane)) out.push(`${own} gives the kind "${kind}" the unknown lane "${String(lane)}". The lanes are: ${EVENT_LANES.join(', ')}.`);
+      }
+      const rows = e.rowLabels as unknown;
+      if (rows !== undefined) {
+        if (!rows || typeof rows !== 'object' || Array.isArray(rows)) out.push(`${own} has a "rowLabels" that is not a map`);
+        else {
+          for (const [row, label] of Object.entries(rows)) {
+            if (!(ROW_KEYS as readonly string[]).includes(row)) out.push(`${own} names the label of the unknown row "${row}". The rows are: ${ROW_KEYS.join(', ')}.`);
+            else if (typeof label !== 'string' || !label.trim()) out.push(`${own} gives the row "${row}" an empty label`);
+          }
+        }
       }
       // A steps field that is a link field or a refs field holds objects that name the node in the target key.
       const key = refs.get(e.steps) ?? (links.has(e.steps) ? linkTargetKey(p.edges, e.steps) : undefined);

@@ -294,26 +294,26 @@ describe('req-event-model: map', () => {
 
   it('uses the lane that the profile gives, so another map gives other lanes', () => {
     const swapped = textOf(load('orders', (p) => Object.assign(p.diagrams[1].eventmodeling.lanes, { screen: 'processor', robot: 'ui' })), 'checkout-events', 'flow-checkout').mermaid;
-    expect(swapped).toContain('tf 01 processor scr_cart');
-    expect(swapped).toContain('tf 05 ui bot_mail');
+    expect(swapped).toContain('tf 01 processor Cart_screen');
+    expect(swapped).toContain('tf 05 ui Confirmation_mail');
   });
 });
 
 describe('req-event-model: timeline', () => {
   it('writes 1 timeframe for each step in the order of the list, in the lane of its kind', () => {
     expect(textOf(load('orders'), 'checkout-events', 'flow-checkout').mermaid.split('\n').filter((l) => l.startsWith('tf '))).toEqual([
-      'tf 01 ui scr_cart',
-      'tf 02 command act_place [[d_02]]',
-      'tf 03 event fact_placed [[f_fact_placed]]',
-      'tf 04 readmodel view_orders',
-      'tf 05 processor bot_mail',
+      'tf 01 ui Cart_screen',
+      'tf 02 command Place_order [[d_02]]',
+      'tf 03 event Order_placed [[f_fact_placed]]',
+      'tf 04 readmodel Open_orders',
+      'tf 05 processor Confirmation_mail',
     ]);
     expect(textOf(load('reviews'), 'review-story', 'sc-submit').mermaid.split('\n').filter((l) => l.startsWith('tf ')).map((l) => l.split(' ')[2])).toEqual(['ui', 'command', 'event', 'readmodel', 'processor']);
   });
 
   it('follows a change of the order of the steps', () => {
     const text = textOf(load('reviews', (_p, g) => g.nodes.find((n: any) => n.id === 'sc-submit').timeline.reverse()), 'review-story', 'sc-submit');
-    expect(text.mermaid.split('\n').filter((l) => l.startsWith('tf ')).map((l) => l.split(' ')[3])).toEqual(['jb_notify', 'rp_queue', 'ev_submitted', 'rq_submit', 'mk_form']);
+    expect(text.mermaid.split('\n').filter((l) => l.startsWith('tf ')).map((l) => l.split(' ')[3])).toEqual(['Notify_the_editor', 'Review_queue', 'Paper_submitted', 'Submit_paper', 'Submission_form']);
     expect(text.boxes).toEqual({ '01': 'jb-notify', '02': 'rp-queue', '03': 'ev-submitted', '04': 'rq-submit', '05': 'mk-form' });
   });
 
@@ -353,6 +353,66 @@ describe('req-event-model: timeline', () => {
   });
 });
 
+describe('req-event-model: box-titles', () => {
+  it('names each box from the title of its node and gives the map from each name to the title', () => {
+    const orders = textOf(load('orders'), 'checkout-events', 'flow-checkout');
+    expect(orders.titles).toEqual({ Cart_screen: 'Cart screen', Place_order: 'Place order', Order_placed: 'Order placed', Open_orders: 'Open orders', Confirmation_mail: 'Confirmation mail' });
+    const reviews = textOf(load('reviews'), 'review-story', 'sc-submit');
+    expect(reviews.titles).toEqual({ Submission_form: 'Submission form', Submit_paper: 'Submit paper', Paper_submitted: 'Paper submitted', Review_queue: 'Review queue', Notify_the_editor: 'Notify the editor' });
+    // The box keeps its link to the node: the key of the box is the number of the frame.
+    expect(reviews.boxes['01']).toBe('mk-form');
+    expect(textOf(load('orders'), 'order-states', 'proc-order').titles).toEqual({});
+    // The names hold no space, no quote and no other character that the syntax does not read, so pele draws them.
+    const svg = render(orders.mermaid).svg;
+    for (const name of Object.keys(orders.titles)) expect(svg).toContain(`>${name}</tspan>`);
+    const odd = textOf(load('orders', (_p, g) => (g.items.find((n: any) => n.key === 'act-place').label = '  "Place" <b>an</b>\n order & more (Ünï)  ')), 'checkout-events', 'flow-checkout');
+    expect(odd.titles.Place_b_an_b_order_more_n).toBe('"Place" <b>an</b> order & more (Ünï)');
+    expect(() => render(odd.mermaid)).not.toThrow();
+  });
+
+  it('falls back to the id of the node for an empty title and keeps each name unique', () => {
+    const index = load('reviews', (_p, g) => {
+      g.nodes.find((n: any) => n.id === 'sc-submit').timeline = [{ item: 'jb-a' }, { item: 'jb-b' }, { item: 'jb-c' }, { item: 'jb-d' }, { item: 'jb-e' }, { item: 'jb-a' }];
+      g.nodes.push({ id: 'jb-a', kind: 'job', name: 'Same title' }, { id: 'jb-b', kind: 'job', name: 'Same: title' }, { id: 'jb-c', kind: 'job', name: 'Events' }, { id: 'jb-d', kind: 'job', name: '!!!' }, { id: 'jb-e', kind: 'job', name: 'Ünï' });
+    });
+    const text = textOf(index, 'review-story', 'sc-submit');
+    const names = text.mermaid.split('\n').filter((l) => l.startsWith('tf ')).map((l) => l.split(' ')[3]);
+    expect(names).toEqual(['Same_title', 'Same_title_2', 'Events_', 'jb_d', 'n', 'Same_title']);
+    expect(text.titles).toEqual({ Same_title: 'Same title', Same_title_2: 'Same: title', Events_: 'Events', jb_d: '!!!', n: 'Ünï' });
+    expect(() => render(text.mermaid)).not.toThrow();
+  });
+});
+
+describe('req-event-model: row-labels', () => {
+  it('gives the row labels of the map with the text of the diagram', () => {
+    expect(textOf(load('orders'), 'checkout-events', 'flow-checkout').rowLabels).toEqual({});
+    const orders = textOf(load('orders', (p) => (p.diagrams[1].eventmodeling.rowLabels = { ui: 'Screens', event: ' Facts ' })), 'checkout-events', 'flow-checkout');
+    expect(orders.rowLabels).toEqual({ ui: 'Screens', event: 'Facts' });
+    const reviews = textOf(load('reviews', (p) => (p.diagrams[1].eventmodeling.rowLabels = { command: 'Requests' })), 'review-story', 'sc-submit');
+    expect(reviews.rowLabels).toEqual({ command: 'Requests' });
+    expect(reviews.mermaid).not.toContain('Requests');
+    expect(textOf(load('orders'), 'order-states', 'proc-order').rowLabels).toEqual({});
+  });
+
+  it('refuses a row label for a row that does not exist and an empty row label', () => {
+    const problems = (rows: unknown, fixture: 'orders' | 'reviews' = 'orders') => {
+      const profile = read(fixture, 'profile');
+      profile.diagrams[1].eventmodeling.rowLabels = rows;
+      return validateProfile(profile).join('\n');
+    };
+    expect(problems({ ui: 'Screens', command: 'Actions', event: 'Facts' })).toBe('');
+    expect(problems({ readmodel: 'Views' })).toContain('/diagrams/1/eventmodeling/rowLabels');
+    expect(problems({ ui: '' })).toContain('/diagrams/1/eventmodeling/rowLabels/ui');
+    expect(problems({ ui: '  ' }, 'reviews')).toContain('/diagrams/1/eventmodeling/rowLabels/ui');
+    expect(problems('Screens')).toContain('rowLabels');
+    const base = spec(load('orders'), 'checkout-events');
+    const typed = { ...load('orders').profile, diagrams: [{ ...base, eventmodeling: { ...base.eventmodeling!, rowLabels: { readmodel: 'Views', ui: ' ' } } }] } as unknown as Profile;
+    const found = profileDiagramProblems(typed).join('\n');
+    expect(found).toContain('the unknown row "readmodel"');
+    expect(found).toContain('the row "ui" an empty label');
+  });
+});
+
 describe('req-event-model: data', () => {
   it('writes a data block from the example data of a step', () => {
     expect(textOf(load('orders'), 'checkout-events', 'flow-checkout').mermaid).toContain('data d_02 `json` {\n  "orderId": "o-1",\n  "total": 12.5\n}\n');
@@ -362,10 +422,10 @@ describe('req-event-model: data', () => {
   it('writes a data block with the name and the type of each field of a node with a list of fields', () => {
     expect(textOf(load('orders'), 'checkout-events', 'flow-checkout').mermaid).toContain('data f_fact_placed `json` {\n  "orderId": "text",\n  "total": "decimal"\n}');
     const reviews = textOf(load('reviews'), 'review-story', 'sc-submit').mermaid;
-    expect(reviews).toContain('tf 02 command rq_submit [[d_02]]');
+    expect(reviews).toContain('tf 02 command Submit_paper [[d_02]]');
     // The example data of the step wins over the field list of the node. Without it, the field list gives the block.
     const without = textOf(load('reviews', (_p, g) => delete g.nodes.find((n: any) => n.id === 'sc-submit').timeline[1].payload), 'review-story', 'sc-submit').mermaid;
-    expect(without).toContain('tf 02 command rq_submit [[f_rq_submit]]');
+    expect(without).toContain('tf 02 command Submit_paper [[f_rq_submit]]');
     expect(without).toContain('data f_rq_submit `json` {\n  "title": "string",\n  "pages": "integer"\n}');
   });
 
@@ -382,7 +442,7 @@ describe('req-event-model: data', () => {
     expect(text.match(/\[\[f_fact_placed\]\]/g)).toHaveLength(2);
     expect(text).toContain('data d_07 `json` {\n  [\n    1,\n    2\n  ]\n}');
     expect(text).toContain('data d_08 `json` {\n  "text"\n}');
-    expect(text).toContain('tf 09 command act_place\n');
+    expect(text).toContain('tf 09 command Place_order\n');
   });
 
   it('draws the data blocks with pele', () => {

@@ -110,6 +110,7 @@ diagrams:
       data: example
       lanes: { screen: ui, action: command, fact: event, lookup: readmodel, robot: processor }
       fields: { list: fields, name: name, type: type }
+      rowLabels: { ui: Screens, command: Actions, event: Facts }
 ```
 
 | Key of `eventmodeling` | Meaning |
@@ -119,6 +120,7 @@ diagrams:
 | `data` | Optional. The key of the example data in a step. |
 | `lanes` | The lane of each kind of node that a step can name. A lane is `ui`, `command`, `event`, `readmodel` or `processor`. |
 | `fields` | Optional. The list field of a node (`list`), and the keys of the name (`name`) and the type (`type`) of a field in an item of the list. |
+| `rowLabels` | Optional. The names of the 3 rows of the drawing: `ui` for the row of the lanes `ui` and `processor`, `command` for the row of the lanes `command` and `readmodel`, and `event` for the row of the lane `event`. A row with no name keeps the label of pele. |
 
 A graph for this profile:
 
@@ -139,9 +141,9 @@ Semspec writes this Mermaid text for the node `flow-checkout`:
 
 ```mermaid
 eventmodeling
-tf 01 ui scr_cart
-tf 02 command act_place [[d_02]]
-tf 03 event fact_placed [[f_fact_placed]]
+tf 01 ui Cart_screen
+tf 02 command Place_order [[d_02]]
+tf 03 event Order_placed [[f_fact_placed]]
 data d_02 `json` {
   "orderId": "o-1",
   "total": 12.5
@@ -154,7 +156,9 @@ data f_fact_placed `json` {
 
 The diagram has 1 timeframe for each step, in the order of the list. The timeframe sits in the lane of the kind of its node. A step with example data gets a data block with that data. A step with no example data gets a data block from the field list of its node, with the name and the type of each field.
 
-The syntax of an event model has no title. A box shows the name of its entity. Semspec makes the name from the node id: every character that is not a letter, a digit or `_` becomes `_`. A name that starts with a digit gets a `_` in front. A name that is a word of the syntax, or that another node already has, gets a suffix. A diagram holds at most 999 steps.
+The syntax of an event model has no title, and the name of an entity has no space. Semspec makes the name of each box from the title of its node: every run of characters that are not ASCII letters or digits becomes `_`. A name that starts with a digit gets a `_` in front. A name that is a word of the syntax, or that another node already has, gets a suffix. A node with no such character in its title gets the name made from its id.
+
+The page draws the title of the node in each box, in place of the name. The page also writes the names of `rowLabels` in the rows. The Mermaid text in a spec file keeps the names and the labels of pele. A diagram holds at most 999 steps.
 
 ### The check of the steps
 

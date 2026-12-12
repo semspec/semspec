@@ -1006,6 +1006,16 @@
                 "description": "The lane of each kind of node that a step can name. ui: a screen or an actor. command: a command. event: an event. readmodel: a query or a view. processor: an automation.",
                 "additionalProperties": { "enum": ["ui", "command", "event", "readmodel", "processor"] }
               },
+              "rowLabels": {
+                "type": "object",
+                "description": "The names of the 3 rows of the drawing. A row with no name keeps the label of the renderer.",
+                "additionalProperties": false,
+                "properties": {
+                  "ui": { "type": "string", "minLength": 1, "pattern": "\\S", "description": "The name of the row of the steps in the lanes ui and processor." },
+                  "command": { "type": "string", "minLength": 1, "pattern": "\\S", "description": "The name of the row of the steps in the lanes command and readmodel." },
+                  "event": { "type": "string", "minLength": 1, "pattern": "\\S", "description": "The name of the row of the steps in the lane event." }
+                }
+              },
               "fields": {
                 "type": "object",
                 "description": "A node with a list of fields gives a data block with the name and the type of each field.",

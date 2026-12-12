@@ -95,6 +95,20 @@ describe.each(CASES)('req-mermaid-views: page with $fixture', (c) => {
     expect(detailsTitle()).toBe(c.flowTitle);
   });
 
+  it('shows the row labels and the node titles of an event model in the drawing', async () => {
+    renderApp(c.fixture, { edit: (p) => (p.diagrams.find((d: any) => d.type === 'eventmodeling').eventmodeling.rowLabels = { ui: 'Presentation', event: 'Domain' }) });
+    await pickInTree(c.flow);
+    const text = nodeDiagrams(buildIndex(fixtureModel(c.fixture)), c.flow)[0];
+    const shown = [...sections()[0].querySelectorAll('tspan')].map((el) => el.textContent);
+    expect(shown).toEqual(expect.arrayContaining(['Presentation', 'Command/Read Model', 'Domain', c.flowTitle]));
+    expect(shown).not.toContain('UI/Automation');
+    expect(shown).not.toContain('Events');
+    for (const name of Object.keys(text.titles)) expect(shown).not.toContain(name);
+    for (const title of Object.values(text.titles)) expect(shown).toContain(title);
+    // A box still opens its node.
+    expect(dataNode(sections()[0], c.flowBox)!.textContent).toContain(c.flowTitle);
+  });
+
   it('takes its colours from the theme tokens with the class of the diagram, so a switch of the theme needs no new drawing', async () => {
     renderApp(c.fixture);
     await pickInTree(c.owner);

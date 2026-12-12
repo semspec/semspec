@@ -33,6 +33,15 @@ function mark(root: HTMLElement, diagram: DiagramText, title: (id: string) => st
   }
 }
 
+// The titles of the boxes and the names of the rows. The value stays the same while the content stays the same, so the diagram draws once.
+function useNames(diagram: DiagramText) {
+  const key = JSON.stringify([diagram.titles ?? {}, diagram.rowLabels ?? {}]);
+  return useMemo(() => {
+    const [titles, rowLabels] = JSON.parse(key) as [DiagramText['titles'], DiagramText['rowLabels']];
+    return { titles, rowLabels };
+  }, [key]);
+}
+
 // The drawing of a diagram: the SVG of pele or its error. The canvas draws once and gives the result to the view.
 interface Drawing {
   prefix: string;
@@ -65,7 +74,8 @@ function DiagramFallback({ diagram, drawn }: { diagram: DiagramText; drawn: Draw
 // A free view shows only the SVG. The canvas shows the empty state, the error and the problems outside the moved part.
 export function DiagramView({ v, diagram, className, free, drawing }: { v: Viewer; diagram: DiagramText; className?: string; free?: boolean; drawing?: Drawing }) {
   const prefix = `d${useId().replace(/[^A-Za-z0-9]/g, '')}`;
-  const own = useMemo(() => (drawing ? null : draw(diagram.mermaid, prefix)), [diagram.mermaid, prefix, drawing]);
+  const names = useNames(diagram);
+  const own = useMemo(() => (drawing ? null : draw(diagram.mermaid, prefix, names)), [diagram.mermaid, names, prefix, drawing]);
   const drawn = drawing ? drawing.drawn : own!;
   const ref = useRef<HTMLDivElement>(null);
   const svg = 'svg' in drawn ? drawn.svg : null;
@@ -183,7 +193,8 @@ export function DiagramCanvas({ v, diagram }: { v: Viewer; diagram: DiagramText 
   // The lowest scale of a manual zoom. It is lower than the least scale when the fit needs that.
   const floor = useRef(MIN_SCALE);
   const prefix = `d${useId().replace(/[^A-Za-z0-9]/g, '')}`;
-  const drawn = useMemo(() => draw(diagram.mermaid, prefix), [diagram.mermaid, prefix]);
+  const names = useNames(diagram);
+  const drawn = useMemo(() => draw(diagram.mermaid, prefix, names), [diagram.mermaid, names, prefix]);
   const drawing = useMemo(() => ({ prefix, drawn }), [prefix, drawn]);
   // The pointers that are down, with their last positions. 2 pointers make a pinch.
   const pointers = useRef(new Map<number, Point>());

@@ -640,13 +640,20 @@ export interface StateDiagramMap {
 // A step is an object. The key `node` holds the id of its node. The optional key `data` holds example data.
 // `lanes` maps the kind of a node to a lane. A step whose node has a kind with no lane is a finding of the check.
 // A node with a list field `fields.list` gives a data block with the name (key `fields.name`) and the type (key `fields.type`) of each field.
+// `rowLabels` names the 3 rows of the drawing. `ui` is the row of the ui and processor steps, `command` the row of the command and
+// readmodel steps, and `event` the row of the event steps. A row with no name keeps the label of the renderer.
 export interface EventModelMap {
   steps: string;
   node: string;
   data?: string;
   lanes: Record<string, EventLane>;
   fields?: { list: string; name: string; type: string };
+  rowLabels?: RowLabels;
 }
+
+// The names of the 3 rows of an event model.
+export const ROW_KEYS = ['ui', 'command', 'event'] as const;
+export type RowLabels = { [K in (typeof ROW_KEYS)[number]]?: string };
 
 // A diagram of the profile. The kind `owner` owns the diagram. The key `state` or `eventmodeling` holds the map of the type.
 export interface DiagramSpec {
