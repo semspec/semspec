@@ -51,12 +51,12 @@ function reviewIndex(): Index {
 const diagramsOf = (index: Index) => index.model.nodes.flatMap((n) => nodeDiagrams(index, n.id));
 
 describe('req-model-view-example: the shop example', () => {
-  it('declares the commands, the queries, the events and the projections as plain data nodes with the shape of their data in fields', () => {
+  it('declares the commands, the queries, the events, the projections and the automations as plain data nodes with the shape of their data in fields', () => {
     const model = shopIndex('model').model;
     const of = (kind: string) => model.nodes.filter((n) => n.kind === kind);
-    for (const kind of ['domain-command', 'domain-query', 'domain-event', 'projection', 'ui-screen', 'user-flow', 'value-type', 'aggregate-root', 'lifecycle-state']) expect(of(kind).length, kind).toBeGreaterThan(0);
+    for (const kind of ['domain-command', 'domain-query', 'domain-event', 'projection', 'automation', 'ui-screen', 'user-flow', 'value-type', 'aggregate-root', 'lifecycle-state']) expect(of(kind).length, kind).toBeGreaterThan(0);
     // The profile gives each of them no role of its own: a kind is a name, a colour and a parent field.
-    expect(model.profile.kinds.map((k) => k.role).sort()).toEqual(['hierarchy', 'hierarchy', 'hierarchy', 'hierarchy', 'hierarchy', 'linked', 'linked', 'linked', 'linked']);
+    expect(model.profile.kinds.map((k) => k.role).sort()).toEqual(['hierarchy', 'hierarchy', 'hierarchy', 'hierarchy', 'hierarchy', 'linked', 'linked', 'linked', 'linked', 'linked']);
     // A command and an event hold a payload and metadata. A field has a name and a type.
     for (const n of [...of('domain-command'), ...of('domain-event')]) {
       for (const list of ['payloadFields', 'metaFields']) {
@@ -171,7 +171,8 @@ describe('req-model-view-example: the shop example', () => {
         const box = index.byId.get(id)!.title.replace(/[^A-Za-z0-9]+/g, '_');
         const data = `f_${id.replace(/-/g, '_')}`;
         expect(text, id).toContain(`readmodel ${box} [[${data}]]`);
-        expect(text, id).toContain(`data ${data} \`json\` {\n  "orderId": "vt-uuid"`);
+        const first = (index.byId.get(id)!.d.payloadFields as { fieldName: string; valueType: string }[])[0];
+        expect(text, id).toContain(`data ${data} \`json\` {\n  "${first.fieldName}": "${first.valueType}"`);
       }
     }
   });
@@ -228,12 +229,33 @@ describe('req-model-view-example: the second example', () => {
       const flows = diagramsOf(index).filter((d) => d.type === 'eventmodeling');
       expect(flows.length).toBeGreaterThan(0);
       for (const d of flows) {
-        expect(d.rowLabels, d.id).toEqual({ ui: 'Presentation', command: 'Application', event: 'Domain' });
+        expect(Object.keys(d.rowLabels).sort(), d.id).toEqual(['command', 'event', 'ui']);
+        expect(d.rowLabels.command, d.id).toBe('Application');
+        expect(d.rowLabels.event, d.id).toBe('Domain');
+        expect(d.rowLabels.ui, d.id).toMatch(/^Presentation/);
         expect(Object.keys(d.titles).length, d.id).toBeGreaterThan(0);
         for (const [name, title] of Object.entries(d.titles)) {
           expect(d.mermaid, name).toContain(` ${name}`);
           expect(title.length, name).toBeGreaterThan(0);
         }
+      }
+    }
+  });
+
+  it('lets each pair of steps of each event model follow a pattern of event modeling, from the lanes of the profile', () => {
+    // The pairs of lanes that follow each other in event modeling. A flow starts in the lane ui or the lane processor.
+    const allowed = new Set(['ui>command', 'processor>command', 'command>event', 'event>event', 'event>readmodel', 'readmodel>ui', 'readmodel>processor']);
+    const starts = new Set(['ui', 'processor']);
+    for (const index of [shopIndex('model'), reviewIndex()]) {
+      const diagram = index.profile.diagrams!.find((d) => d.type === 'eventmodeling')!;
+      const em = diagram.eventmodeling!;
+      const flows = index.model.nodes.filter((n) => n.kind === diagram.owner);
+      expect(flows.length).toBeGreaterThan(0);
+      for (const flow of flows) {
+        const lanes = (flow.d[em.steps] as Record<string, string>[]).map((s) => em.lanes[index.byId.get(s[em.node])!.kind]);
+        expect(lanes.every(Boolean), flow.id).toBe(true);
+        expect(starts.has(lanes[0]), `${flow.id} starts with ${lanes[0]}`).toBe(true);
+        for (let i = 1; i < lanes.length; i++) expect(allowed.has(`${lanes[i - 1]}>${lanes[i]}`), `${flow.id} step ${i + 1}: ${lanes[i - 1]} to ${lanes[i]}`).toBe(true);
       }
     }
   });
@@ -253,7 +275,7 @@ describe('req-model-view-example: the second example', () => {
     // The review example has a state diagram for its document class and an event model for its scenario.
     const review = reviewIndex();
     expect(diagramText(review, review.profile.diagrams![0], 'dc-report')!.mermaid).toContain('state n_sg_in_review {');
-    expect(diagramText(review, review.profile.diagrams![1], 'sc-first-review')!.mermaid).toContain('tf 05 command Approve');
+    expect(diagramText(review, review.profile.diagrams![1], 'sc-first-review')!.mermaid).toContain('tf 06 command Approve');
   });
 });
 

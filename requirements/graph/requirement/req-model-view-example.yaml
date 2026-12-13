@@ -11,12 +11,12 @@ area:
   - app
 acceptance:
   - id: data-nodes
-    text: "The commands, the queries, the events and the projections of the example are plain data nodes of kinds that the profile declares. Their fields give the shape of their data."
+    text: "The commands, the queries, the events, the projections and the automations of the example are plain data nodes of kinds that the profile declares. Their fields give the shape of their data."
     status: verified
     tests:
       - type: unit
         file: test/model-examples.test.ts
-        name: declares the commands, the queries, the events and the projections as plain data nodes with the shape of their data in fields
+        name: declares the commands, the queries, the events, the projections and the automations as plain data nodes with the shape of their data in fields
       - type: unit
         file: test/model-examples.test.ts
         name: writes a data block for each projection step of the event model, from the same field list as the commands and the events
@@ -73,12 +73,19 @@ acceptance:
         file: test/model-examples.test.ts
         name: fixes no word of either example in the source code under packages
   - id: row-names
-    text: "The event model of each example names its 3 rows Presentation, Application and Domain, and shows the title of each node in its box."
+    text: "The event model of each example names its 3 rows, for example Presentation, Application and Domain, and shows the title of each node in its box."
     status: verified
     tests:
       - type: unit
         file: test/model-examples.test.ts
         name: names the rows of the event model of each example and draws the title of each node in its box
+  - id: patterns
+    text: "Each event model of the examples follows the patterns of event modeling. A screen or an automation leads to a command, a command leads to an event, an event leads to another event or a projection, and a projection leads to a screen or an automation."
+    status: verified
+    tests:
+      - type: unit
+        file: test/model-examples.test.ts
+        name: lets each pair of steps of each event model follow a pattern of event modeling, from the lanes of the profile
   - id: guide
     text: "A guide page shows how to compose a model view from these parts, with both examples."
     status: verified

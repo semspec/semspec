@@ -22,7 +22,7 @@ Semspec has no code for any term of a domain model. A command, a query and an ev
 
 | Part | What it does in the model | Page |
 | --- | --- | --- |
-| Kinds | Each kind of node has a name, a colour and a role. An aggregate, a state, a command, an event, a query, a projection, a screen, a flow and a type are kinds of the example. | [Profile](../reference/profile.md) |
+| Kinds | Each kind of node has a name, a colour and a role. An aggregate, a state, a command, an event, a query, a projection, a screen, an automation, a flow and a type are kinds of the example. | [Profile](../reference/profile.md) |
 | Parent fields | A state, a command and an event name their owner in a parent field. The owner is the nearest node above them of a kind. | [Rules](rules.md#the-owner) |
 | Refs with edge properties | A state holds a list of transitions. Each item names the target state, and its edge property names the event that drives the transition. | [Edges](../concept/edges.md) |
 | Rules | The rule types check the state machine, the payloads and the types. | [Rules](rules.md) |
@@ -51,7 +51,7 @@ semspec check --workspace examples/domain-model/workspace.yaml --strict
 
 ### The kinds and the parent fields
 
-The model profile has 9 kinds. An aggregate owns a state machine. A state, a command and an event name their aggregate in the parent field `ofAggregate`.
+The model profile has 10 kinds. An aggregate owns a state machine. A state, a command and an event name their aggregate in the parent field `ofAggregate`.
 
 ```yaml
 kinds:
@@ -61,7 +61,7 @@ kinds:
   - { id: domain-event, label: Event, role: hierarchy, parents: [[ofAggregate]], ... }
 ```
 
-A query, a projection, a screen and a type have no owner. A flow holds ordered steps. The kinds with an owner have `placedUnder: aggregate-root`, and the gate `unplaced` fails the check for a state, a command or an event with no owner link.
+A query, a projection, a screen, an automation and a type have no owner. A flow holds ordered steps. The kinds with an owner have `placedUnder: aggregate-root`, and the gate `unplaced` fails the check for a state, a command or an event with no owner link.
 
 A query holds typed input fields in `payloadFields`. A projection holds the fields of its data in `payloadFields` too, so the event model draws the data block of a projection with the same field list as for a command and an event.
 
@@ -160,7 +160,9 @@ The nested state `Picking` has no start mark. A transition enters it from outsid
 
 ### The flow and its event model
 
-A flow node holds a list of steps. A step names a screen, a command, an event or a projection, and it can hold example data. The profile maps each kind to a lane.
+A flow node holds a list of steps. A step names a screen, an automation, a command, an event or a projection, and it can hold example data. The profile maps each kind to a lane of the event model: `ui`, `processor`, `command`, `event` or `readmodel`.
+
+Each pair of steps that follow each other follows a pattern of event modeling. A screen or an automation leads to a command. A command leads to an event. An event leads to another event or to a projection. A projection leads to a screen or an automation. A flow starts with a screen or an automation.
 
 ```yaml
 - id: flow-ship-order
@@ -169,6 +171,8 @@ A flow node holds a list of steps. A step names a screen, a command, an event or
     - { stepNode: scr-packing-list }
     - { stepNode: cmd-pack-items }
     - { stepNode: ev-items-packed }
+    - { stepNode: proj-orders-to-ship }
+    - { stepNode: scr-shipping-desk }
     - stepNode: cmd-ship-order
       sampleData: { orderId: "5b1c0e2a-0000-4000-8000-000000000001", trackingCode: "TRK-0042" }
     - { stepNode: ev-order-shipped }
@@ -180,16 +184,22 @@ eventmodeling
 tf 01 ui Packing_list
 tf 02 command Pack_items [[f_cmd_pack_items]]
 tf 03 event Items_packed [[f_ev_items_packed]]
-tf 04 command Ship_order [[d_04]]
-tf 05 event Order_shipped [[f_ev_order_shipped]]
-tf 06 readmodel Order_status [[f_proj_order_status]]
+tf 04 readmodel Orders_to_ship [[f_proj_orders_to_ship]]
+tf 05 ui Shipping_desk
+tf 06 command Ship_order [[d_06]]
+tf 07 event Order_shipped [[f_ev_order_shipped]]
+tf 08 readmodel Order_status [[f_proj_order_status]]
 data f_cmd_pack_items `json` {
   "orderId": "vt-uuid"
 }
 data f_ev_items_packed `json` {
   "orderId": "vt-uuid"
 }
-data d_04 `json` {
+data f_proj_orders_to_ship `json` {
+  "orderId": "vt-uuid",
+  "total": "vt-money"
+}
+data d_06 `json` {
   "orderId": "5b1c0e2a-0000-4000-8000-000000000001",
   "trackingCode": "TRK-0042"
 }
@@ -204,7 +214,7 @@ data f_proj_order_status `json` {
 }
 ```
 
-The map of the event model has `rowLabels: { ui: Presentation, command: Application, event: Domain }`. The page names the 3 rows Presentation, Application and Domain, and shows the title of each node in its box.
+The map of the event model has `rowLabels: { ui: Presentation, command: Application, event: Domain }`. The page names the 3 rows Presentation, Application and Domain, and shows the title of each node in its box. The automations are in the Presentation row, because pele puts them in the row of the screens.
 
 A step with example data shows that data. A step with no example data shows the name and the type of each field of its node.
 
@@ -256,6 +266,7 @@ The folder [`examples/document-review`](../../examples/document-review/) models 
 | An aggregate with states | A document class with stages |
 | A command | An action |
 | An event | A record |
+| A projection | A review queue |
 | `leadsTo` with the property `drivenBy` | `movesTo` with the property `byAction` |
 | `initial` and `final` | `isOpening` and `isClosing` |
 | A flow with steps | A scenario with beats |

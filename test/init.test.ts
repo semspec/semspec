@@ -143,7 +143,7 @@ describe('semspec init', () => {
     const written = filesUnder(dir);
     // Every file of the example, and the schemas of both profiles.
     const schemas = written.filter((f) => f.includes('/schemas/'));
-    expect(schemas.filter((f) => f.startsWith('model/')).length).toBe(9);
+    expect(schemas.filter((f) => f.startsWith('model/')).length).toBe(10);
     expect(schemas.filter((f) => f.startsWith('requirements/')).length).toBe(3);
     expect(written.filter((f) => !f.includes('/schemas/'))).toEqual(filesUnder(example));
     for (const f of filesUnder(example)) {

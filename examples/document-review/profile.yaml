@@ -16,6 +16,7 @@ kinds:
   - { id: review-action, label: Action, plural: actions, prefix: act-, role: hierarchy, placedUnder: doc-class, parents: [[ofDocClass]], color: { light: "#5f3dc4", dark: "#b197fc" }, chips: [] }
   - { id: review-record, label: Record, plural: records, prefix: rec-, role: hierarchy, placedUnder: doc-class, shape: stadium, parents: [[ofDocClass]], color: { light: "#e8590c", dark: "#ffa94d" }, chips: [] }
   - { id: reviewer-screen, label: Reviewer screen, plural: reviewer screens, prefix: rv-, role: linked, shape: parallelogram, color: { light: "#0b7285", dark: "#66d9e8" }, chips: [] }
+  - { id: review-queue, label: Review queue, plural: review queues, prefix: rq-, role: linked, shape: cylinder, color: { light: "#e67700", dark: "#ffd43b" }, chips: [] }
   - { id: review-scenario, label: Scenario, plural: scenarios, prefix: sc-, role: hierarchy, shape: hexagon, color: { light: "#c2255c", dark: "#f783ac" }, chips: [] }
   - { id: data-shape, label: Data shape, plural: data shapes, prefix: sh-, role: linked, shape: box, color: { light: "#495057", dark: "#adb5bd" }, chips: [] }
 edges:
@@ -93,6 +94,12 @@ rules:
     field: carriedSlots
     key: shapeRef
     targetKind: data-shape
+  - id: queue-slot-shape
+    type: target-kind
+    select: { kind: review-queue }
+    field: carriedSlots
+    key: shapeRef
+    targetKind: data-shape
   - id: member-shape
     type: target-kind
     select: { kind: data-shape }
@@ -118,7 +125,7 @@ diagrams:
       steps: beats
       node: beatNode
       data: exampleBody
-      lanes: { reviewer-screen: ui, review-action: command, review-record: event }
+      lanes: { reviewer-screen: ui, review-action: command, review-record: event, review-queue: readmodel }
       fields: { list: carriedSlots, name: slotName, type: shapeRef }
       rowLabels: { ui: Presentation, command: Application, event: Domain }
 gates:
@@ -135,6 +142,7 @@ gates:
     - record-matches-action
     - action-slot-shape
     - record-slot-shape
+    - queue-slot-shape
     - member-shape
     - shape-form
 facets: { groupKind: doc-class, groupLabel: Document class }

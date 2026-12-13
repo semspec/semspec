@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- { id: auto-payment-processor, kind: automation, title: Payment processor, summary: "The shop reads each open order and sends the command to capture its payment.", showsModel: [proj-open-orders], sendsCommand: [cmd-capture-payment] }
+- { id: auto-mark-paid, kind: automation, title: Mark paid, summary: "The shop reads each captured payment and sends the command to mark its order paid.", showsModel: [proj-captured-payments], sendsCommand: [cmd-mark-paid] }

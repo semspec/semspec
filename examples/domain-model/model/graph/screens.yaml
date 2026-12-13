@@ -2,4 +2,5 @@
 # Copyright 2026 The Semspec Authors
 - { id: scr-cart, kind: ui-screen, title: Cart, summary: "The customer reviews the lines and places the order.", sendsCommand: [cmd-place-order] }
 - { id: scr-order-status, kind: ui-screen, title: Order status page, showsModel: [proj-order-status], sendsCommand: [cmd-cancel-order] }
-- { id: scr-packing-list, kind: ui-screen, title: Packing list, showsModel: [proj-open-orders], sendsCommand: [cmd-pack-items, cmd-ship-order] }
+- { id: scr-packing-list, kind: ui-screen, title: Packing list, showsModel: [proj-open-orders], sendsCommand: [cmd-pack-items] }
+- { id: scr-shipping-desk, kind: ui-screen, title: Shipping desk, summary: "The shipper sees the packed orders and ships them.", showsModel: [proj-orders-to-ship], sendsCommand: [cmd-ship-order] }

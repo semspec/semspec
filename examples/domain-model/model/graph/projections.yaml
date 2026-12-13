@@ -16,3 +16,18 @@
     - { fieldName: orderId, valueType: vt-uuid }
     - { fieldName: status, valueType: vt-text }
     - { fieldName: total, valueType: vt-money }
+- id: proj-orders-to-ship
+  kind: projection
+  title: Orders to ship
+  projectsFrom: [ev-items-packed, ev-order-shipped, ev-order-cancelled]
+  payloadFields:
+    - { fieldName: orderId, valueType: vt-uuid }
+    - { fieldName: total, valueType: vt-money }
+- id: proj-captured-payments
+  kind: projection
+  title: Captured payments
+  projectsFrom: [ev-payment-captured]
+  payloadFields:
+    - { fieldName: paymentId, valueType: vt-uuid }
+    - { fieldName: orderId, valueType: vt-uuid }
+    - { fieldName: amount, valueType: vt-money }

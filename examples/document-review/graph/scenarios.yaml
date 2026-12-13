@@ -9,6 +9,7 @@
     - beatNode: act-submit
       exampleBody: { docId: "2026-0042", author: "p-017" }
     - { beatNode: rec-submitted }
+    - { beatNode: rq-awaiting-review }
     - { beatNode: rv-review-desk }
     - beatNode: act-approve
       exampleBody: { docId: "2026-0042", reviewer: "p-002" }
