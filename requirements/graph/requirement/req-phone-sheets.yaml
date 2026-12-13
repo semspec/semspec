@@ -37,3 +37,10 @@ acceptance:
       - type: unit
         file: test/app/phone.test.tsx
         name: closes a sheet with a tap outside it
+  - id: close-backdrop
+    text: "When a sheet closes, its backdrop fades out once and stays clear until the sheet is gone. The tint and the blur do not come back."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/phone.test.tsx
+        name: keeps the backdrop clear after its fade-out when a sheet closes

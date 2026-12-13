@@ -76,6 +76,18 @@ describe('the sheets on a phone', () => {
     await waitFor(() => expect(treeSheet()).toBeNull());
   });
 
+  // The backdrop fades out faster than the sheet slides out. Without the forwards fill mode, the
+  // backdrop goes back to its tint and blur at the end of its fade, until the sheet is gone.
+  it('keeps the backdrop clear after its fade-out when a sheet closes', async () => {
+    renderApp('product', { phone: true });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Open the tree' }));
+    await screen.findByTestId('tree-sheet');
+    const overlay = document.querySelector('[data-slot="sheet-overlay"]') as HTMLElement;
+    const classes = overlay.className.split(/\s+/);
+    expect(classes).toContain('data-closed:fade-out-0');
+    expect(classes).toContain('data-closed:fill-mode-forwards');
+  });
+
   it('closes an open sheet when the viewport grows to the desktop layout', async () => {
     const { setPhone } = await import('./setup');
     renderApp('product', { phone: true });
