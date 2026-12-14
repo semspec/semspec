@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- key: rq-awaiting-review
+  type: review-queue
+  label: Reports to review
+  about: "The reports that wait for a reviewer."
+  carriedSlots:
+    - { slotName: docId, shapeRef: sh-doc-id }
+    - { slotName: author, shapeRef: sh-person-id }

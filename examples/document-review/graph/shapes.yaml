@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- { key: sh-doc-id, type: data-shape, label: Document number, valueForm: "text, year, a dash and 4 digits", standardName: "Report numbering scheme (extension)" }
+- { key: sh-person-id, type: data-shape, label: Person id, valueForm: "text, the letter p, a dash and 3 digits" }
+- { key: sh-timestamp, type: data-shape, label: Timestamp, valueForm: "text, date and time with offset", standardName: RFC 3339 }
+- { key: sh-note, type: data-shape, label: Note, valueForm: "text, up to 2000 characters" }
+- { key: sh-verdict, type: data-shape, label: Verdict, valueForm: "code list: approve, return" }
+- key: sh-thread
+  type: data-shape
+  label: Comment thread
+  memberSlots:
+    - { slotName: author, shapeRef: sh-person-id }
+    - { slotName: text, shapeRef: sh-note }
+    - { slotName: openedAt, shapeRef: sh-timestamp }

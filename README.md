@@ -38,6 +38,7 @@ The install builds the tool. The lockfile keeps the commit. It needs Node 22.23.
 - `packages/cli`: the command line tool.
 - `schema`: the JSON Schemas of the graph, the profile and the workspace file.
 - `fixtures`: the test graphs and profiles.
+- `examples`: 2 example domain models, a shop workspace and a document review.
 - `requirements`: the requirements of Semspec, as a Semspec graph.
 - `docs`: the documentation, 1 Markdown page for each topic.
 - `site`: the web site semspec.dev.

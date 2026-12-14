@@ -4,7 +4,9 @@
 // tree below a node, the neighbours of a node, the impact of a node, the gaps of a scope, and the check of a new node.
 // Each answer is plain data. A list that exceeds the limit is cut, and `truncated` says by how much.
 import { nodeLinks } from './external-links.js';
-import { deliverableFindings, type DeliverableFinding } from './deliverables.js';
+import { deliverableFindings, isSkipped, type DeliverableFinding } from './deliverables.js';
+import { diagramFindings, nodeDiagrams, stepFindingDetail, type DiagramFinding } from './diagrams.js';
+import { ruleFindings, type RuleFinding } from './rules.js';
 import { computeScope, statusOf } from './explore.js';
 import { buildModel, buildIndex } from './model.js';
 import { allLinkFields, parentFields, refsOf } from './profile.js';
@@ -160,6 +162,12 @@ export function nodeDetail(graphs: GraphIndex[], graphId: string | undefined, id
     label: c.label,
     ...(graphs.find((x) => x.id === c.graph)?.index.byId.get(c.s) ? { title: graphs.find((x) => x.id === c.graph)!.index.byId.get(c.s)!.title } : {}),
   }));
+  // The Mermaid diagrams that the kind of the node owns. The page, the spec command and this tool use the same text.
+  // The list of diagrams and the problems of each diagram are capped like the other lists. Each diagram has its own key for the omitted problems.
+  const diagrams = cap(nodeDiagrams(index, id), limit, 'diagrams', truncated).map((d) => {
+    const problems = cap(d.problems, limit, `diagrams.${d.id}.problems`, truncated);
+    return { id: d.id, label: d.label, type: d.type, mermaid: d.mermaid, ...(problems.length ? { problems } : {}) };
+  });
   const parents = cap(n.up.map((u) => index.byId.get(u)).filter((x): x is VNode => !!x), limit, 'parents', truncated).map(brief);
   const result = {
     graph: g.id,
@@ -180,6 +188,7 @@ export function nodeDetail(graphs: GraphIndex[], graphId: string | undefined, id
     ...(n.signoff ? { signoff: n.signoff } : {}),
     crossLinks: crossOut,
     usedBy,
+    ...(diagrams.length ? { diagrams } : {}),
   };
   return withTruncated(result, truncated);
 }
@@ -508,6 +517,10 @@ export interface DeliverableReport {
   // The nodes of a kind with deliverables that the report looked at.
   nodes: number;
   findings: DeliverableFinding[];
+  // The findings of the rules of the profile for the nodes of the report. The key is missing when there is no finding.
+  rules?: (RuleFinding & { graph: string })[];
+  // The steps of the event models that cannot be drawn, for the nodes of the report. The key is missing when there is no such step.
+  steps?: (DiagramFinding & { graph: string })[];
 }
 
 export interface DeliverableOptions {
@@ -524,6 +537,8 @@ export function deliverableReport(input: Model | GraphIndex[], options: Delivera
   const graphs = Array.isArray(input) ? input : [{ id: 'graph', label: input.profile.project, index: buildIndex(input) }];
   const chosen = options.graph !== undefined || options.scope !== undefined ? [graphById(graphs, options.graph)] : graphs;
   const findings: DeliverableFinding[] = [];
+  const rules: (RuleFinding & { graph: string })[] = [];
+  const steps: (DiagramFinding & { graph: string })[] = [];
   let nodes = 0;
   for (const g of chosen) {
     if (options.scope !== undefined) nodeById(g, options.scope);
@@ -531,11 +546,21 @@ export function deliverableReport(input: Model | GraphIndex[], options: Delivera
     const specs = g.index.profile.deliverables ?? {};
     nodes += ids.filter((id) => {
       const kind = g.index.byId.get(id)?.kind;
-      return kind !== undefined && specs[kind] !== undefined && (!options.kinds?.length || options.kinds.includes(kind));
+      const node = g.index.byId.get(id);
+      return kind !== undefined && specs[kind] !== undefined && !isSkipped(specs[kind], node!.lifecycle) && (!options.kinds?.length || options.kinds.includes(kind));
     }).length;
     findings.push(...deliverableFindings(g.index, g.id, ids, options.kinds));
+    const inReport = new Set(ids);
+    for (const f of ruleFindings(g.index.model)) {
+      const kind = g.index.byId.get(f.node)?.kind;
+      if (inReport.has(f.node) && (!options.kinds?.length || (kind !== undefined && options.kinds.includes(kind)))) rules.push({ graph: g.id, ...f });
+    }
+    for (const f of diagramFindings(g.index)) {
+      const kind = g.index.byId.get(f.node)?.kind;
+      if (inReport.has(f.node) && (!options.kinds?.length || (kind !== undefined && options.kinds.includes(kind)))) steps.push({ graph: g.id, ...f });
+    }
   }
-  return { nodes, findings };
+  return { nodes, findings, ...(rules.length ? { rules } : {}), ...(steps.length ? { steps } : {}) };
 }
 
 // ---------- validate ----------
@@ -589,6 +614,31 @@ export function validateNode(graph: Graph, profile: Profile, node: Record<string
   }
   const superseded = profile.supersededBy ? node[profile.supersededBy] : undefined;
   if (typeof superseded === 'string' && !known.has(superseded)) warnings.push(`${name} has the field "${profile.supersededBy}" with the unknown node "${superseded}". The explorer skips the link.`);
+  // A rule finding that the new node adds. A rule in `gates.fail` gives an error, any other rule a warning.
+  if (profile.rules?.length) {
+    try {
+      const fail = new Set(profile.gates?.fail ?? []);
+      const have = ruleFindings(buildModel(graph, profile));
+      const now = ruleFindings(buildModel(grown, profile));
+      const fresh = added(now.map((f) => f.message), have.map((f) => f.message));
+      for (const f of now.filter((x) => fresh.includes(x.message))) (fail.has(f.rule) ? errors : warnings).push(f.message);
+    } catch {
+      // A graph that has no model gives no rule finding. The other checks report its errors.
+    }
+  }
+  // A step of an event model that the new node adds. The gate `bad-step` in `gates.fail` makes it an error, else it is a warning.
+  if (profile.diagrams?.some((d) => d.type === 'eventmodeling')) {
+    try {
+      const fail = new Set(profile.gates?.fail ?? []);
+      const key = (f: DiagramFinding) => `${f.node}\u0000${stepFindingDetail(f)}`;
+      const have = diagramFindings(buildIndex(buildModel(graph, profile)));
+      const now = diagramFindings(buildIndex(buildModel(grown, profile)));
+      const fresh = added(now.map(key), have.map(key));
+      for (const f of now.filter((x) => fresh.includes(key(x)))) (fail.has('bad-step') ? errors : warnings).push(f.message);
+    } catch {
+      // A graph that has no model gives no step finding. The other checks report its errors.
+    }
+  }
   const value = profile.status ? node[profile.status.field] : undefined;
   if (profile.status && value !== undefined && !profile.status.values.some((v) => v.value === value)) {
     warnings.push(`${name} has the field "${profile.status.field}" with the value ${JSON.stringify(value)}, which is not a status value. The values are: ${profile.status.values.map((v) => v.value).join(', ')}.`);

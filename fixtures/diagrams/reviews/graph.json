@@ -1,0 +1,20 @@
+{
+  "nodes": [
+    { "id": "wf-review", "kind": "workflow", "name": "Review of a paper", "summary": "A paper goes through 3 stages." },
+    { "id": "ev-submitted", "kind": "occurrence", "name": "Paper submitted" },
+    { "id": "st-draft", "kind": "stage", "name": "Draft", "workflow": ["wf-review"], "entry": "yes", "next": [{ "stage": "st-review", "trigger": "ev-submitted", "days": 2 }] },
+    { "id": "st-review", "kind": "stage", "name": "In review", "workflow": ["wf-review"], "next": [{ "stage": "st-draft", "trigger": "changes requested" }, { "stage": "st-done", "trigger": "accepted" }] },
+    { "id": "st-done", "kind": "stage", "name": "Accepted", "workflow": ["wf-review"], "exit": "yes" },
+    { "id": "sc-submit", "kind": "scenario", "name": "Submit a paper", "timeline": [
+      { "item": "mk-form" },
+      { "item": "rq-submit", "payload": { "title": "On moss", "pages": 12 } },
+      { "item": "ev-submitted" },
+      { "item": "rp-queue" },
+      { "item": "jb-notify" }
+    ] },
+    { "id": "mk-form", "kind": "mockup", "name": "Submission form" },
+    { "id": "rq-submit", "kind": "request", "name": "Submit paper", "inputs": [{ "label": "title", "kind": "string" }, { "label": "pages", "kind": "integer" }] },
+    { "id": "rp-queue", "kind": "report", "name": "Review queue" },
+    { "id": "jb-notify", "kind": "job", "name": "Notify the editor" }
+  ]
+}

@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- key: act-submit
+  type: review-action
+  label: Submit
+  ofDocClass: [dc-report]
+  carriedSlots:
+    - { slotName: docId, shapeRef: sh-doc-id }
+    - { slotName: author, shapeRef: sh-person-id }
+- key: act-open-thread
+  type: review-action
+  label: Open thread
+  ofDocClass: [dc-report]
+  carriedSlots:
+    - { slotName: docId, shapeRef: sh-doc-id }
+    - { slotName: thread, shapeRef: sh-thread }
+- key: act-close-thread
+  type: review-action
+  label: Close thread
+  ofDocClass: [dc-report]
+  carriedSlots:
+    - { slotName: docId, shapeRef: sh-doc-id }
+- key: act-approve
+  type: review-action
+  label: Approve
+  ofDocClass: [dc-report]
+  carriedSlots:
+    - { slotName: docId, shapeRef: sh-doc-id }
+    - { slotName: reviewer, shapeRef: sh-person-id }
+- key: act-request-changes
+  type: review-action
+  label: Request changes
+  ofDocClass: [dc-report]
+  carriedSlots:
+    - { slotName: docId, shapeRef: sh-doc-id }
+    - { slotName: summary, shapeRef: sh-note }
+- key: act-resubmit
+  type: review-action
+  label: Resubmit
+  ofDocClass: [dc-report]
+  carriedSlots:
+    - { slotName: docId, shapeRef: sh-doc-id }
+- key: act-withdraw
+  type: review-action
+  label: Withdraw
+  ofDocClass: [dc-report]
+  carriedSlots:
+    - { slotName: docId, shapeRef: sh-doc-id }
+    - { slotName: reason, shapeRef: sh-note }

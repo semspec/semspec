@@ -44,6 +44,9 @@ export const SPEC_PRESET_OPTIONS = [
   'self',
   'vocabulary',
 ] as const;
+// A section with `shape=diagram` holds the Mermaid text of the diagram `diagram` for the node `node`, in a fenced block. It takes no other option than `graph`.
+// The names `diagram` and `node` mean this only in such a section. In any other section they are field filters of the profile, if it has them.
+export const SPEC_DIAGRAM_OPTIONS = ['shape', 'graph', 'diagram', 'node'] as const;
 export const SPEC_OPTIONS = ['use', ...SPEC_PRESET_OPTIONS] as const;
 
 // The options of a node marker.

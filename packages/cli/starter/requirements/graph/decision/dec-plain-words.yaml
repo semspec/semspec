@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../schemas/decision.schema.json
+id: dec-plain-words
+kind: decision
+title: The first search matches plain words
+state: draft
+statement: The first version of the search matches whole words and ignores case. It does not match parts of a word.
+rationale: Whole words are simple to build and to explain. A later requirement can add a match of word parts.
+governs:
+  - req-search-words

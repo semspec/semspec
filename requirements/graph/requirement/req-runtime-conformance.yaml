@@ -18,7 +18,7 @@ acceptance:
     text: "A step that applies an event on an aggregate that the model does not link to the event by the emits relation is a violation."
     status: open
   - id: state-machine
-    text: "A state machine is a node of the graph with states and transitions, linked to its aggregate. A step that makes a transition that the state machine does not allow is a violation, for example achieved while archived."
+    text: "A state machine is the state nodes and the transitions that a state diagram of req-state-diagram declares. A step that makes a transition that the state machine does not allow is a violation, for example achieved while archived."
     status: open
   - id: code-subset
     text: "The state machine is a declaration, and Semspec never derives it from the code. The check reports a transition in the code of the aggregate that the state machine does not declare."

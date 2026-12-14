@@ -120,11 +120,89 @@ export interface StatusSpec {
 //   missing-deliverable: a node that misses a deliverable that the profile states for its kind.
 //   outdated-signoff: a sign-off whose fingerprint differs from the fingerprint of its node.
 //   no-signoff: a node of a kind that takes a sign-off and has none.
-export const GATE_KINDS = ['bad-status', 'no-check', 'no-source', 'unplaced', 'unresolved-link', 'broken-cross-link', 'missing-deliverable', 'outdated-signoff', 'no-signoff'] as const;
+//   bad-step: a step of an event model that names a node that is not in the graph, or a node whose kind has no lane.
+export const GATE_KINDS = ['bad-status', 'no-check', 'no-source', 'unplaced', 'unresolved-link', 'broken-cross-link', 'missing-deliverable', 'outdated-signoff', 'no-signoff', 'bad-step'] as const;
 export type GateKind = (typeof GATE_KINDS)[number];
+// `fail` lists the built-in gate kinds and the ids of the rules of the profile (see `Rule`).
 export interface GateSpec {
-  fail?: GateKind[];
+  fail?: string[];
 }
+
+// The rules of the profile. A rule checks a part of the model with 1 generic rule type. The rule types know no
+// term of a project: a rule names the kinds, the edges, the fields and the properties.
+// The selector `select` picks the nodes that a rule checks. See rules.ts.
+export type RuleValue = string | number | boolean;
+// A node holds the value in the field, as text or in a list.
+export interface RuleField {
+  name: string;
+  value: RuleValue;
+}
+export interface RuleSelect {
+  kind: string;
+  field?: RuleField;
+  lifecycle?: string;
+  // The kind of the owner node. A node with no owner of this kind is not selected.
+  owner?: string;
+}
+export interface RuleBase {
+  // The id is unique. It is a gate kind of `gates.fail`.
+  id: string;
+  select: RuleSelect;
+  // Text that ends the message of each finding.
+  message?: string;
+}
+// The number of selected nodes below each owner node is in a range. `select.owner` is required.
+export interface CountRule extends RuleBase {
+  type: 'count';
+  min?: number;
+  max?: number;
+  exactly?: number;
+  // Counts only the nodes that hold this value.
+  where?: RuleField;
+}
+// Each selected node is reachable from a start node of the same owner along the edges. `select.owner` is required.
+export interface ReachableRule extends RuleBase {
+  type: 'reachable';
+  start: RuleField;
+  edges: string[];
+}
+// A selected node has no outgoing edge of these kinds.
+export interface NoOutRule extends RuleBase {
+  type: 'no-out';
+  edges: string[];
+  where?: RuleField;
+}
+// The 2 nodes of each edge of the kind, and the node that an edge property names, have the same owner. `select.owner` is required.
+export interface SameOwnerRule extends RuleBase {
+  type: 'same-owner';
+  edge: string;
+  property?: string;
+}
+// The 2 nodes of each edge of the kind hold the same entries in the field.
+export interface EqualRule extends RuleBase {
+  type: 'equal';
+  edge: string;
+  field: string;
+  // The key that identifies an entry that is an object.
+  key?: string;
+}
+// A selected node holds exactly 1 of the fields.
+export interface OneOfRule extends RuleBase {
+  type: 'one-of';
+  fields: string[];
+}
+// Each entry of the field, or the value of the property of each edge of the kind, names a node of the kind `targetKind`.
+export interface TargetKindRule extends RuleBase {
+  type: 'target-kind';
+  targetKind: string;
+  field?: string;
+  // The key of the node id in an entry that is an object. The default is `id`.
+  key?: string;
+  edge?: string;
+  property?: string;
+}
+export const RULE_TYPES = ['count', 'reachable', 'no-out', 'same-owner', 'equal', 'one-of', 'target-kind'] as const;
+export type Rule = CountRule | ReachableRule | NoOutRule | SameOwnerRule | EqualRule | OneOfRule | TargetKindRule;
 
 // What a task on a node of 1 kind must deliver. Every part is optional.
 //   parts: the node has at least `min` parts.
@@ -133,6 +211,7 @@ export interface GateSpec {
 //   fields: these node fields have a value.
 //   links: for each edge or cross link field, the node has at least `min` links. `direction` is `out` (the default) or `in`.
 //   provenance: the node has the marker and the source that the profile provenance names.
+// `skip` is not a deliverable. It lists lifecycle states: a node of the kind in one of these states has no deliverable to meet.
 export const DELIVERABLE_KEYS = ['parts', 'checks', 'status', 'fields', 'links', 'provenance'] as const;
 export type DeliverableKey = (typeof DELIVERABLE_KEYS)[number];
 export interface DeliverableSpec {
@@ -142,6 +221,7 @@ export interface DeliverableSpec {
   fields?: string[];
   links?: Record<string, { min: number; direction?: 'out' | 'in' }>;
   provenance?: boolean;
+  skip?: string[];
 }
 
 export type StatusTone = 'good' | 'warn' | 'bad';
@@ -535,6 +615,56 @@ export interface SpecSpec {
   presets?: Record<string, Record<string, string | number | boolean | (string | number)[]>>;
 }
 
+// The Mermaid diagram types that a profile can declare.
+export const DIAGRAM_TYPES = ['state', 'eventmodeling'] as const;
+export type DiagramType = (typeof DIAGRAM_TYPES)[number];
+
+// The lanes of an event model. A step is drawn in the lane of its node.
+export const EVENT_LANES = ['ui', 'command', 'event', 'readmodel', 'processor'] as const;
+export type EventLane = (typeof EVENT_LANES)[number];
+
+// The map of a state diagram. The states are the nodes of `kind` below the owner (along the parent fields).
+// A transition is an edge of the name `edge` between 2 states. The edge property `label` is its label.
+// A state with a true value in the field `start` gets a start arrow. A true value in `end` gives an end mark.
+// The field `parent` of a state names its parent state. A diagram with no `parent` is flat.
+export interface StateDiagramMap {
+  kind: string;
+  edge: string;
+  label: string;
+  start: string;
+  end: string;
+  parent?: string;
+}
+
+// The map of an event model. The owner is the flow node. The list field `steps` of the owner holds the steps in time order.
+// A step is an object. The key `node` holds the id of its node. The optional key `data` holds example data.
+// `lanes` maps the kind of a node to a lane. A step whose node has a kind with no lane is a finding of the check.
+// A node with a list field `fields.list` gives a data block with the name (key `fields.name`) and the type (key `fields.type`) of each field.
+// `rowLabels` names the 3 rows of the drawing. `ui` is the row of the ui and processor steps, `command` the row of the command and
+// readmodel steps, and `event` the row of the event steps. A row with no name keeps the label of the renderer.
+export interface EventModelMap {
+  steps: string;
+  node: string;
+  data?: string;
+  lanes: Record<string, EventLane>;
+  fields?: { list: string; name: string; type: string };
+  rowLabels?: RowLabels;
+}
+
+// The names of the 3 rows of an event model.
+export const ROW_KEYS = ['ui', 'command', 'event'] as const;
+export type RowLabels = { [K in (typeof ROW_KEYS)[number]]?: string };
+
+// A diagram of the profile. The kind `owner` owns the diagram. The key `state` or `eventmodeling` holds the map of the type.
+export interface DiagramSpec {
+  id: string;
+  label: string;
+  type: DiagramType;
+  owner: string;
+  state?: StateDiagramMap;
+  eventmodeling?: EventModelMap;
+}
+
 export interface Profile {
   // The name of the project, shown as secondary text.
   project: string;
@@ -584,6 +714,8 @@ export interface Profile {
   search?: SearchSpec;
   // The gates of the check command. See `GateSpec`.
   gates?: GateSpec;
+  // The rules that check the model. See `Rule`.
+  rules?: Rule[];
   // The settings of the spec command. See `SpecSpec`.
   spec?: SpecSpec;
   // What a task on a node of a kind must deliver, by kind id. See `DeliverableSpec`.
@@ -599,6 +731,8 @@ export interface Profile {
   decisions?: DecisionsSpec;
   // The sign-off of a node by a person. See `SignoffSpec`.
   signoff?: SignoffSpec;
+  // The Mermaid diagrams of parts of the graph. See `DiagramSpec` and diagrams.ts.
+  diagrams?: DiagramSpec[];
 }
 
 // A graph is a list of nodes. Each node has an id, a kind and any other fields.

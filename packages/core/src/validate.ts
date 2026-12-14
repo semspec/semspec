@@ -5,6 +5,7 @@ import { buildModel } from './model.js';
 import { embeddedObjects, getPath, withDefaultKind } from './profile.js';
 import { endProblems, linkTargetKey, propertyProblems, readLinkItem } from './edges.js';
 import { nodeCodeProblems } from './vocabulary.js';
+import { ruleFieldProblems } from './rules.js';
 import { provenanceFields, provenanceProblems } from './provenance.js';
 import { signoffNodeProblems } from './signoff.js';
 import type { Graph, Profile } from './types.js';
@@ -103,6 +104,8 @@ export function validateGraph(graph: Graph, profile: Profile, labels?: string[],
       found.errors.forEach((m) => errors.push(`${head} ${m}`));
       found.warnings.forEach((m) => warnings.push(`${head} ${m}`));
     }
+    // A rule that names a field that no node holds is likely a typo. The fields of a profile are free, so this is a warning.
+    ruleFieldProblems(model).forEach((m) => warnings.push(m));
   }
   if (missing) warnings.push(`${missing} link(s) name a node that is not in the graph. The explorer skips them.`);
   return { errors, warnings };

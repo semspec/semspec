@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../../schemas/requirement.schema.json
+id: req-search-words
+kind: requirement
+title: Find a note by its words
+statement: The search returns each note that holds all words of the query, in any order.
+rationale: A person remembers some words of a note and not its title.
+capabilities:
+  - cap-query
+acceptance:
+  - id: all-words
+    text: A query with 2 words returns only the notes that hold both words.
+    status: verified
+    tests:
+      - type: unit
+        file: tests/search.test.js
+        name: returns only the notes that hold all words
+  - id: no-match
+    text: A query with no match returns an empty list and no error.
+    status: partial
+    note: The behaviour is built. The test is not written yet.

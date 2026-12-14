@@ -4,8 +4,8 @@ kind: reference
 title: The profile
 description: The keys of a profile.
 order: 2
-related: [signoff, external-links, markdown-folder, kinds-and-roles, edges, vocabularies, provenance, export, layouts, cross-links, specs]
-documents: [feat-author, req-profile-only, req-validate-profile, req-deliverables, req-embed-provider, req-spec-presets, req-external-links, req-decision-record, req-decision-routing, req-signoff-attribute, req-signoff-fingerprint]
+related: [signoff, external-links, markdown-folder, kinds-and-roles, edges, vocabularies, provenance, export, layouts, cross-links, specs, diagrams]
+documents: [feat-author, req-profile-only, req-validate-profile, req-deliverables, req-embed-provider, req-spec-presets, req-external-links, req-decision-record, req-decision-routing, req-signoff-attribute, req-signoff-fingerprint, req-mermaid-views]
 ---
 The profile is a JSON or YAML object. See [`schema/profile.schema.json`](../../schema/profile.schema.json) and the 2 examples in [`fixtures/`](../../fixtures/).
 
@@ -30,8 +30,10 @@ The profile is a JSON or YAML object. See [`schema/profile.schema.json`](../../s
 | `fieldFilters` | Filters on a list field or a text field: the field, a label, labels for values, a separator that groups the values in the picker, and an optional `from`. A node without the field takes the values of the nodes above or below it. The table has a column for each field. |
 | `vocabularies`, `fieldVocabularies` | The codes that a field can take, and what each code means. See [Vocabularies](vocabularies.md). |
 | `search` | The words that the search reads. `synonymFields` names node fields with words that mean the same as the title, for example a list of words to avoid. `fields` names more node fields to index. `boost` maps a field name to a weight. The built-in names are `id`, `title`, `sub`, `statement` and `parts`, with the weights 2, 3, 1, 1 and 1. A coded field is indexed under its own name with the weight 1. `embeddings` names the optional model for meaning search: `provider` (`ollama`, `openai-compatible` or `command`), `model`, and the optional `endpoint`, `dimensions`, `batch`, `apiKeyEnv`, `command`, `documentPrefix`, `queryPrefix` and `index`. The workspace file can hold the same key, and then it wins. Semspec ships no model and has no default model. See [Meaning search](../guide/meaning-search.md) and [MCP server](mcp.md). |
-| `gates` | The gap kinds that fail `semspec check`: `gates.fail` lists any of `bad-status`, `no-check`, `no-source`, `unplaced`, `unresolved-link`, `broken-cross-link`, `missing-deliverable`, `outdated-signoff` and `no-signoff`. The default is none. See [Gates](../guide/gates.md). |
+| `gates` | The gap kinds that fail `semspec check`: `gates.fail` lists any of `bad-status`, `no-check`, `no-source`, `unplaced`, `unresolved-link`, `broken-cross-link`, `missing-deliverable`, `outdated-signoff`, `no-signoff` and `bad-step`, and the id of any rule of the key `rules`. The default is none. See [Gates](../guide/gates.md). |
+| `rules` | A list of rules that check the model. Each rule has an `id` (unique, and a gate kind of `gates.fail`), a `type` (`count`, `reachable`, `no-out`, `same-owner`, `equal`, `one-of` or `target-kind`), a `select` (the selector: `kind`, and optionally `field` with a `name` and a `value`, `lifecycle` and `owner`), the parameters of its type and an optional `message`. The profile check refuses an unknown rule type, an unknown kind, edge or edge property, a parameter that does not fit the type and an id that 2 rules use. See [Rules](../guide/rules.md). |
 | `deliverables` | What a task on a node of a kind must deliver, by kind id. See [Deliverables](#deliverables). |
+| `diagrams` | The Mermaid diagrams of parts of the graph. Each entry has `id`, `label`, `type` (`state` or `eventmodeling`), `owner` (the kind of the nodes that own the diagram) and the map of its type under the key `state` or `eventmodeling`. A `state` map names the kind of the states, the edge of the transitions, the edge property that labels a transition, the fields of the start and the end marks, and the optional field of the parent state. An `eventmodeling` map names the list field of the steps, the key of the node of a step, the optional key of the example data, the lane of each kind (`ui`, `command`, `event`, `readmodel` or `processor`) the optional list of fields of a data node and the optional names of the 3 rows (`rowLabels`). See [Diagrams](../guide/diagrams.md). |
 | `signoff` | The sign-off of a node by a person: the kinds, the list field of the entries, the names of the fields of an entry and what goes into the fingerprint. See [Sign-off](#sign-off). |
 | `spec` | The settings of `semspec spec`. `roots` lists the kinds whose nodes get a default document. `presets` maps a name to the options of a section marker, for example `{ shape: table, status: [open] }`. A marker takes a set with `use=<name>`. An unknown option in a set is an error. See [Markdown specs](../guide/specs.md). |
 | `provenance` | Where a fact comes from: the fields of the marker, the source, the date, the agent and the note, and the markers that need a source. See [Provenance](provenance.md). |
@@ -204,6 +206,7 @@ deliverables:
     status: [good]
     fields: [rationale]
     links: { governs: { min: 1, direction: in } }
+    skip: [draft]
   condition:
     checks: node
 ```
@@ -218,6 +221,7 @@ The key is a map from a kind id to an entry. Each part of an entry is optional. 
 | `fields` | A value in each listed node field. An empty text and an empty list have no value. |
 | `links` | For each key, at least `min` links. A key is an edge or a cross link field. `direction` is `out` (the default) for the links of the node, or `in` for the links that name the node. `direction` has no effect on a cross link field. |
 | `provenance` | `true`: the node has a value in the marker field and in the source field of the profile key `provenance`. |
+| `skip` | A list of lifecycle states. A node of the kind in one of these states has no deliverable to meet, so a planned node does not fail the gate. It is not a deliverable. The slice, the tool `gaps`, the gate `missing-deliverable` and `semspec deliverables` skip the node in the same way. |
 
-Each missing item makes 1 finding with a short message, for example `The requirement "Pay" has the part "pay#declined" with no check.` Semspec rejects a profile that names an unknown kind, edge, cross link field or status. It also rejects a part that needs a profile key that the profile does not have.
+Each missing item makes 1 finding with a short message, for example `The requirement "Pay" has the part "pay#declined" with no check.` `skip` is in the entry of 1 kind, because the key is a map from a kind id to an entry. A top-level `skip` would clash with a kind with that id. Each kind lists its own states. Semspec rejects a profile that names an unknown kind, edge, cross link field, status or lifecycle state. It also rejects a part that needs a profile key that the profile does not have.
 

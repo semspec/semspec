@@ -1,0 +1,217 @@
+{
+  "project": "Order process",
+  "source": {
+    "nodes": "nodes",
+    "id": "id",
+    "kind": "kind"
+  },
+  "fields": {
+    "title": [
+      "title"
+    ],
+    "statement": [
+      "note"
+    ]
+  },
+  "lifecycle": {
+    "field": "state",
+    "fallback": "active"
+  },
+  "kinds": [
+    {
+      "id": "process",
+      "label": "Process",
+      "plural": "processes",
+      "role": "hierarchy",
+      "color": {
+        "light": "#1971c2",
+        "dark": "#74c0fc"
+      }
+    },
+    {
+      "id": "step",
+      "label": "Step",
+      "plural": "steps",
+      "role": "hierarchy",
+      "color": {
+        "light": "#d9480f",
+        "dark": "#ffa94d"
+      },
+      "parents": [
+        [
+          "inProcess"
+        ]
+      ]
+    },
+    {
+      "id": "trigger",
+      "label": "Trigger",
+      "plural": "triggers",
+      "role": "hierarchy",
+      "color": {
+        "light": "#0b7285",
+        "dark": "#66d9e8"
+      },
+      "parents": [
+        [
+          "inProcess"
+        ]
+      ]
+    },
+    {
+      "id": "request",
+      "label": "Request",
+      "plural": "requests",
+      "role": "hierarchy",
+      "color": {
+        "light": "#5f3dc4",
+        "dark": "#b197fc"
+      },
+      "parents": [
+        [
+          "inProcess"
+        ]
+      ]
+    },
+    {
+      "id": "shape",
+      "label": "Shape",
+      "plural": "shapes",
+      "role": "hierarchy",
+      "color": {
+        "light": "#2b8a3e",
+        "dark": "#69db7c"
+      }
+    }
+  ],
+  "edges": {
+    "inProcess": {
+      "labels": [
+        "In process",
+        "Has"
+      ],
+      "down": true
+    },
+    "next": {
+      "labels": [
+        "Leads to",
+        "Follows"
+      ],
+      "properties": {
+        "trigger": {
+          "type": "string"
+        }
+      }
+    },
+    "answers": {
+      "labels": [
+        "Answers",
+        "Answered by"
+      ]
+    }
+  },
+  "links": [
+    "next",
+    "answers"
+  ],
+  "rules": [
+    {
+      "id": "one-first",
+      "type": "count",
+      "select": {
+        "kind": "step",
+        "owner": "process"
+      },
+      "where": {
+        "name": "first",
+        "value": true
+      },
+      "exactly": 1,
+      "message": "Mark exactly 1 step of a process as first."
+    },
+    {
+      "id": "reach",
+      "type": "reachable",
+      "select": {
+        "kind": "step",
+        "owner": "process"
+      },
+      "start": {
+        "name": "first",
+        "value": true
+      },
+      "edges": [
+        "next"
+      ],
+      "message": "Link the step from an earlier step."
+    },
+    {
+      "id": "no-leave",
+      "type": "no-out",
+      "select": {
+        "kind": "step",
+        "owner": "process"
+      },
+      "where": {
+        "name": "last",
+        "value": true
+      },
+      "edges": [
+        "next"
+      ],
+      "message": "A last step has no next step."
+    },
+    {
+      "id": "same-process",
+      "type": "same-owner",
+      "select": {
+        "kind": "step",
+        "owner": "process"
+      },
+      "edge": "next",
+      "property": "trigger"
+    },
+    {
+      "id": "same-body",
+      "type": "equal",
+      "select": {
+        "kind": "request"
+      },
+      "edge": "answers",
+      "field": "body",
+      "key": "name"
+    },
+    {
+      "id": "shape-set",
+      "type": "one-of",
+      "select": {
+        "kind": "shape"
+      },
+      "fields": [
+        "members",
+        "alias"
+      ],
+      "message": "Give members or an alias, not both."
+    },
+    {
+      "id": "body-shape",
+      "type": "target-kind",
+      "select": {
+        "kind": "trigger"
+      },
+      "field": "body",
+      "key": "shape",
+      "targetKind": "shape"
+    },
+    {
+      "id": "next-trigger",
+      "type": "target-kind",
+      "select": {
+        "kind": "step"
+      },
+      "edge": "next",
+      "property": "trigger",
+      "targetKind": "trigger"
+    }
+  ]
+}

@@ -211,7 +211,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'get',
-    description: 'Return 1 node: its kind, title, statement, fields, lifecycle and status, its edges in and out grouped by edge name, its provenance, its cross links out and in, and its links to outside tools (`links`, for the node and for each check in its edges).',
+    description: 'Return 1 node: its kind, title, statement, fields, lifecycle and status, its edges in and out grouped by edge name, its provenance, its cross links out and in, its links to outside tools (`links`, for the node and for each check in its edges), and, when its kind owns a diagram of the profile key `diagrams`, the Mermaid text of each diagram (`diagrams`, with `id`, `label`, `type` and `mermaid`).',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The id of the node.' }, graph: graphProp, limit: limitProp }, required: ['id'], additionalProperties: false },
     run: (loaded, graphs, args) => nodeDetail(graphs, text(args, 'graph', false), text(args, 'id', true)!, whole(args, 'limit', DEFAULT_LIMIT, MAX_LIMIT)),
   },

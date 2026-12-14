@@ -66,3 +66,7 @@ questions:
   - { q: tell the assistant the canonical shape of a code kind before it writes one, expect: [req-idiom-brief, cap-idioms, req-idiom-node] }
   - { q: find the code that breaks the constraints of its idiom, expect: [req-idiom-check] }
   - { q: one selector that finds all elements of a code kind, expect: [req-code-selector, req-idiom-node] }
+  - { q: draw the states and the transitions of a model as a picture, expect: [req-state-diagram, req-mermaid-views] }
+  - { q: show the commands and the events of a flow on a timeline, expect: [req-event-model] }
+  - { q: check that a state machine has exactly one start state, expect: [req-rule-types, req-profile-rules] }
+  - { q: only fail on the gaps that are new since last time, expect: [req-check-baseline] }

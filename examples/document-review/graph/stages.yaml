@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+# The stage In review holds 2 inner stages.
+- key: sg-draft
+  type: review-stage
+  label: Draft
+  ofDocClass: [dc-report]
+  isOpening: "yes"
+  movesTo:
+    - { toStage: sg-reading, byAction: act-submit }
+    - { toStage: sg-withdrawn, byAction: act-withdraw }
+- key: sg-in-review
+  type: review-stage
+  label: In review
+  about: "A reviewer has the report."
+  ofDocClass: [dc-report]
+- key: sg-reading
+  type: review-stage
+  label: Reading
+  ofDocClass: [dc-report]
+  insideStage: [sg-in-review]
+  movesTo:
+    - { toStage: sg-commenting, byAction: act-open-thread }
+    - { toStage: sg-approved, byAction: act-approve }
+- key: sg-commenting
+  type: review-stage
+  label: Commenting
+  ofDocClass: [dc-report]
+  insideStage: [sg-in-review]
+  movesTo:
+    - { toStage: sg-reading, byAction: act-close-thread }
+    - { toStage: sg-returned, byAction: act-request-changes }
+- key: sg-returned
+  type: review-stage
+  label: Returned
+  ofDocClass: [dc-report]
+  movesTo:
+    - { toStage: sg-reading, byAction: act-resubmit }
+    - { toStage: sg-withdrawn, byAction: act-withdraw }
+- { key: sg-approved, type: review-stage, label: Approved, ofDocClass: [dc-report], isClosing: "yes" }
+- { key: sg-withdrawn, type: review-stage, label: Withdrawn, ofDocClass: [dc-report], isClosing: "yes" }

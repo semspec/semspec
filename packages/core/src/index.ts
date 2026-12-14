@@ -26,6 +26,8 @@ export * from './agent.js';
 export * from './deliverables.js';
 export * from './coverage.js';
 export * from './gates.js';
+export * from './rules.js';
+export * from './diagrams.js';
 export * from './rank.js';
 export * from './search.js';
 export * from './slice.js';

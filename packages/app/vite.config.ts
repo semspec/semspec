@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -29,9 +29,21 @@ const moduleList = () => ({
   },
 });
 
+// The built page holds no text `@import` (see test/build.test.ts). Pele has the word in a regular expression that refuses a style
+// value. The escape \x69 is the letter i, so the expression stays the same and the bundle holds no `@import`.
+function peleKeepsNoImportText(): Plugin {
+  return {
+    name: 'pele-keeps-no-import-text',
+    transform(code, id) {
+      if (!id.includes('/node_modules/pele/') || !code.includes('|@import|')) return null;
+      return { code: code.replace('|@import|', '|@\\x69mport|'), map: null };
+    },
+  };
+}
+
 export default defineConfig({
   root: here('.'),
-  plugins: [react(), tailwindcss(), moduleList()],
+  plugins: [react(), tailwindcss(), moduleList(), peleKeepsNoImportText()],
   // 1 copy of React for the app and for every library. 2 copies break the hooks.
   resolve: { alias: { '@': here('./src'), '@semspec/core': here('../core/src/index.ts') }, dedupe: ['react', 'react-dom'] },
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },

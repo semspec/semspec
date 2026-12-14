@@ -1,0 +1,8 @@
+id: cap-rules
+kind: capability
+title: Rules of the profile
+state: draft
+priority: next
+statement: "A profile composes rules from a small set of generic rule types. Each rule checks a part of the graph, and each finding names the rule and the node. A plugin can add a rule type."
+features:
+  - feat-model

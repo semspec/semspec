@@ -3,9 +3,9 @@
 // The app reads the pure logic through this module. It binds the profile of the page, so a
 // component asks for a label or a role and does not name a kind.
 import * as C from '@semspec/core';
-import type { Chip, ExternalLink, OptionSectionSpec, TaggedNode, FieldFilterSpec, Filters, Groups, Index, Model, NodeStatus, Profile, StatusTone, Summary, VEdge, VNode, Vocabulary, Walk } from '@semspec/core';
+import type { Chip, DiagramText, ExternalLink, OptionSectionSpec, TaggedNode, FieldFilterSpec, Filters, Groups, Index, Model, NodeStatus, Profile, StatusTone, Summary, VEdge, VNode, Vocabulary, Walk } from '@semspec/core';
 
-export type { Chip, ExternalLink, OptionSectionSpec, TaggedNode, FieldFilterSpec, Filters, Groups, Index, Model, NodeStatus, Profile, StatusTone, Summary, VEdge, VNode, Vocabulary, Walk };
+export type { Chip, DiagramText, ExternalLink, OptionSectionSpec, TaggedNode, FieldFilterSpec, Filters, Groups, Index, Model, NodeStatus, Profile, StatusTone, Summary, VEdge, VNode, Vocabulary, Walk };
 export type Kind = string;
 
 let profile: Profile;
@@ -54,6 +54,8 @@ export const Core = {
   get DOWN_EDGES() {
     return C.downEdges(profile);
   },
+  // The Mermaid diagrams of a node: 1 for each diagram that its kind owns.
+  nodeDiagrams: C.nodeDiagrams,
   hierarchyRootKinds: C.hierarchyRootKinds,
   hierarchyGroupKey: C.hierarchyGroupKey,
   hierarchySections: C.hierarchySections,

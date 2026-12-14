@@ -1,0 +1,154 @@
+id: req-event-model
+kind: requirement
+title: Draw an event model of a flow
+statement: "A diagram of the Mermaid type eventmodeling draws a flow node as a timeline of steps: each step names a node, such as a screen, a command, an event or a view, and can hold example data."
+rationale: "An event model shows how a person, the commands, the events and the views of a system act in time. The commands, the queries and the events are plain data nodes, so the flow only names them in order."
+capabilities:
+  - cap-views
+area:
+  - core
+  - app
+acceptance:
+  - id: map
+    text: "The map of an event model names the kind of the flow nodes, the list field of the steps, the key of the node of a step, the key of its example data, and the lane of each kind of node that a step can name."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "reads the steps, the key of the node, the key of the data and the lanes from the profile"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "uses the lane that the profile gives, so another map gives other lanes"
+  - id: timeline
+    text: "The diagram has 1 timeframe for each step, in the order of the list, in the lane of the kind of its node."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes 1 timeframe for each step in the order of the list, in the lane of its kind"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "follows a change of the order of the steps"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "draws each text of an event model with pele with no error, with a box for each step in the lane of its type"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "gives each node 1 name, also for ids that the syntax does not allow, that are keywords or that map to the same name"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "draws the first 999 steps and reports the others"
+  - id: data
+    text: "A step with example data draws a data block with that data. A node with a list of fields draws a data block with the name and the type of each field."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes a data block from the example data of a step"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes a data block with the name and the type of each field of a node with a list of fields"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "writes 1 data block for a node that 2 steps name, and a block for each step with example data"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "draws the data blocks with pele"
+      - type: unit
+        file: test/model-examples.test.ts
+        name: writes a data block for each projection step of the event model, from the same field list as the commands and the events
+  - id: row-labels
+    text: "The map of an event model can name the 3 rows of the drawing: the row of the ui and processor steps, the row of the command and readmodel steps, and the row of the event steps. The drawing shows these names. A row with no name keeps the label of the renderer."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "gives the row labels of the map with the text of the diagram"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "refuses a row label for a row that does not exist and an empty row label"
+      - type: unit
+        file: test/diagram-labels.test.ts
+        name: "replaces the label of each row that the profile names and keeps the others"
+  - id: row-label-start
+    text: "A row label that the profile names starts at the same left edge as the labels of the renderer. A name that is shorter than the label of the renderer has no indent."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagram-labels.test.ts
+        name: "starts each named row label at the left edge of the labels of pele"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "shows the row labels and the node titles of an event model in the drawing"
+  - id: box-titles
+    text: "Each box of an event model shows the title of its node. Two nodes with the same title give 2 boxes with that title. A box still opens its node."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "names each box from the title of its node and gives the map from each name to the title"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "falls back to the id of the node for an empty title and keeps each name unique"
+      - type: unit
+        file: test/diagram-labels.test.ts
+        name: "replaces the text of a box by the title of its node and escapes the title for XML"
+      - type: unit
+        file: test/diagram-labels.test.ts
+        name: "leaves each text that is not a box name or a row label as it is"
+      - type: unit
+        file: test/app/diagrams.test.tsx
+        name: "shows the row labels and the node titles of an event model in the drawing"
+  - id: check
+    text: "The check reports a step that names a node that does not exist, and a step whose node has a kind with no lane."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "reports a step that names a node that does not exist and a step whose node has a kind with no lane"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "gives the findings a gate kind that the profile can list in gates.fail"
+      - type: unit
+        file: test/diagrams.test.ts
+        name: "fails the check command for a bad step when the profile lists the gate"
+      - type: unit
+        file: test/diagrams-fixes.test.ts
+        name: "gives 2 event models of the same owner node 2 different keys for the same step problem"
+      - type: unit
+        file: test/diagrams-fixes.test.ts
+        name: "builds the detail of a bad step from the diagram, the step, the kind of problem and the node that the step names"
+      - type: unit
+        file: test/diagrams-fixes.test.ts
+        name: "reports a bad step of a proposed flow node as an error when gates.fail lists bad-step and as a warning if not"
+      - type: unit
+        file: test/diagrams-fixes.test.ts
+        name: "lists the bad steps in the deliverables report and in its lines, with no gate"
+  - id: steps-field
+    text: "The list of steps is read from the field that the map names, with the same lookup as the model. A link field or a refs field with a dot in its name is read by its exact name, so no step vanishes from the diagram and the check still reports a bad step."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams-defects.test.ts
+        name: "reads the steps from a link field with a dot in its name, as the model does, and reports its bad step"
+  - id: data-entities
+    text: "A text of example data that looks like an entity, such as #65;, shows as it is written and not as the character of the entity."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagrams-defects.test.ts
+        name: "shows a text of example data that looks like an entity as it is written"
+  - id: fit
+    text: "The text that the drawing shows in a box or a row fits the space that the renderer gave to the box or the row. A longer text is cut with an ellipsis, and the full text is the tooltip of the label."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagram-labels.test.ts
+        name: "cuts a title or a row label that is longer than the text of pele and keeps the full text as the tooltip"
+  - id: labels-only
+    text: "The drawing replaces the text of the box labels and the row labels only. A text of example data that equals the name of a box stays as it is."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagram-labels.test.ts
+        name: "replaces only the box labels and the row labels and keeps the example data"

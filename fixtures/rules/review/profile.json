@@ -1,0 +1,207 @@
+{
+  "project": "Document review",
+  "source": {
+    "nodes": "nodes",
+    "id": "id",
+    "kind": "kind"
+  },
+  "fields": {
+    "title": [
+      "title"
+    ],
+    "statement": [
+      "note"
+    ]
+  },
+  "lifecycle": {
+    "field": "state",
+    "fallback": "open",
+    "states": {
+      "closed": {
+        "muted": true
+      }
+    }
+  },
+  "kinds": [
+    {
+      "id": "paper",
+      "label": "Paper",
+      "plural": "papers",
+      "role": "hierarchy",
+      "color": {
+        "light": "#1971c2",
+        "dark": "#74c0fc"
+      }
+    },
+    {
+      "id": "phase",
+      "label": "Phase",
+      "plural": "phases",
+      "role": "hierarchy",
+      "color": {
+        "light": "#d9480f",
+        "dark": "#ffa94d"
+      },
+      "parents": [
+        [
+          "ofPaper"
+        ]
+      ]
+    },
+    {
+      "id": "actor",
+      "label": "Actor",
+      "plural": "actors",
+      "role": "hierarchy",
+      "color": {
+        "light": "#0b7285",
+        "dark": "#66d9e8"
+      },
+      "parents": [
+        [
+          "ofPaper"
+        ]
+      ]
+    },
+    {
+      "id": "memo",
+      "label": "Memo",
+      "plural": "memos",
+      "role": "hierarchy",
+      "color": {
+        "light": "#5f3dc4",
+        "dark": "#b197fc"
+      },
+      "parents": [
+        [
+          "ofPaper"
+        ]
+      ]
+    },
+    {
+      "id": "label",
+      "label": "Label",
+      "plural": "labels",
+      "role": "hierarchy",
+      "color": {
+        "light": "#2b8a3e",
+        "dark": "#69db7c"
+      }
+    }
+  ],
+  "edges": {
+    "ofPaper": {
+      "labels": [
+        "Of paper",
+        "Has"
+      ],
+      "down": true
+    },
+    "moves": {
+      "labels": [
+        "Moves to",
+        "Moved from"
+      ],
+      "properties": {
+        "by": {
+          "type": "string"
+        }
+      }
+    },
+    "mirrors": {
+      "labels": [
+        "Mirrors",
+        "Mirrored by"
+      ]
+    }
+  },
+  "links": [
+    "moves",
+    "mirrors"
+  ],
+  "rules": [
+    {
+      "id": "one-entry",
+      "type": "count",
+      "select": {
+        "kind": "phase",
+        "owner": "paper"
+      },
+      "where": {
+        "name": "entry",
+        "value": "yes"
+      },
+      "exactly": 1
+    },
+    {
+      "id": "all-reached",
+      "type": "reachable",
+      "select": {
+        "kind": "phase",
+        "owner": "paper",
+        "lifecycle": "open"
+      },
+      "start": {
+        "name": "entry",
+        "value": "yes"
+      },
+      "edges": [
+        "moves"
+      ]
+    },
+    {
+      "id": "no-exit",
+      "type": "no-out",
+      "select": {
+        "kind": "phase",
+        "owner": "paper",
+        "field": {
+          "name": "tags",
+          "value": "final"
+        }
+      },
+      "edges": [
+        "moves"
+      ]
+    },
+    {
+      "id": "same-paper",
+      "type": "same-owner",
+      "select": {
+        "kind": "phase",
+        "owner": "paper"
+      },
+      "edge": "moves",
+      "property": "by"
+    },
+    {
+      "id": "same-items",
+      "type": "equal",
+      "select": {
+        "kind": "memo"
+      },
+      "edge": "mirrors",
+      "field": "items"
+    },
+    {
+      "id": "text-or-ref",
+      "type": "one-of",
+      "select": {
+        "kind": "label"
+      },
+      "fields": [
+        "text",
+        "ref"
+      ]
+    },
+    {
+      "id": "label-kind",
+      "type": "target-kind",
+      "select": {
+        "kind": "memo"
+      },
+      "field": "labels",
+      "targetKind": "label"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- id: req-place-order
+  kind: requirement
+  title: A customer places an order
+  statement: "A customer sends the cart as an order. The shop records the order with its lines and its total."
+  inFeature: [feat-ordering]
+  touchesModel: [agg-order, cmd-place-order, ev-order-placed, flow-place-order]
+  acceptance:
+    - { id: lines-kept, text: "The event Order placed holds the lines and the total of the command." }
+    - { id: starts-placed, text: "A new order is in the state Placed." }
+- id: req-pay-order
+  kind: requirement
+  title: A paid order goes to the packers
+  statement: "The shop marks an order as paid when the payment provider captures the money. A refused payment leaves the order as it is."
+  inFeature: [feat-ordering]
+  touchesModel: [agg-payment, st-paid, ev-payment-captured, ev-payment-failed]
+  acceptance:
+    - { id: paid-after-capture, text: "An order is in the state Paid after the event Payment captured." }
+    - { id: refused-stays, text: "An order stays in the state Placed after the event Payment failed." }
+- id: req-cancel-order
+  kind: requirement
+  title: A customer cancels an order
+  statement: "A customer cancels an order until it ships."
+  inFeature: [feat-ordering]
+  touchesModel: [st-cancelled, cmd-cancel-order, ev-order-cancelled]
+  acceptance:
+    - { id: cancel-before-ship, text: "An order in the state Placed or Paid goes to the state Cancelled." }
+    - { id: no-cancel-shipped, text: "An order in the state Shipped cannot be cancelled." }

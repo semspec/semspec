@@ -15,6 +15,7 @@ cli-command:
   check: req-gate-check
   test-record: req-test-record
   schema: req-schema-per-kind
+  init: req-init
   version: req-build-info
   export: req-export-rdf-cypher
   plugins: req-plugin-packages
@@ -40,6 +41,10 @@ cli-flag:
   "--check": req-spec-check
   "--changed": req-gate-check
   "--strict": req-gate-check
+  "--starter": req-init
+  "--baseline": req-check-baseline
+  "--write-baseline": req-check-baseline
+  "--dir": req-init
   "--version": req-build-info
   "-v": req-build-info
   "--format": req-export-rdf-cypher
@@ -67,6 +72,7 @@ profile-key:
   crossLinks: req-cross-links
   decisions: req-decision-record
   deliverables: req-deliverables
+  diagrams: req-mermaid-views
   embedded: req-embedded-nodes
   fieldFilters: req-spec-options
   gates: req-gate-check
@@ -75,6 +81,7 @@ profile-key:
   layout: req-layouts
   provenance: req-provenance
   refs: req-refs-list
+  rules: req-profile-rules
   search: req-search-synonyms
   signoff: req-signoff-attribute
   spec: req-spec-presets
@@ -105,6 +112,11 @@ app-control:
   Expand: req-walk-reversible
   Collapse: req-walk-reversible
   CSV: req-csv-safe
+  Show the graph or a diagram: req-mermaid-views
+  Zoom in: req-mermaid-views
+  Zoom out: req-mermaid-views
+  Fit the diagram: req-mermaid-views
+  Diagram canvas: req-mermaid-views
   Colour the nodes by change: req-graph-diff-view
   Changes: req-graph-diff-view
   Show the changes: req-graph-diff-view

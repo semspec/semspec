@@ -1,0 +1,31 @@
+{
+  "items": [
+    { "key": "proc-order", "type": "process", "label": "Order handling", "note": "An order moves from new to shipped." },
+    { "key": "sig-pay-ok", "type": "signal", "label": "Payment confirmed" },
+    { "key": "sig-shipped", "type": "signal", "label": "Parcel handed over" },
+    { "key": "ph-new", "type": "phase", "label": "New", "process": ["proc-order"], "initial": true, "moves-to": [{ "to": "ph-paid", "on": "sig-pay-ok" }, { "to": "ph-cancelled", "on": "customer cancels" }] },
+    { "key": "ph-paid", "type": "phase", "label": "Paid", "process": ["proc-order"], "moves-to": [{ "to": "ph-shipped", "on": "sig-shipped" }] },
+    { "key": "ph-picking", "type": "phase", "label": "Picking", "process": ["proc-order"], "within": "ph-paid", "initial": true, "moves-to": [{ "to": "ph-picking", "on": "item missing" }, { "to": "ph-boxed", "on": "box closed" }] },
+    { "key": "ph-boxed", "type": "phase", "label": "Boxed", "process": ["proc-order"], "within": "ph-paid" },
+    { "key": "ph-shipped", "type": "phase", "label": "Shipped", "process": ["proc-order"], "final": true },
+    { "key": "ph-cancelled", "type": "phase", "label": "Cancelled", "process": ["proc-order"], "final": true },
+    { "key": "flow-checkout", "type": "flow", "label": "Checkout", "steps": [
+      { "ref": "scr-cart" },
+      { "ref": "act-place", "example": { "orderId": "o-1", "total": 12.5 } },
+      { "ref": "fact-placed" },
+      { "ref": "view-orders" },
+      { "ref": "bot-mail" }
+    ] },
+    { "key": "scr-cart", "type": "screen", "label": "Cart screen" },
+    { "key": "act-place", "type": "action", "label": "Place order" },
+    { "key": "fact-placed", "type": "fact", "label": "Order placed", "fields": [{ "name": "orderId", "type": "text" }, { "name": "total", "type": "decimal" }] },
+    { "key": "view-orders", "type": "lookup", "label": "Open orders" },
+    { "key": "bot-mail", "type": "robot", "label": "Confirmation mail" },
+    { "key": "flow-broken", "type": "flow", "label": "Broken flow", "steps": [
+      { "ref": "scr-cart" },
+      { "ref": "act-missing" },
+      { "ref": "sig-pay-ok" },
+      { "note": "no node here" }
+    ] }
+  ]
+}

@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+- id: flow-place-order
+  kind: user-flow
+  title: Place and pay an order
+  summary: "A customer places an order. The payment is captured and the order is marked paid."
+  timeline:
+    - { stepNode: scr-cart }
+    - stepNode: cmd-place-order
+      sampleData: { orderId: "5b1c0e2a-0000-4000-8000-000000000001", customerId: "9d3f7a10-0000-4000-8000-000000000002", total: { amount: "24.90", currency: EUR } }
+    - { stepNode: ev-order-placed }
+    - { stepNode: proj-open-orders }
+    - { stepNode: auto-payment-processor }
+    - stepNode: cmd-capture-payment
+      sampleData: { paymentId: "c4a2e8b6-0000-4000-8000-000000000003", amount: { amount: "24.90", currency: EUR } }
+    - { stepNode: ev-payment-captured }
+    - { stepNode: proj-captured-payments }
+    - { stepNode: auto-mark-paid }
+    - { stepNode: cmd-mark-paid }
+    - { stepNode: ev-order-paid }
+    - { stepNode: proj-order-status }
+- id: flow-ship-order
+  kind: user-flow
+  title: Pack and ship an order
+  timeline:
+    - { stepNode: scr-packing-list }
+    - { stepNode: cmd-pack-items }
+    - { stepNode: ev-items-packed }
+    - { stepNode: proj-orders-to-ship }
+    - { stepNode: scr-shipping-desk }
+    - stepNode: cmd-ship-order
+      sampleData: { orderId: "5b1c0e2a-0000-4000-8000-000000000001", trackingCode: "TRK-0042" }
+    - { stepNode: ev-order-shipped }
+    - { stepNode: proj-order-status }
