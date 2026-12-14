@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 // The hierarchy tree. Each linked kind has its own group. A node with no place has its group too.
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Search, TriangleAlert } from 'lucide-react';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -24,6 +24,16 @@ interface Group {
 
 function sortIds(index: Index, ids: string[]) {
   return ids.slice().sort((a, b) => index.byId.get(a)!.title.localeCompare(index.byId.get(b)!.title));
+}
+
+// The children of a node in the order of their titles. The index holds the result, so a render sorts no list again.
+const sortedChildren = new WeakMap<Index, Map<string, string[]>>();
+function childrenOf(index: Index, id: string): string[] {
+  let cache = sortedChildren.get(index);
+  if (!cache) sortedChildren.set(index, (cache = new Map()));
+  let list = cache.get(id);
+  if (!list) cache.set(id, (list = sortIds(index, index.children.get(id)!)));
+  return list;
 }
 
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -101,8 +111,9 @@ const Row = memo(function Row(props: {
   below?: NodeChangeCounts;
   // The number of nodes below the node for each status value. It is undefined when the status colour is off.
   statusBelow?: Record<string, number>;
-  onToggle: () => void;
-  onPick: () => void;
+  // The callbacks take the id of the node, so 1 function serves all rows and the memo of a row holds.
+  onToggle: (id: string) => void;
+  onPick: (id: string) => void;
 }) {
   const { n, depth, open, hasKids, kidCount, isScope, isSelected, q, change, below, statusBelow } = props;
   const muted = n.lifecycle === 'withdrawn' || n.lifecycle === 'superseded';
@@ -120,10 +131,10 @@ const Row = memo(function Row(props: {
       {Array.from({ length: depth }).map((_, i) => (
         <span key={i} aria-hidden className={cn('h-full w-4 shrink-0 border-l border-border/70', i === 0 && 'ml-2')} />
       ))}
-      <button type="button" aria-label={open ? `Collapse ${n.title}` : `Expand ${n.title}`} tabIndex={-1} onClick={props.onToggle} className={cn('flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent', !hasKids && 'invisible')}>
+      <button type="button" aria-label={open ? `Collapse ${n.title}` : `Expand ${n.title}`} tabIndex={-1} onClick={() => props.onToggle(n.id)} className={cn('flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent', !hasKids && 'invisible')}>
         <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} />
       </button>
-      <button type="button" onClick={props.onPick} className="flex min-w-16 flex-1 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <button type="button" onClick={() => props.onPick(n.id)} className="flex min-w-16 flex-1 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {change ? <ChangeDot change={change} /> : <KindDot kind={n.kind} />}
         <span className={cn('truncate', (muted || change === 'unchanged') && 'text-muted-foreground', muted && 'line-through', change === 'removed' && 'italic')}>
           <Highlight text={n.title} q={q} />
@@ -169,14 +180,26 @@ export function TreePanel({ v }: { v: Viewer }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.selectSeq]);
 
-  const renderList = (ids: string[], depth: number, trail: Set<string>): React.ReactNode =>
+  // The callbacks and the open path stay the same between renders, so a selection renders again only the rows whose state changes.
+  const { toggleOpen, setScope } = v;
+  const onPick = useCallback((id: string) => setScope({ type: 'node', id }), [setScope]);
+  // The nodes from the top to the row that renders. A node never shows below itself.
+  const trail = useRef(new Set<string>()).current;
+
+  const renderList = (ids: string[], depth: number): React.ReactNode =>
     ids.map((id) => {
       if (matches && !matches(id)) return null;
       const n = index.byId.get(id)!;
-      const kids = index.children.get(id)!.filter((c) => !trail.has(c));
+      const sorted = childrenOf(index, id);
+      const kids = sorted.filter((c) => !trail.has(c));
       const shown = matches ? kids.filter((c) => matches(c)) : kids;
       const open = matches ? shown.length > 0 : v.open.has(id);
-      const nextTrail = new Set(trail).add(id);
+      let below: React.ReactNode = null;
+      if (open) {
+        trail.add(id);
+        below = renderList(shown, depth + 1);
+        trail.delete(id);
+      }
       return (
         <div key={`${id}@${depth}`}>
           <Row
@@ -191,10 +214,10 @@ export function TreePanel({ v }: { v: Viewer }) {
             change={v.changes ? changeOf(n) : undefined}
             below={v.changes ? Core.changesBelow(index, id) : undefined}
             statusBelow={v.statusColour ? Core.statusCountsBelow(index, id) : undefined}
-            onToggle={() => v.toggleOpen(id)}
-            onPick={() => v.setScope({ type: 'node', id })}
+            onToggle={toggleOpen}
+            onPick={onPick}
           />
-          {open && renderList(sortIds(index, shown), depth + 1, nextTrail)}
+          {below}
         </div>
       );
     });
@@ -229,7 +252,7 @@ export function TreePanel({ v }: { v: Viewer }) {
                   <span className="truncate">{g.label}</span>
                   <span className={cn('ml-auto rounded-full px-1.5 text-[10px] leading-4 tabular-nums', g.warn ? 'bg-warn/15' : 'bg-muted')}>{matches ? items.length : g.count}</span>
                 </button>
-                {open && !g.sections && renderList(items, 0, new Set())}
+                {open && !g.sections && renderList(items, 0)}
                 {open &&
                   g.sections?.map((sec) => {
                     const secItems = matches ? sec.ids.filter((id) => matches(id)) : sec.ids;
@@ -249,7 +272,7 @@ export function TreePanel({ v }: { v: Viewer }) {
                           <span className="truncate">{capitalise(Core.KIND_PLURAL[sec.kind])}</span>
                           <span className="ml-auto rounded-full bg-muted px-1.5 text-[10px] leading-4 tabular-nums">{matches ? secItems.length : sec.ids.length}</span>
                         </button>
-                        {secOpen && renderList(secItems, 2, new Set())}
+                        {secOpen && renderList(secItems, 2)}
                       </div>
                     );
                   })}

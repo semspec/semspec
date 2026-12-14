@@ -121,6 +121,13 @@ describe.each(['product', 'safety', 'glossary'])('the page of the %s fixture', (
     expect(html).not.toMatch(/url\(\s*['"]?(https?:)?\/\//i);
     expect(html).not.toMatch(/<(img|iframe|source|video|audio)\b[^>]*\ssrc\s*=\s*["']?https?:/i);
   });
+  it('holds the layout worker inside the page and sets no content security policy', async () => {
+    const html = await renderPage(buildModel(graph, profile));
+    // The worker code is a string in the script, so the page opens from a file: address with no second file.
+    expect(html).toMatch(/new Worker\(/);
+    expect(html).toMatch(/createObjectURL/);
+    expect(html).not.toMatch(/<meta[^>]*http-equiv\s*=\s*["']?content-security-policy/i);
+  });
   it('sets the theme class in an inline script in the head, before the style', async () => {
     const html = await renderPage(buildModel(graph, profile));
     const head = html.slice(0, html.indexOf('</head>'));

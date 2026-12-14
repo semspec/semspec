@@ -22,13 +22,16 @@ import {
 } from '@xyflow/react';
 import { ChevronsRight, ChevronsLeft, EyeOff, LayoutGrid, Maximize2, Undo2, Waypoints, Network, Layers, Workflow, Orbit } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Loader } from '@/components/loader';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { CHANGE_VALUES, CHANGE_LABEL, type ChangeValue } from '@semspec/core';
 import { ChangeDot, ChangeTag, CountBadge, KindDot, NodeSummaryView, StatusDot, changeBorder, changeColor, changeOf, kindColor, statusShare, toneColor } from '@/components/kind';
 import { Core, type Kind, type NodeStatus, type Summary, type VEdge } from '@/lib/core';
-import { SIZE, layered, placeNear, type Mode, type Pos } from '@/lib/layout';
-import { LAYOUTS, boundsOf, facingSides, findContainers, forceLayout, grouped, moveWithMembers, rectsOf, type GroupBy, type LayoutName } from '@/lib/layouts';
+import { SIZE, placeNear, type Mode, type Pos } from '@/lib/layout';
+import { layoutAsync, SupersededError, workerPossible } from '@/lib/layout-client';
+import { wireBy } from '@/lib/layout-run';
+import { LAYOUTS, boundsOf, facingSides, findContainers, moveWithMembers, rectsOf, type GroupBy, type LayoutName } from '@/lib/layouts';
 import type { Viewer } from '@/lib/use-viewer';
 import { usePhone } from '@/lib/use-phone';
 import { useTheme } from '@/lib/use-theme';
@@ -176,16 +179,66 @@ export interface CenterTarget {
 // The zoom that keeps the title of a node readable after a jump.
 const JUMP_ZOOM = 1;
 
+// The gate of the canvas. It checks the number of nodes before any layout runs, so a graph above the limit shows the
+// notice at once and a filter change that stays above the limit lays out nothing.
 function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?: CenterTarget | null; onCentered?: (seq: number) => void }) {
-  const { index, canvasIds: ids, canvasEdges: edges, selected, walk } = v;
-  const flow = useReactFlow();
-  const { resolved: theme } = useTheme();
-  const phone = usePhone();
-  const [confirmed, setConfirmed] = useState(false);
-  const [hovered, setHovered] = useState<string | null>(null);
+  const ids = v.canvasIds;
+  // The scope that the reader chose to draw anyway. The comparison runs in the render, so a new scope never draws with the choice of the old one.
   const scopeKey = v.scope ? (v.scope.type === 'all' ? 'all' : v.scope.id) : `walk:${v.walkRoot}`;
-  useEffect(() => setConfirmed(false), [scopeKey]);
+  const [confirmedFor, setConfirmedFor] = useState<string | null>(null);
+  const confirmed = confirmedFor === scopeKey;
+  useEffect(() => {
+    if (confirmedFor !== null && confirmedFor !== scopeKey) setConfirmedFor(null);
+  }, [confirmedFor, scopeKey]);
 
+  // The search status covers the notice and the empty state too, which show the result of the earlier text while the new text waits.
+  const searching = v.searchPending && (
+    <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center">
+      <Loader text={`Searching ${Core.countText(v.baseIds.length, 'node', 'nodes')}`} className="rounded-lg border bg-card px-3 py-1.5 shadow-xs" />
+    </div>
+  );
+  let body: React.ReactNode;
+  if (ids.length > BIG && !confirmed) {
+    body = (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="flex max-w-md flex-col items-center gap-3 rounded-xl border bg-card p-6 text-center">
+          <Waypoints className="size-8 text-warn" />
+          <div className="text-base font-semibold">{ids.length} nodes are too many for a canvas</div>
+          <p className="text-sm text-muted-foreground">
+            A graph above {BIG} nodes is slow and hard to read. Narrow the scope with the depth or the filters, start a walk from one node, or use the table.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {v.changes && !v.walk && (
+              <Button onClick={v.showChanges}>Show the changes</Button>
+            )}
+            <Button variant="outline" onClick={() => v.setView('table')}>
+              Open the table
+            </Button>
+            <Button variant="secondary" onClick={() => setConfirmedFor(scopeKey)}>
+              Draw {ids.length} nodes anyway
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  } else if (!ids.length) {
+    body = <div className="flex h-full items-center justify-center p-8 text-sm text-muted-foreground">No node matches the scope and the filters.</div>;
+  } else {
+    body = <Layouter v={v} mode={mode} center={center} onCentered={onCentered} confirmed={confirmed} scopeKey={scopeKey} />;
+  }
+  return (
+    <div className="relative h-full w-full">
+      {body}
+      {searching}
+    </div>
+  );
+}
+
+// The positions of the nodes. A walk step, a stored layout, the grouped layout and the force layout run here at once.
+// The layouts of the whole set run in a Web Worker. While it runs, a loader shows and the rest of the page answers input.
+// The result of an earlier set of nodes is dropped.
+function Layouter({ v, mode, center, onCentered, confirmed, scopeKey }: { v: Viewer; mode: Mode; center?: CenterTarget | null; onCentered?: (seq: number) => void; confirmed: boolean; scopeKey: string }) {
+  const { index, canvasIds: ids, canvasEdges: edges, walk } = v;
   const store = v.positions.current[mode];
   const spec = Core.profile.layout;
   // `groupBy: parents` nests each node by the parents rule of its kind and wins over `groupEdge`.
@@ -195,14 +248,13 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
     () => (groupBy === 'parents' ? { parents: (id) => Core.kindSpec(index.byId.get(id)?.kind ?? '')?.parents ?? [] } : groupEdge),
     [groupBy, groupEdge, index],
   );
-  const chosen = v.layoutChoice;
-  const setChosen = v.setLayoutChoice;
-  const wanted: LayoutName = chosen ?? spec?.default ?? 'layered';
+  const wanted: LayoutName = v.layoutChoice ?? spec?.default ?? 'layered';
   const layout: LayoutName = wanted === 'grouped' && !nesting ? 'layered' : wanted;
-  const containers = useMemo(() => findContainers(ids, edges, layout === 'grouped' ? nesting : undefined), [ids, edges, layout, nesting]);
+  // Counts the layouts that the worker finished, so the positions read the store again.
+  const [finished, setFinished] = useState(0);
+  const key = `${layout}::${ids.join('|')}`;
 
-  const positions = useMemo(() => {
-    const key = `${layout}::${ids.join('|')}`;
+  const positions = useMemo<Map<string, Pos> | null>(() => {
     const tickSame = store.tick === v.layoutTick;
     if (tickSame && store.key === key && store.map.size) return store.map;
     let next: Map<string, Pos>;
@@ -223,19 +275,63 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
       bySource.forEach((list, from) => {
         next = placeNear(next, from, list, mode);
       });
-    } else if (layout === 'grouped' && nesting) {
-      next = grouped(ids, edges, mode, nesting, Core.DOWN_EDGES);
-    } else if (layout === 'force') {
-      next = forceLayout(ids, edges, mode);
     } else {
-      next = layered(ids, edges, mode);
+      // A layout of the whole set runs in the worker. The effect below starts it.
+      return null;
     }
     store.map = next;
     store.tick = v.layoutTick;
     store.key = key;
     return next;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ids, edges, mode, v.layoutTick, walk, layout, nesting]);
+  }, [ids, edges, mode, v.layoutTick, walk, layout, nesting, finished]);
+
+  // True when the layout runs on the main thread. The loader shows at once then, because the layout blocks its timer.
+  const [instant, setInstant] = useState(() => !workerPossible());
+  useEffect(() => {
+    if (positions) return;
+    let dropped = false;
+    const stop = new AbortController();
+    const tick = v.layoutTick;
+    layoutAsync({ layout, ids, edges, mode, down: [...Core.DOWN_EDGES], by: layout === 'grouped' ? wireBy(nesting, ids) : undefined }, { signal: stop.signal, onMainThread: () => setInstant(true) })
+      .then((map) => {
+        // A result for an earlier set of nodes is dropped.
+        if (dropped) return;
+        store.map = map;
+        store.tick = tick;
+        store.key = key;
+        setFinished((n) => n + 1);
+      })
+      .catch((error) => {
+        if (!(error instanceof SupersededError)) throw error;
+      });
+    return () => {
+      // The job stops too: the worker restarts, or the layout on the main thread does not start.
+      dropped = true;
+      stop.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [positions, ids, edges, mode, v.layoutTick, key, store, layout]);
+
+  if (!positions) {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <Loader text={`Laying out ${Core.countText(ids.length, 'node', 'nodes')}`} delay={instant ? 0 : undefined} />
+      </div>
+    );
+  }
+  return <Flow v={v} mode={mode} center={center} onCentered={onCentered} confirmed={confirmed} scopeKey={scopeKey} layout={layout} nesting={nesting} positions={positions} />;
+}
+
+function Flow({ v, mode, center, onCentered, confirmed, scopeKey, layout, nesting, positions }: { v: Viewer; mode: Mode; center?: CenterTarget | null; onCentered?: (seq: number) => void; confirmed: boolean; scopeKey: string; layout: LayoutName; nesting: GroupBy | undefined; positions: Map<string, Pos> }) {
+  const { index, canvasIds: ids, canvasEdges: edges, selected, walk } = v;
+  const flow = useReactFlow();
+  const { resolved: theme } = useTheme();
+  const phone = usePhone();
+  const [hovered, setHovered] = useState<string | null>(null);
+  const store = v.positions.current[mode];
+  const setChosen = v.setLayoutChoice;
+  const containers = useMemo(() => findContainers(ids, edges, layout === 'grouped' ? nesting : undefined), [ids, edges, layout, nesting]);
 
   // The rectangle of each node. A container takes the box around its members.
   const rects = useMemo(() => rectsOf(ids, containers.parentOf, positions, mode), [ids, containers, positions, mode]);
@@ -388,36 +484,6 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.layoutTick, mode, scopeKey, confirmed, layout, center?.seq, center ? v.canvasSet.has(center.node) : false, Math.round(vw / 40), Math.round(vh / 40)]);
 
-  if (ids.length > BIG && !confirmed) {
-    return (
-      <div className="flex h-full items-center justify-center p-8">
-        <div className="flex max-w-md flex-col items-center gap-3 rounded-xl border bg-card p-6 text-center">
-          <Waypoints className="size-8 text-warn" />
-          <div className="text-base font-semibold">{ids.length} nodes are too many for a canvas</div>
-          <p className="text-sm text-muted-foreground">
-            A graph above {BIG} nodes is slow and hard to read. Narrow the scope with the depth or the filters, start a walk from one node, or use the table.
-          </p>
-          <div className="flex flex-wrap justify-center gap-2">
-            {v.changes && !v.walk && (
-              <Button onClick={v.showChanges}>Show the changes</Button>
-            )}
-            <Button variant="outline" onClick={() => v.setView('table')}>
-              Open the table
-            </Button>
-            <Button variant="secondary" onClick={() => setConfirmed(true)}>
-              Draw {ids.length} nodes anyway
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-  if (!ids.length) {
-    return (
-      <div className="flex h-full items-center justify-center p-8 text-sm text-muted-foreground">No node matches the scope and the filters.</div>
-    );
-  }
-
   const sel = selected && v.canvasSet.has(selected) ? selected : null;
   const kinds = Array.from(new Set(ids.map((id) => index.byId.get(id)!.kind)));
   const tool = (label: string, icon: React.ReactNode, onClick: () => void, disabled = false) => (
@@ -470,7 +536,12 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
         {tool('Re-layout the canvas', <LayoutGrid />, v.relayout)}
         {tool('Fit the canvas', <Maximize2 />, () => fit(true))}
         <span className="mx-0.5 h-4 w-px bg-border" />
-        <ToggleGroup value={[layout]} onValueChange={(next) => next[0] && setChosen(next[0] as LayoutName)} variant="outline" size="sm" spacing={0} aria-label="Layout">
+        <ToggleGroup value={[layout]} onValueChange={(next) => {
+            if (!next[0]) return;
+            setChosen(next[0] as LayoutName);
+            // The saved viewport belongs to the old layout. The new positions get a fit.
+            v.relayout();
+          }} variant="outline" size="sm" spacing={0} aria-label="Layout">
           {LAYOUTS.map((name) => (
             <Tooltip key={name}>
               <TooltipTrigger render={<ToggleGroupItem value={name} className="max-md:size-10" aria-label={LAYOUT_LABEL[name]} disabled={name === 'grouped' && !nesting} />}>

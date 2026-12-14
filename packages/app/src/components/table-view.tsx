@@ -19,6 +19,7 @@ import {
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, ListFilter } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Loader } from '@/components/loader';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { CHANGE_LABEL, CHANGE_VALUES } from '@semspec/core';
@@ -303,7 +304,12 @@ export function TableView({ v, compact = false }: { v: Viewer; compact?: boolean
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="table-view">
       {/* The table container is the only scroll container, so the sticky header and the column filters stay at its top. */}
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {v.searchPending && (
+          <div className="pointer-events-none absolute inset-x-0 top-16 z-20 flex justify-center">
+            <Loader text={`Searching ${Core.countText(v.baseIds.length, 'node', 'nodes')}`} className="rounded-lg border bg-card px-3 py-1.5 shadow-xs" />
+          </div>
+        )}
         <Table containerClassName="min-h-0 flex-1 overflow-auto" className="table-fixed text-[13px]" style={{ width: table.getTotalSize(), minWidth: table.getTotalSize() }}>
           <colgroup>
             {table.getVisibleLeafColumns().map((c) => (

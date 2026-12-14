@@ -92,63 +92,72 @@ export function FilterBar({ v }: { v: Viewer }) {
   const [openFacet, setOpenFacet] = useState<FacetKey | null>(null);
   const enabled = v.baseIds.length > 0;
 
-  // The options of each facet, with the count of nodes that each value would give.
-  const options = useMemo(() => {
-    const result = {} as Record<FacetKey, Option[]>;
-    const groupKind = v.model.profile.facets?.groupKind;
-    const modules = v.model.nodes.filter((n) => n.kind === groupKind);
-    const titleCount = new Map<string, number>();
-    modules.forEach((m) => titleCount.set(m.title, (titleCount.get(m.title) ?? 0) + 1));
-    FACETS.forEach(({ key }) => {
-      const counts = Core.facetCounts(index, v.baseIds, filters, key);
-      const selected = selectedOf(filters, key);
-      const values = new Set<string>([...counts.keys(), ...selected]);
-      let list: Option[];
-      if (key === 'kinds') {
-        list = Core.ALL_KINDS.filter((k) => values.has(k)).map((k) => ({ value: k, label: Core.KIND_LABEL[k], count: counts.get(k) ?? 0, kind: k }));
-      } else if (key === 'modules') {
-        list = Array.from(values)
-          .filter((id) => index.byId.has(id))
-          .map((id) => {
-            const m = index.byId.get(id)!;
-            return { value: id, label: m.title, hint: (titleCount.get(m.title) ?? 0) > 1 ? id : undefined, count: counts.get(id) ?? 0 };
-          })
-          .sort((a, b) => a.label.localeCompare(b.label) || a.value.localeCompare(b.value));
-      } else if (key === 'statuses') {
-        // The values in the order of the profile, then the nodes with no status.
-        list = [...status!.values.map((x) => ({ value: x.value, label: x.label, tone: x.tone })), { value: '', label: 'None', tone: null }]
-          .filter((x) => values.has(x.value))
-          .map((x) => ({ ...x, count: counts.get(x.value) ?? 0 }));
-      } else if (key === 'changes') {
-        // All 4 values show, in the order of the legend, so the counts line up from one scope to the next.
-        list = CHANGE_VALUES.map((x) => ({ value: x, label: CHANGE_LABEL[x], change: x, count: counts.get(x) ?? 0 }));
-      } else if (key === 'signoffs') {
-        // All 3 states show, so the counts line up from one scope to the next.
-        list = SIGNOFF_STATES.map((x) => ({ value: x, label: SIGNOFF_STATE_LABEL[x], count: counts.get(x) ?? 0 }));
-      } else if (key === 'markers' && Core.markerScheme()) {
-        list = codedList(Core.markerScheme()!, Array.from(values), counts);
-      } else if (key === 'lifecycles' && Core.schemeOf(v.model.profile.lifecycle.field)) {
-        list = codedList(Core.schemeOf(v.model.profile.lifecycle.field)!.scheme, Array.from(values), counts);
-      } else if (fieldOf(key)) {
-        // The values in alphabetical order, in groups when the profile names a separator. "None" comes last.
-        // A field with a vocabulary has the order and the groups of the vocabulary.
-        const spec = fieldFilters.find((f) => f.field === fieldOf(key))!;
-        const coded = Core.schemeOf(spec.field);
-        const label = (val: string) => (val ? spec.values?.[val] ?? val : 'None');
-        const groupOf = (val: string) => (spec.groupBy && val ? val.split(spec.groupBy)[0] : undefined);
-        if (coded) list = codedList(coded.scheme, Array.from(values), counts, spec.values, spec.groupBy ? groupOf : undefined);
-        else list = Array.from(values)
-          .sort((a, b) => (!a ? 1 : !b ? -1 : (groupOf(a) ?? '').localeCompare(groupOf(b) ?? '') || label(a).localeCompare(label(b))))
-          .map((val) => ({ value: val, label: label(val), hint: spec.values?.[val] ? val : undefined, count: counts.get(val) ?? 0, group: groupOf(val) }));
-      } else {
-        list = Array.from(values)
-          .sort()
-          .map((val) => ({ value: val, label: val ? val.charAt(0).toUpperCase() + val.slice(1) : 'None', count: counts.get(val) ?? 0 }));
-      }
-      result[key] = list;
-    });
-    return result;
-  }, [index, v.baseIds, v.model, filters]);
+  // The options of each facet. A closed menu has no counts, so a change of the search or of another filter counts nothing for it.
+  // The selected values still have a label, for the chips and the badges. The menu that is open gets the count of each value.
+  const groupKind = v.model.profile.facets?.groupKind;
+  const titleCount = useMemo(() => {
+    const count = new Map<string, number>();
+    v.model.nodes.filter((n) => n.kind === groupKind).forEach((m) => count.set(m.title, (count.get(m.title) ?? 0) + 1));
+    return count;
+  }, [v.model, groupKind]);
+  const optionsOf = (key: FacetKey, counts: Map<string, number>): Option[] => {
+    const selected = selectedOf(filters, key);
+    const values = new Set<string>([...counts.keys(), ...selected]);
+    let list: Option[];
+    if (key === 'kinds') {
+      list = Core.ALL_KINDS.filter((k) => values.has(k)).map((k) => ({ value: k, label: Core.KIND_LABEL[k], count: counts.get(k) ?? 0, kind: k }));
+    } else if (key === 'modules') {
+      list = Array.from(values)
+        .filter((id) => index.byId.has(id))
+        .map((id) => {
+          const m = index.byId.get(id)!;
+          return { value: id, label: m.title, hint: (titleCount.get(m.title) ?? 0) > 1 ? id : undefined, count: counts.get(id) ?? 0 };
+        })
+        .sort((a, b) => a.label.localeCompare(b.label) || a.value.localeCompare(b.value));
+    } else if (key === 'statuses') {
+      // The values in the order of the profile, then the nodes with no status.
+      list = [...status!.values.map((x) => ({ value: x.value, label: x.label, tone: x.tone })), { value: '', label: 'None', tone: null }]
+        .filter((x) => values.has(x.value))
+        .map((x) => ({ ...x, count: counts.get(x.value) ?? 0 }));
+    } else if (key === 'changes') {
+      // All 4 values show, in the order of the legend, so the counts line up from one scope to the next.
+      list = CHANGE_VALUES.map((x) => ({ value: x, label: CHANGE_LABEL[x], change: x, count: counts.get(x) ?? 0 }));
+    } else if (key === 'signoffs') {
+      // All 3 states show, so the counts line up from one scope to the next.
+      list = SIGNOFF_STATES.map((x) => ({ value: x, label: SIGNOFF_STATE_LABEL[x], count: counts.get(x) ?? 0 }));
+    } else if (key === 'markers' && Core.markerScheme()) {
+      list = codedList(Core.markerScheme()!, Array.from(values), counts);
+    } else if (key === 'lifecycles' && Core.schemeOf(v.model.profile.lifecycle.field)) {
+      list = codedList(Core.schemeOf(v.model.profile.lifecycle.field)!.scheme, Array.from(values), counts);
+    } else if (fieldOf(key)) {
+      // The values in alphabetical order, in groups when the profile names a separator. "None" comes last.
+      // A field with a vocabulary has the order and the groups of the vocabulary.
+      const spec = fieldFilters.find((f) => f.field === fieldOf(key))!;
+      const coded = Core.schemeOf(spec.field);
+      const label = (val: string) => (val ? spec.values?.[val] ?? val : 'None');
+      const groupOf = (val: string) => (spec.groupBy && val ? val.split(spec.groupBy)[0] : undefined);
+      if (coded) list = codedList(coded.scheme, Array.from(values), counts, spec.values, spec.groupBy ? groupOf : undefined);
+      else list = Array.from(values)
+        .sort((a, b) => (!a ? 1 : !b ? -1 : (groupOf(a) ?? '').localeCompare(groupOf(b) ?? '') || label(a).localeCompare(label(b))))
+        .map((val) => ({ value: val, label: label(val), hint: spec.values?.[val] ? val : undefined, count: counts.get(val) ?? 0, group: groupOf(val) }));
+    } else {
+      list = Array.from(values)
+        .sort()
+        .map((val) => ({ value: val, label: val ? val.charAt(0).toUpperCase() + val.slice(1) : 'None', count: counts.get(val) ?? 0 }));
+    }
+    return list;
+  };
+
+  // The counts of the open menu, with every other filter applied. The views and the counts use the deferred search text.
+  const openCounts = useMemo(
+    () => (openFacet ? Core.facetCounts(index, v.baseIds, v.viewFilters, openFacet) : new Map<string, number>()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [openFacet, index, v.baseIds, v.viewFilters],
+  );
+  const options = {} as Record<FacetKey, Option[]>;
+  FACETS.forEach(({ key }) => {
+    options[key] = optionsOf(key, key === openFacet ? openCounts : new Map());
+  });
 
   const toggle = (key: FacetKey, value: string) => {
     const list = selectedOf(filters, key);
