@@ -1,6 +1,6 @@
 {
   "name": "@semspec/core",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "The framework-free logic of Semspec: model, scope, walk, casing, CSV and export.",
   "license": "Apache-2.0",
   "homepage": "https://semspec.dev",
@@ -33,7 +33,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@semspec/plugin-api": "0.0.0"
+    "@semspec/plugin-api": "0.1.0"
   },
   "devDependencies": {
     "typescript": "5.9.3"
