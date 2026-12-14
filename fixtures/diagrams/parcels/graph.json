@@ -1,0 +1,30 @@
+{
+  "items": [
+    {
+      "key": "shp-parcel",
+      "type": "shipment",
+      "label": "Parcel",
+      "legs": [
+        { "slug": "pickup", "heading": "Pickup leg" },
+        { "slug": "drop", "heading": "Delivery leg" }
+      ],
+      "stops": [
+        { "place": "Packed", "leg": "pickup" },
+        { "place": "Loaded", "leg": "pickup" },
+        { "place": "Delivered", "leg": "drop", "closing": true },
+        { "place": "Lost", "closing": true }
+      ],
+      "moves": [
+        { "target": "Packed", "cause": "hap-registered" },
+        { "origin": "Packed", "target": "Loaded", "cause": "hap-loaded" },
+        { "origin": "Loaded", "target": "Delivered", "cause": "hap-delivered", "remark": "signed" },
+        { "origin": "Loaded", "target": "Lost", "cause": "hap-mislaid" },
+        { "origin": "Loaded", "target": "Packed", "cause": "returned" }
+      ]
+    },
+    { "key": "hap-registered", "type": "happening", "label": "Parcel registered", "tag": "ParcelRegistered" },
+    { "key": "hap-loaded", "type": "happening", "label": "Parcel loaded", "tag": "ParcelLoaded" },
+    { "key": "hap-delivered", "type": "happening", "label": "Parcel delivered", "tag": "ParcelDelivered" },
+    { "key": "hap-mislaid", "type": "happening", "label": "Parcel mislaid", "tag": "Mislaid" }
+  ]
+}

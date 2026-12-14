@@ -1,0 +1,43 @@
+{
+  "project": "Parcel delivery",
+  "source": { "nodes": "items", "id": "key", "kind": "type" },
+  "fields": { "title": ["label"], "statement": ["note"] },
+  "lifecycle": { "field": "stage", "fallback": "live" },
+  "kinds": [
+    { "id": "shipment", "label": "Shipment", "plural": "shipments", "role": "hierarchy", "color": { "light": "#2b8a3e", "dark": "#69db7c" }, "chips": ["lifecycle"] },
+    { "id": "happening", "label": "Happening", "plural": "happenings", "role": "hierarchy", "color": { "light": "#862e9c", "dark": "#e599f7" }, "chips": [] }
+  ],
+  "edges": {},
+  "diagrams": [
+    {
+      "id": "parcel-machine",
+      "label": "Parcel machine",
+      "type": "state",
+      "owner": "shipment",
+      "state": {
+        "notation": "flowchart",
+        "states": { "field": "stops", "name": "place", "end": "closing", "group": "leg" },
+        "groups": { "field": "legs", "name": "slug", "title": "heading" },
+        "transitions": { "field": "moves", "from": "origin", "to": "target", "label": "cause", "note": "remark" },
+        "labelField": "tag",
+        "splitAfter": "label"
+      }
+    },
+    {
+      "id": "parcel-machine-plain",
+      "label": "Parcel machine (state notation)",
+      "type": "state",
+      "owner": "shipment",
+      "state": {
+        "states": { "field": "stops", "name": "place", "end": "closing", "group": "leg" },
+        "groups": { "field": "legs", "name": "slug", "title": "heading" },
+        "transitions": { "field": "moves", "from": "origin", "to": "target", "label": "cause", "note": "remark" },
+        "labelField": "tag",
+        "splitAfter": "label"
+      }
+    }
+  ],
+  "entry": { "kind": "shipment", "childKind": "happening", "title": "Pick a shipment", "countLabel": "happenings" },
+  "groups": { "hierarchy": "Tree" },
+  "details": { "properties": [{ "label": "Stage", "field": "stage" }] }
+}
