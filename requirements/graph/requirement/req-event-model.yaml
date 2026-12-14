@@ -67,6 +67,13 @@ acceptance:
       - type: unit
         file: test/diagram-labels.test.ts
         name: "replaces the label of each row that the profile names and keeps the others"
+  - id: row-label-start
+    text: "A row label that the profile names starts at the same left edge as the labels of the renderer. A name that is shorter than the label of the renderer has no indent."
+    status: verified
+    tests:
+      - type: unit
+        file: test/diagram-labels.test.ts
+        name: "starts each named row label at the left edge of the labels of pele"
       - type: unit
         file: test/app/diagrams.test.tsx
         name: "shows the row labels and the node titles of an event model in the drawing"

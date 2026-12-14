@@ -20,6 +20,28 @@ describe('req-event-model: row-labels', () => {
   });
 });
 
+describe('req-event-model: row-label-start', () => {
+  it('starts each named row label at the left edge of the labels of pele', () => {
+    const svg = render(DRAWN).svg;
+    const rowLabels = (s: string) =>
+      [...s.matchAll(/<text\b[^>]*class="pele-cluster-label"[^>]*\btext-anchor="(\w+)"[^>]*><tspan\b[^>]*\bx="([\d.]+)"[^>]*>([^<]*)<\/tspan>/g)].map((m) => ({ anchor: m[1], x: Number(m[2]), text: m[3] }));
+    const rows = [...svg.matchAll(/<rect\b[^>]*\bx="([\d.]+)"[^>]*\bfill="var\(--_s\)"/g)].map((m) => Number(m[1]));
+    expect(rows).toHaveLength(3);
+    // Pele centres each label: its x is the left edge plus half the width, so a longer label has a larger x.
+    const before = rowLabels(svg);
+    expect(before.map((l) => l.anchor)).toEqual(['middle', 'middle', 'middle']);
+    expect(before[1].x).toBeGreaterThan(before[0].x);
+    const after = rowLabels(relabel(svg, {}, { ui: 'Presentation', command: 'Application', event: 'Domain' }));
+    expect(after.map((l) => l.text)).toEqual(['Presentation', 'Application', 'Domain']);
+    expect(after.map((l) => l.anchor)).toEqual(['start', 'start', 'start']);
+    expect(after.map((l) => l.x)).toEqual(rows.map((x) => x + 12));
+    // A row with no name keeps the label of pele and its place.
+    const kept = rowLabels(relabel(svg, {}, { command: 'Application' }));
+    expect(kept[0]).toEqual(before[0]);
+    expect(kept[1]).toEqual({ anchor: 'start', x: rows[1] + 12, text: 'Application' });
+  });
+});
+
 describe('req-event-model: box-titles', () => {
   it('replaces the text of a box by the title of its node and escapes the title for XML', () => {
     const svg = render(DRAWN).svg;
