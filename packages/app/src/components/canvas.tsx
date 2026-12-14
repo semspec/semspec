@@ -422,13 +422,14 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
   const kinds = Array.from(new Set(ids.map((id) => index.byId.get(id)!.kind)));
   const tool = (label: string, icon: React.ReactNode, onClick: () => void, disabled = false) => (
     <Tooltip>
-      <TooltipTrigger render={<Button variant="outline" size="icon-sm" className="max-md:size-10" aria-label={label} disabled={disabled} onClick={onClick} />}>{icon}</TooltipTrigger>
+      <TooltipTrigger render={<Button variant="outline" size="icon-sm" className="pointer-coarse:size-10" aria-label={label} disabled={disabled} onClick={onClick} />}>{icon}</TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   );
 
   return (
     <ReactFlow
+      className="@container"
       colorMode={theme}
       nodes={nodes}
       edges={rfEdges}
@@ -466,14 +467,14 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
           const d = n.data as NodeData;
           return d.change ? changeColor(d.change) : d.status ? toneColor(d.status.tone) : kindColor(d.kind);
         }} nodeStrokeWidth={0} nodeBorderRadius={4} className="rounded-md! border! bg-card!" maskColor="color-mix(in oklab, var(--foreground) 8%, transparent)" />}
-      <Panel position="top-left" className="flex items-center gap-1.5 rounded-lg border bg-card/95 p-1 shadow-xs max-md:max-w-[calc(100%-1.5rem)] max-md:flex-wrap">
+      <Panel position="top-left" className="flex items-center gap-1.5 rounded-lg border bg-card/95 p-1 shadow-xs @max-xl:max-w-[calc(100%-1.5rem)] @max-xl:flex-wrap">
         {tool('Re-layout the canvas', <LayoutGrid />, v.relayout)}
         {tool('Fit the canvas', <Maximize2 />, () => fit(true))}
         <span className="mx-0.5 h-4 w-px bg-border" />
         <ToggleGroup value={[layout]} onValueChange={(next) => next[0] && setChosen(next[0] as LayoutName)} variant="outline" size="sm" spacing={0} aria-label="Layout">
           {LAYOUTS.map((name) => (
             <Tooltip key={name}>
-              <TooltipTrigger render={<ToggleGroupItem value={name} className="max-md:size-10" aria-label={LAYOUT_LABEL[name]} disabled={name === 'grouped' && !nesting} />}>
+              <TooltipTrigger render={<ToggleGroupItem value={name} className="pointer-coarse:size-10" aria-label={LAYOUT_LABEL[name]} disabled={name === 'grouped' && !nesting} />}>
                 {LAYOUT_ICON[name]}
               </TooltipTrigger>
               <TooltipContent>{name === 'grouped' && !nesting ? 'The profile has no group edge or groupBy' : LAYOUT_LABEL[name]}</TooltipContent>
@@ -498,7 +499,7 @@ function Inner({ v, mode, center, onCentered }: { v: Viewer; mode: Mode; center?
             </Button>
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-lg border bg-card/95 px-2.5 py-1 text-[11px] shadow-xs max-md:hidden">
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-lg border bg-card/95 px-2.5 py-1 text-[11px] shadow-xs @max-xl:hidden">
           {v.changes
             ? CHANGE_VALUES.map((x) => (
                 <span key={x} className="inline-flex items-center gap-1.5" data-legend="change">

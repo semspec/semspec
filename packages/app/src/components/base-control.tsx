@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { fetchRefs, type Refs } from '@/lib/base-source';
 import { chooseBase, useAppStore } from '@/lib/store';
+import { cn } from '@/lib/utils';
 
 export function BaseControl({ className }: { className?: string }) {
   const diff = useAppStore((s) => s.diff);
@@ -45,8 +46,8 @@ export function BaseControl({ className }: { className?: string }) {
 
   if (!diff.choose) {
     return diff.base ? (
-      <Badge variant="outline" className={className} data-testid="base-label" title={`The page compares with ${diff.base}`}>
-        <GitBranch /> Base {diff.base}
+      <Badge variant="outline" className={cn('max-w-56 min-w-0', className)} data-testid="base-label" title={`The page compares with ${diff.base}`}>
+        <GitBranch /> <span className="truncate" data-testid="base-name">Base {diff.base}</span>
       </Badge>
     ) : null;
   }
@@ -70,9 +71,8 @@ export function BaseControl({ className }: { className?: string }) {
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="outline" size="sm" className={className} aria-label="Choose the base of the Changes mode" data-testid="base-trigger" />}>
-        <GitBranch /> Base: {wanted ?? 'none'}
-        {diff.busy ? ' (reading)' : ''}
+      <PopoverTrigger render={<Button variant="outline" size="sm" className={cn('max-w-56 min-w-0', className)} title={`The page compares with ${wanted ?? 'no base'}`} aria-label="Choose the base of the Changes mode" data-testid="base-trigger" />}>
+        <GitBranch /> <span className="truncate" data-testid="base-name">Base: {wanted ?? 'none'}{diff.busy ? ' (reading)' : ''}</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80" data-testid="base-popover">
         <div className="flex flex-col gap-2">

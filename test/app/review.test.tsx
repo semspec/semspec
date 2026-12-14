@@ -537,7 +537,7 @@ describe('req-signoff-review: the built page and the phone', () => {
     await settle();
     expect(screen.getByTestId('commit-done')).toBeTruthy();
     // The buttons are large enough to touch, and nothing is wider than the page.
-    expect(within(screen.getByTestId('signoff-bar')).getByRole('button', { name: /Commit/ }).className).toContain('max-md:h-10');
+    expect(within(screen.getByTestId('signoff-bar')).getByRole('button', { name: /Commit/ }).className).toContain('pointer-coarse:h-10');
     expect(screen.getByTestId('review-panel').className).toContain('overflow-x-hidden');
   });
 });

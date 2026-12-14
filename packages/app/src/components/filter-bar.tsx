@@ -3,7 +3,7 @@
 // The filter bar: search with a result count, multi-select filters with counts, the depth,
 // and the active filters as removable chips with "Clear all". Only 1 popover is open at a time.
 import { useMemo, useState } from 'react';
-import { ChevronDown, Search, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, ListFilter, Search, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -15,6 +15,8 @@ import { CHANGE_LABEL, CHANGE_VALUES, SIGNOFF_STATES, SIGNOFF_STATE_LABEL, type 
 import { ChangeDot, KindDot, StatusDot } from '@/components/kind';
 import { Core, type Filters, type Kind, type StatusTone, type Vocabulary } from '@/lib/core';
 import { EMPTY_FILTERS, type Viewer } from '@/lib/use-viewer';
+import { useLayout } from '@/lib/use-phone';
+import { cn } from '@/lib/utils';
 
 // A built-in facet, or "field:" and the field of a field filter of the profile.
 type FacetKey = 'kinds' | 'lifecycles' | 'deliveries' | 'modules' | 'statuses' | 'markers' | 'changes' | 'signoffs' | `field:${string}`;
@@ -72,6 +74,34 @@ const BASE_FACETS: { key: FacetKey; label: string }[] = [
   { key: 'signoffs', label: 'Sign-off' },
 ];
 
+// The value list of 1 facet. The facet button and the Filters popover show this same content.
+function FacetValues({ label, list, selected, onToggle }: { label: string; list: Option[]; selected: string[]; onToggle: (value: string) => void }) {
+  return (
+    <Command>
+      {list.length > 8 && <CommandInput placeholder={`Find a ${label.toLowerCase()}`} />}
+      <CommandList>
+        <CommandEmpty>Nothing found.</CommandEmpty>
+        {grouped(list).map(([g, opts]) => (
+          <CommandGroup key={g} heading={g || undefined}>
+            {opts.map((o) => (
+              <CommandItem key={o.value} value={`${o.label} ${o.hint ?? ''} ${o.value}`} onSelect={() => onToggle(o.value)} className="gap-2 whitespace-nowrap data-[checked=true]:opacity-100">
+                <Checkbox checked={selected.includes(o.value)} tabIndex={-1} aria-hidden className="pointer-events-none" />
+                {o.kind && <KindDot kind={o.kind} />}
+                {o.tone !== undefined && <StatusDot tone={o.tone} />}
+                {o.change && <ChangeDot change={o.change} />}
+                <span>{o.label}</span>
+                {o.hint && <span className="font-mono text-[10px] text-muted-foreground">{o.hint}</span>}
+                {/* The shortcut slot hides the check icon of CommandItem, so the count is the only right-aligned element. */}
+                <CommandShortcut className="min-w-8 pl-3 text-right tracking-normal tabular-nums">{o.count}</CommandShortcut>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ))}
+      </CommandList>
+    </Command>
+  );
+}
+
 export function FilterBar({ v }: { v: Viewer }) {
   const { index, filters } = v;
   // The group facet is named by the profile. A profile with no group kind has no group facet.
@@ -90,6 +120,12 @@ export function FilterBar({ v }: { v: Viewer }) {
     ...fieldFilters.map((f) => ({ key: `field:${f.field}` as FacetKey, label: f.label })),
   ];
   const [openFacet, setOpenFacet] = useState<FacetKey | null>(null);
+  // Below 1280 px 1 Filters button replaces the facet buttons. `pick` is the facet whose values the popover shows.
+  const compact = useLayout() !== 'wide';
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [pick, setPick] = useState<FacetKey | null>(null);
+  const activeFacets = FACETS.filter(({ key }) => selectedOf(filters, key).length > 0).length;
+  const picked = FACETS.find((f) => f.key === pick);
   const enabled = v.baseIds.length > 0;
 
   // The options of each facet, with the count of nodes that each value would give.
@@ -169,10 +205,33 @@ export function FilterBar({ v }: { v: Viewer }) {
   const searching = filters.q.trim().length > 0;
   const rootScope = v.scope && v.scope.type === 'node' && Core.HIERARCHY_KINDS.includes(index.byId.get(v.scope.id)!.kind);
 
+  // The depth control of a hierarchy node. A wide page shows it in the row of the facets. A compact page gives it its own row.
+  const depthControl =
+    rootScope && !v.walk ? (
+      <div className={cn('flex shrink-0 items-center gap-2 text-xs text-muted-foreground', !compact && 'ml-1')} data-testid="depth-control">
+        Depth
+        <ToggleGroup
+          value={[v.depth === null ? 'all' : String(v.depth)]}
+          onValueChange={(val: string[]) => val[0] && v.setDepth(val[0] === 'all' ? null : Number(val[0]))}
+          variant="outline"
+          size="sm"
+          spacing={0}
+          aria-label="Depth below the scope node"
+        >
+          {['all', '1', '2', '3', '4'].map((d) => (
+            <ToggleGroupItem key={d} value={d} className="h-7 min-w-7 px-2 text-xs pointer-coarse:h-10 pointer-coarse:min-w-10">
+              {d === 'all' ? 'All' : d}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+    ) : null;
+
   return (
     <div className="flex flex-col gap-2 border-b bg-card px-3 py-2" data-testid="filter-bar">
-      <div className="flex flex-wrap items-center gap-2">
-        <InputGroup className="h-8 w-64 max-w-full max-md:h-10 max-md:w-full">
+      {/* Below 1280 px the row holds the search and the Filters button. From 1280 px it holds the facet buttons. */}
+      <div className="flex flex-wrap items-center gap-2" data-testid="filter-row">
+        <InputGroup className="h-8 w-64 max-w-full pointer-coarse:h-10 max-md:min-w-0 max-md:flex-1 max-md:basis-0">
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>
@@ -189,78 +248,70 @@ export function FilterBar({ v }: { v: Viewer }) {
             </InputGroupAddon>
           )}
         </InputGroup>
-        {/* From 768 px the wrapper has no box. On a phone the facets scroll in a row of their own. */}
-        <div className="flex min-w-0 items-center gap-2 max-md:w-full max-md:overflow-x-auto max-md:pb-1 md:contents">
-        {FACETS.map(({ key, label }) => {
+        {compact && (
+          <Popover open={filtersOpen} onOpenChange={(o) => { setFiltersOpen(o); if (!o) setPick(null); }}>
+            <PopoverTrigger render={<Button variant="outline" size="default" className="shrink-0 pointer-coarse:h-10" disabled={!enabled} aria-label="Open the filters" />}>
+              <ListFilter />
+              Filters
+              {activeFacets > 0 && <Badge variant="secondary" className="h-4 px-1.5">{activeFacets}</Badge>}
+            </PopoverTrigger>
+            <PopoverContent align="start" className="max-h-(--available-height) w-auto max-w-[min(28rem,calc(100vw-1rem))] min-w-60 gap-0 overflow-y-auto p-0" data-testid="filters-popover">
+              {picked ? (
+                <>
+                  <Button variant="ghost" size="sm" className="m-1 justify-start pointer-coarse:h-10" aria-label="Back to the facets" onClick={() => setPick(null)}>
+                    <ArrowLeft /> {picked.label}
+                  </Button>
+                  <FacetValues label={picked.label} list={options[picked.key]} selected={selectedOf(filters, picked.key)} onToggle={(val) => toggle(picked.key, val)} />
+                </>
+              ) : (
+                <div className="flex flex-col p-1">
+                  {FACETS.map(({ key, label }) => {
+                    const n = selectedOf(filters, key).length;
+                    return (
+                      <Button key={key} variant="ghost" className="justify-start pointer-coarse:h-10" disabled={!enabled} aria-label={`Show the values of ${label.toLowerCase()}`} onClick={() => setPick(key)}>
+                        <span className="flex-1 text-left">{label}</span>
+                        {n > 0 && <Badge variant="secondary" className="h-4 px-1.5">{n}</Badge>}
+                        <ChevronRight className="opacity-60" />
+                      </Button>
+                    );
+                  })}
+                </div>
+              )}
+            </PopoverContent>
+          </Popover>
+        )}
+        {!compact && FACETS.map(({ key, label }) => {
           const list = options[key];
           const selected = selectedOf(filters, key);
           const n = selected.length;
           return (
             <Popover key={key} open={openFacet === key} onOpenChange={(o) => setOpenFacet(o ? key : null)}>
-              <PopoverTrigger render={<Button variant="outline" size="default" className="max-md:h-10" disabled={!enabled} aria-label={`Filter by ${label.toLowerCase()}`} />}>
+              <PopoverTrigger render={<Button variant="outline" size="default" className="pointer-coarse:h-10" disabled={!enabled} aria-label={`Filter by ${label.toLowerCase()}`} />}>
                 {label}
                 {n > 0 && <Badge variant="secondary" className="h-4 px-1.5">{n}</Badge>}
                 <ChevronDown className="opacity-60" />
               </PopoverTrigger>
               <PopoverContent align="start" className="w-auto max-w-[28rem] min-w-60 gap-0 p-0">
-                <Command>
-                  {list.length > 8 && <CommandInput placeholder={`Find a ${label.toLowerCase()}`} />}
-                  <CommandList>
-                    <CommandEmpty>Nothing found.</CommandEmpty>
-                    {grouped(list).map(([g, opts]) => (
-                      <CommandGroup key={g} heading={g || undefined}>
-                        {opts.map((o) => (
-                          <CommandItem key={o.value} value={`${o.label} ${o.hint ?? ''} ${o.value}`} onSelect={() => toggle(key, o.value)} className="gap-2 whitespace-nowrap data-[checked=true]:opacity-100">
-                            <Checkbox checked={selected.includes(o.value)} tabIndex={-1} aria-hidden className="pointer-events-none" />
-                            {o.kind && <KindDot kind={o.kind} />}
-                            {o.tone !== undefined && <StatusDot tone={o.tone} />}
-                            {o.change && <ChangeDot change={o.change} />}
-                            <span>{o.label}</span>
-                            {o.hint && <span className="font-mono text-[10px] text-muted-foreground">{o.hint}</span>}
-                            {/* The shortcut slot hides the check icon of CommandItem, so the count is the only right-aligned element. */}
-                            <CommandShortcut className="min-w-8 pl-3 text-right tracking-normal tabular-nums">{o.count}</CommandShortcut>
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    ))}
-                  </CommandList>
-                </Command>
+                <FacetValues label={label} list={list} selected={selected} onToggle={(val) => toggle(key, val)} />
               </PopoverContent>
             </Popover>
           );
         })}
-        {rootScope && !v.walk && (
-          <div className="ml-1 flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-            Depth
-            <ToggleGroup
-              value={[v.depth === null ? 'all' : String(v.depth)]}
-              onValueChange={(val: string[]) => val[0] && v.setDepth(val[0] === 'all' ? null : Number(val[0]))}
-              variant="outline"
-              size="sm"
-              spacing={0}
-              aria-label="Depth below the scope node"
-            >
-              {['all', '1', '2', '3', '4'].map((d) => (
-                <ToggleGroupItem key={d} value={d} className="h-7 min-w-7 px-2 text-xs max-md:h-10 max-md:min-w-10">
-                  {d === 'all' ? 'All' : d}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-        )}
-        </div>
+        {!compact && depthControl}
       </div>
+      {/* Below 1280 px the depth control has its own row, so it does not crowd the search and the Filters button. */}
+      {compact && depthControl}
       {chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           {chips.map((c) => (
-            <span key={`${c.key}:${c.value}`} className="inline-flex h-6 items-center gap-1 rounded-md border bg-secondary pr-0.5 pl-2 text-xs max-md:h-9">
+            <span key={`${c.key}:${c.value}`} className="inline-flex h-6 items-center gap-1 rounded-md border bg-secondary pr-0.5 pl-2 text-xs pointer-coarse:h-9">
               {c.label}
-              <Button variant="ghost" size="icon-xs" className="max-md:size-8" aria-label={`Remove the filter ${c.label}`} onClick={() => removeChip(c)}>
+              <Button variant="ghost" size="icon-xs" className="pointer-coarse:size-8" aria-label={`Remove the filter ${c.label}`} onClick={() => removeChip(c)}>
                 <X />
               </Button>
             </span>
           ))}
-          <Button variant="ghost" size="xs" className="max-md:h-9" onClick={() => v.setFilters(EMPTY_FILTERS as Filters)}>
+          <Button variant="ghost" size="xs" className="pointer-coarse:h-9" onClick={() => v.setFilters(EMPTY_FILTERS as Filters)}>
             Clear all
           </Button>
         </div>
