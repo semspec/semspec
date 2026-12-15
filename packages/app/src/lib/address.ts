@@ -10,6 +10,9 @@ import { applyLink, linkOf, useAppStore } from './store';
 // than the state. The page ignores such an event for this time, in milliseconds.
 const OWN_WINDOW = 5000;
 
+// True when 2 lists hold the same values, whatever their order.
+const sameList = (a: string[], b: string[]): boolean => a.length === b.length && a.every((x) => b.includes(x));
+
 // True when the hash names what the state already shows.
 function same(hash: string): boolean {
   const link = parseLink(hash);
@@ -19,7 +22,10 @@ function same(hash: string): boolean {
     (link.scope === undefined || link.scope === now.scope) &&
     (link.node === undefined || link.node === now.node) &&
     (link.base === undefined || link.base === now.base) &&
-    (link.colour === undefined || link.colour === now.colour)
+    (link.colour === undefined || link.colour === now.colour) &&
+    (link.review === undefined || link.review === now.review) &&
+    (link.kinds === undefined || sameList(link.kinds, now.kinds ?? [])) &&
+    (link.lifecycles === undefined || sameList(link.lifecycles, now.lifecycles ?? []))
   );
 }
 

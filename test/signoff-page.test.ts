@@ -199,7 +199,7 @@ describe('req-signoff-commit: the bar', () => {
     expect(lists.returns.map((d) => `${d.graph}:${d.item.node}`)).toEqual(['one:b']);
     expect(lists.others).toEqual([{ graph: 'one', node: 'c' }, { graph: 'two', node: 'e' }, { graph: 'two', node: 'f' }]);
     expect(pendingCount(payload)).toBe(3);
-    expect(barLists(null)).toEqual({ signoffs: [], returns: [], others: [] });
+    expect(barLists(null)).toEqual({ signoffs: [], returns: [], states: [], others: [] });
     expect(pendingCount(undefined)).toBe(0);
   });
 

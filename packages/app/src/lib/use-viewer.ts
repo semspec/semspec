@@ -5,7 +5,7 @@
 import { useCallback, useMemo, type SetStateAction } from 'react';
 import { withChanges } from '@semspec/core';
 import { Core, type Model, type VEdge, type Walk } from './core';
-import { EMPTY_FILTERS, diffOfView, patchGraph, positionsOf, setChangesMode, setStatusMode, useAppStore, type CanvasMode, type GraphState, type Panel, type Scope, type View, type Viewport } from './store';
+import { EMPTY_FILTERS, diffOfView, patchGraph, positionsOf, setChangesMode, setStatusMode, setStatusReviewMode, useAppStore, type CanvasMode, type GraphState, type Panel, type Scope, type View, type Viewport } from './store';
 import { revealed } from './tree-open';
 
 export type { Panel, Scope, View };
@@ -49,7 +49,12 @@ export function useViewer(plain: Model, graph: string) {
   const setStatusColour = useCallback((on: boolean) => setStatusMode(graph, on), [graph]);
   const setChanges = useCallback((on: boolean) => setChangesMode(graph, on), [graph]);
   // The review shows in place of the canvas. A page that serve did not give has no way to turn it on.
-  const [review, setReview] = useField(graph, 'review');
+  const [review] = useField(graph, 'review');
+  // The sign-off review and the status review exclude each other. The review that turns on turns the other off.
+  const setReview = useCallback((on: boolean) => patchGraph(graph, on ? { review: true, statusReview: false } : { review: false }), [graph]);
+  const [statusReview] = useField(graph, 'statusReview');
+  const setStatusReview = useCallback((on: boolean) => setStatusReviewMode(graph, on), [graph]);
+  const [sort, setSort] = useField(graph, 'sort');
   const [panel, setPanel] = useField(graph, 'panel');
   const [open] = useField(graph, 'open');
   const [widths, setWidths] = useField(graph, 'widths');
@@ -233,6 +238,10 @@ export function useViewer(plain: Model, graph: string) {
     diff: changes ? graphDiff : undefined,
     review,
     setReview,
+    statusReview,
+    setStatusReview,
+    sort,
+    setSort,
     panel,
     setPanel,
     open,

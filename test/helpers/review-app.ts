@@ -30,6 +30,17 @@ const richer = (id: string): Record<string, any> => {
 };
 
 export const reviewVariants = (): SignoffVariant[] => signoffVariants(richer);
+
+// The lifecycle states of the 2 variants for the status review. The first state of each list is the fallback.
+export const STATES: Record<string, string[]> = { alpha: ['draft', 'ready', 'retired'], beta: ['planned', 'building', 'shipped'] };
+
+// The 2 variants of the review with a list of lifecycle states, so the status review has states to set.
+export const statusVariants = (): SignoffVariant[] =>
+  signoffVariants((id) => {
+    const base = richer(id);
+    const field = id === 'alpha' ? 'state' : 'phase';
+    return { ...base, lifecycle: { field, fallback: STATES[id][0], states: Object.fromEntries(STATES[id].map((s) => [s, s === 'retired' ? { muted: true } : {}])) } };
+  });
 export const markerOf = (v: SignoffVariant) => ({ field: v.label === 'alpha' ? 'how' : 'basis', code: v.label === 'alpha' ? 'inferred' : 'guess' });
 
 export const OLD_TEXT = 'The system keeps an old record.';
@@ -48,7 +59,7 @@ export interface ReviewFixture {
 //   n-new       a new node with the review marker
 //   n-return    an open return of Bob, and the review marker
 //   n-plain     a node of a kind that takes no sign-off
-export function reviewFixture(v: SignoffVariant, options: { files?: boolean } = { files: true }): ReviewFixture {
+export function reviewFixture(v: SignoffVariant, options: { files?: boolean; life?: Record<string, string> } = { files: true }): ReviewFixture {
   const n = v.names;
   const withResult = (node: Record<string, any>, outcome = 'passed'): Record<string, any> => ({
     ...node,
@@ -64,6 +75,8 @@ export function reviewFixture(v: SignoffVariant, options: { files?: boolean } = 
     { ...returned, returns: [buildReturnEntry(v.profile, returned, BOB, '2026-02-02T08:00:00Z', 'The second condition is vague.')] },
     { [n.id]: 'n-plain', [n.kind]: v.label === 'alpha' ? 'note' : 'epic', [v.label === 'alpha' ? 'title' : 'label']: 'A plain node' },
   ];
+  const lifeField = v.profile.lifecycle.field;
+  for (const [i, x] of current.entries()) if (options.life?.[x[n.id]]) current[i] = { ...x, [lifeField]: options.life[x[n.id]] };
   const graph = graphOf(v, current);
   const base = graphOf(v, [signed, outdatedBefore, returned, current[4]]);
   const model = buildModel(graph, v.profile);
@@ -73,7 +86,7 @@ export function reviewFixture(v: SignoffVariant, options: { files?: boolean } = 
   return { v, data, diff, base };
 }
 
-export const pending = (node: string, action: 'signoff' | 'return', over: Partial<SignoffPendingItem> = {}): SignoffPendingItem => ({
+export const pending = (node: string, action: 'signoff' | 'return' | 'state', over: Partial<SignoffPendingItem> = {}): SignoffPendingItem => ({
   node,
   action,
   ...(action === 'return' ? { comment: 'Too vague.' } : {}),
@@ -130,17 +143,23 @@ export function mockSignoff(server: MockServer): void {
         if (failed) return reply(failed.status, { error: failed.error });
         if (url === '/api/signoff/decide') {
           const item = pending(body.node, body.action, { ...(body.comment !== undefined ? { comment: body.comment } : {}) });
-          graph().pending = [...graph().pending.filter((p) => p.node !== body.node), item];
+          graph().pending = [...graph().pending.filter((p) => !(p.node === body.node && p.action !== 'state')), item];
+          return reply(200, { graph: body.graph, decision: item });
+        }
+        if (url === '/api/signoff/state') {
+          const item = pending(body.node, 'state', { state: body.state });
+          graph().pending = [...graph().pending.filter((p) => !(p.node === body.node && p.action === 'state')), item];
           return reply(200, { graph: body.graph, decision: item });
         }
         if (url === '/api/signoff/withdraw') {
-          const removed = graph().pending.filter((p) => p.node === body.node).length;
-          graph().pending = graph().pending.filter((p) => p.node !== body.node);
+          const mine = (p: SignoffPendingItem) => p.node === body.node && (p.action === 'state') === (body.action === 'state');
+          const removed = graph().pending.filter(mine).length;
+          graph().pending = graph().pending.filter((p) => !mine(p));
           return reply(200, { graph: body.graph, node: body.node, withdrawn: removed });
         }
         if (url === '/api/signoff/commit') {
           server.commits++;
-          const done = { commit: 'abcdef0123456789', signedOff: graph().pending.filter((p) => p.action === 'signoff').map((p) => p.node), returned: graph().pending.filter((p) => p.action === 'return').map((p) => p.node), warnings: [] as string[] };
+          const done = { commit: 'abcdef0123456789', signedOff: graph().pending.filter((p) => p.action === 'signoff').map((p) => p.node), returned: graph().pending.filter((p) => p.action === 'return').map((p) => p.node), ...(graph().pending.some((p) => p.action === 'state') ? { stateChanged: graph().pending.filter((p) => p.action === 'state').map((p) => ({ node: p.node, from: 'x', to: p.state })) } : {}), warnings: [] as string[] };
           graph().pending = [];
           return reply(200, { commits: [done] });
         }

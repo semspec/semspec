@@ -9,41 +9,61 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import {
   SIGNOFF_FILE_HASHES_KEY,
+  checkState,
   decisionEntry,
+  lifecycleOf,
   samePerson,
   signoffCommitMessage,
   signoffEntryFields,
+  signoffFingerprint,
   signoffReturnField,
   type SignoffCommitResult,
   type SignoffDecision,
+  type SignoffStateChange,
 } from '@semspec/core';
 import type { DecisionGraphRef } from './decisions-api';
 import { loadProfile } from './inputs';
 import { changedFiles, ensurePrivatePath, gitIdentity, gitText, headCommit, repoRelative, repoTop, reviewEnvironment } from './signoff-git';
 import { ReviewError, fileProblem, graphLocation, loadReviewGraph, readPending, updatePending, withPendingLock, type ReviewGraph, type ReviewOptions } from './signoff-review';
-import { applyEntryOps, nodePath, readRoot, valueAt, type EntryOp } from './signoff-text';
+import { applyEntryOps, applyFieldOps, nodePath, readRoot, valueAt, type EntryOp, type FieldOp } from './signoff-text';
 import { git } from './signoff-verify';
 
 // ---------- the text of a node file ----------
 
-// The new text of a node file: the committed text with the entries of the decisions added. See signoff-text.ts.
+// The new text of a node file: the committed text with the entries of the decisions added and the lifecycle field of the state changes set.
+// See signoff-text.ts. It returns the lifecycle changes too, with the state that the committed file holds now.
 // It throws a message when a node is not in the file or changed after its decision.
-function newText(text: string, rel: string, items: { d: SignoffDecision; g: ReviewGraph }[]): string {
+function newText(text: string, rel: string, items: { d: SignoffDecision; g: ReviewGraph }[]): { text: string; states: SignoffStateChange[] } {
   let root: unknown;
   try {
     root = readRoot(text);
   } catch (e) {
     throw new Error(`The committed file "${rel}" is not valid YAML: ${(e as Error).message}`);
   }
-  const ops: EntryOp[] = items.map(({ d, g }) => {
+  const ops: EntryOp[] = [];
+  const fields: FieldOp[] = [];
+  const states: SignoffStateChange[] = [];
+  for (const { d, g } of items) {
     const path = nodePath(root, g.profile, d.node);
     if (!path) throw new ReviewError(409, `The committed file "${rel}" has no node "${d.node}". Withdraw the decision.`);
+    const node = valueAt(root, path);
+    const hashes = g.graph[SIGNOFF_FILE_HASHES_KEY] as Record<string, string> | undefined;
+    if (d.action === 'state') {
+      const to = checkState(g.profile, d.state);
+      if (signoffFingerprint(g.profile, node, hashes) !== d.fingerprint) throw new ReviewError(409, `The node "${d.node}" changed after the decision of ${d.name}. Withdraw the decision and decide again.`);
+      const from = lifecycleOf(g.profile, node);
+      if (from === to) throw new ReviewError(409, `The node "${d.node}" has the state "${to}" already. Withdraw the decision.`);
+      fields.push({ path, field: g.profile.lifecycle.field, value: to });
+      states.push({ node: d.node, from, to });
+      continue;
+    }
     const spec = g.profile.signoff!;
-    const entry = decisionEntry(g.profile, valueAt(root, path), d, g.graph[SIGNOFF_FILE_HASHES_KEY] as Record<string, string> | undefined);
+    const entry = decisionEntry(g.profile, node, d, hashes);
     const names = signoffEntryFields(spec);
-    return d.action === 'signoff' ? { path, field: spec.field, entry, replace: { name: d.name, email: d.email }, names } : { path, field: signoffReturnField(spec), entry, names };
-  });
-  return applyEntryOps(text, ops, rel);
+    ops.push(d.action === 'signoff' ? { path, field: spec.field, entry, replace: { name: d.name, email: d.email }, names } : { path, field: signoffReturnField(spec), entry, names });
+  }
+  const withEntries = ops.length ? applyEntryOps(text, ops, rel) : text;
+  return { text: fields.length ? applyFieldOps(withEntries, fields, rel) : withEntries, states };
 }
 
 // ---------- the plan ----------
@@ -66,6 +86,7 @@ interface Plan {
   decisions: SignoffDecision[];
   signedOff: string[];
   returned: string[];
+  states: SignoffStateChange[];
 }
 
 // The repositories of the graphs. A graph with no key `signoff` is left out. A graph in no repository gives a ReviewError.
@@ -116,13 +137,16 @@ function plan(top: string, refs: DecisionGraphRef[], options: ReviewOptions): Pl
     }
   }
   const files: PlanFile[] = [];
+  const states: SignoffStateChange[] = [];
   for (const [rel, items] of byFile) {
     const tree = gitText(top, ['ls-tree', head, '--', rel], env).trim();
     const [mode, , oldBlob] = tree.split(/\s+/);
     if (!mode || !oldBlob) throw new ReviewError(409, `The file "${rel}" is not in HEAD.`);
     const oldText = gitText(top, ['cat-file', 'blob', oldBlob], env);
     try {
-      files.push({ rel, mode, oldBlob, oldText, newText: newText(oldText, rel, items), newBlob: '' });
+      const made = newText(oldText, rel, items);
+      states.push(...made.states);
+      files.push({ rel, mode, oldBlob, oldText, newText: made.text, newBlob: '' });
     } catch (e) {
       throw e instanceof ReviewError ? e : new ReviewError(409, (e as Error).message);
     }
@@ -135,6 +159,7 @@ function plan(top: string, refs: DecisionGraphRef[], options: ReviewOptions): Pl
     decisions,
     signedOff: decisions.filter((d) => d.action === 'signoff').map((d) => d.node),
     returned: decisions.filter((d) => d.action === 'return').map((d) => d.node),
+    states,
   };
 }
 
@@ -193,7 +218,7 @@ function commitGroup(top: string, group: DecisionGraphRef[], options: ReviewOpti
     const p = plan(top, group, options);
     if (!p) return undefined;
     const tree = writeTree(p, env, cleanup);
-    const message = signoffCommitMessage(p.person, p.signedOff, p.returned);
+    const message = signoffCommitMessage(p.person, p.signedOff, p.returned, p.states);
     const made = git(top, ['commit-tree', tree, '-p', p.head, '-S', '-m', message], env);
     if (made.status !== 0) throw new ReviewError(409, `git could not make the signed commit: ${made.stderr.trim() || `status ${String(made.status)}`}`);
     const commit = made.stdout.toString('utf8').trim();
@@ -202,7 +227,7 @@ function commitGroup(top: string, group: DecisionGraphRef[], options: ReviewOpti
     // The commit exists. The decisions are done, so the pending file loses them.
     const done = p.decisions;
     updatePending(top, env, (list) => ({ list: list.filter((x) => !done.some((d) => d.graph === x.graph && d.node === x.node && samePerson(d, x))), value: undefined }));
-    return { commit, signedOff: p.signedOff, returned: p.returned, warnings: refreshWorkingTree(p, env) };
+    return { commit, signedOff: p.signedOff, returned: p.returned, ...(p.states.length ? { stateChanged: p.states } : {}), warnings: refreshWorkingTree(p, env) };
   });
 }
 

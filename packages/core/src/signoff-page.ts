@@ -120,8 +120,13 @@ export const queueCounts = (q: ReviewQueue): Record<keyof ReviewQueue, number> =
 // The graph part of the payload of serve, by graph id.
 export const graphPayload = (payload: SignoffPayload | null | undefined, graph: string): SignoffGraphPayload | undefined => payload?.graphs.find((g) => g.id === graph);
 
-// The pending decision of a node, or undefined.
-export const pendingOf = (payload: SignoffPayload | null | undefined, graph: string, node: string): SignoffPendingItem | undefined => graphPayload(payload, graph)?.pending.find((d) => d.node === node);
+// The pending sign-off or return of a node, or undefined. A pending state change is not a decision of this kind.
+export const pendingOf = (payload: SignoffPayload | null | undefined, graph: string, node: string): SignoffPendingItem | undefined =>
+  graphPayload(payload, graph)?.pending.find((d) => d.node === node && d.action !== 'state');
+
+// The pending state change of a node, or undefined.
+export const pendingStateOf = (payload: SignoffPayload | null | undefined, graph: string, node: string): SignoffPendingItem | undefined =>
+  graphPayload(payload, graph)?.pending.find((d) => d.node === node && d.action === 'state');
 
 // A pending decision with the id of its graph.
 export interface BarDecision {
@@ -129,20 +134,21 @@ export interface BarDecision {
   item: SignoffPendingItem;
 }
 
-// What the bar counts: the pending sign-offs, the pending returns, and the other changed nodes.
+// What the bar counts: the pending sign-offs, the pending returns, the pending state changes, and the other changed nodes.
 // The other changed nodes have a node file with changes that git does not hold in HEAD. They are not part of the commit.
 // A node with a pending decision is not an other changed node.
 export interface BarLists {
   signoffs: BarDecision[];
   returns: BarDecision[];
+  states: BarDecision[];
   others: { graph: string; node: string }[];
 }
 
 export function barLists(payload: SignoffPayload | null | undefined): BarLists {
-  const out: BarLists = { signoffs: [], returns: [], others: [] };
+  const out: BarLists = { signoffs: [], returns: [], states: [], others: [] };
   for (const g of payload?.graphs ?? []) {
     const decided = new Set(g.pending.map((d) => d.node));
-    for (const item of g.pending) (item.action === 'signoff' ? out.signoffs : out.returns).push({ graph: g.id, item });
+    for (const item of g.pending) (item.action === 'signoff' ? out.signoffs : item.action === 'state' ? out.states : out.returns).push({ graph: g.id, item });
     for (const node of g.changed) if (!decided.has(node)) out.others.push({ graph: g.id, node });
   }
   return out;
@@ -167,14 +173,15 @@ export function graphPerson(payload: SignoffPayload | null | undefined, graph: s
 // Why a node takes no decision now, or undefined when it takes one. The reasons are in this order:
 // no git identity, a graph with an error, a node file with changes that git does not hold in HEAD.
 // `file` names the file of the node, when the page knows it.
-export function decisionBlock(payload: SignoffPayload | null | undefined, graph: string, node: string, file?: string): string | undefined {
+// `kind` 'state' looks at the pending state change of the node, and by default the pending sign-off or return.
+export function decisionBlock(payload: SignoffPayload | null | undefined, graph: string, node: string, file?: string, kind?: 'state'): string | undefined {
   if (!payload) return 'The server gave no sign-off data.';
   const g = graphPayload(payload, graph);
   if (!g) return 'The server gives no sign-off for this graph.';
   const who = graphPerson(payload, graph);
   if (!who.person) return who.personError ?? 'Git has no identity for this repository. Run "git config user.name <your name>" and "git config user.email <your email>".';
   if (g.error) return g.error;
-  const pending = g.pending.find((d) => d.node === node);
+  const pending = g.pending.find((d) => d.node === node && (d.action === 'state') === (kind === 'state'));
   if (pending && !pending.clean && pending.problem) return pending.problem;
   if (g.changed.includes(node)) return `The file${file ? ` "${file}"` : ''} of this node has changes that are not committed, so the node takes no decision. Commit or discard the changes first.`;
   return undefined;

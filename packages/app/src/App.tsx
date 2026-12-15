@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 import { useMemo, useRef, useState, useEffect } from 'react';
-import { ArrowLeft, ChevronDown, ClipboardCheck, GitCompare, Info, Layers, ListTree, Menu, Monitor, Moon, Network, Palette, RotateCcw, Sun, Table2, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ClipboardCheck, GitCompare, Info, Layers, ListChecks, ListTree, Menu, Monitor, Moon, Network, Palette, RotateCcw, Sun, Table2, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
@@ -21,6 +21,7 @@ import { TreePanel } from '@/components/tree-panel';
 import { BaseControl } from '@/components/base-control';
 import { DecisionDashboard, DecisionsEntry } from '@/components/decision-dashboard';
 import { ReviewPanel, ReviewToggle, SignoffBar, useReviewAvailable } from '@/components/signoff-review';
+import { StatusReviewPanel, StatusReviewToggle } from '@/components/status-review';
 import { incomingCrossLinks, kindColorCss, workspaceViews, type PageDiff, type WorkspaceData } from '@semspec/core';
 import { fetchDiff } from '@/lib/base-source';
 import { Core, setProfile, type Model } from '@/lib/core';
@@ -167,6 +168,8 @@ function Welcome({ v, onStart }: { v: Viewer; onStart?: () => void }) {
 function CenterView({ v, onStart, center, onCentered }: { v: Viewer; onStart?: () => void; center?: CenterTarget | null; onCentered?: (seq: number) => void }) {
   // The review shows in place of the canvas. A stored review state does nothing on a page that has no review.
   const reviewAvailable = useReviewAvailable(v.graph);
+  // The status review shows on every page. Only its state control needs serve.
+  if (v.statusReview) return <StatusReviewPanel v={v} />;
   if (v.review && reviewAvailable) return <ReviewPanel v={v} />;
   if (!v.scope && !v.walk) return <Welcome v={v} onStart={onStart} />;
   if (v.view === 'table') return <TableView v={v} />;
@@ -443,6 +446,7 @@ function GraphApp({
             )}
             <ChangesToggle v={v} />
             <ReviewToggle v={v} />
+            <StatusReviewToggle v={v} />
             <BaseControl />
             <DecisionsEntry />
             <Tabs value={v.view} onValueChange={(val) => v.setView(val as View)}>
@@ -617,6 +621,9 @@ function PhoneHeader({
                 <ClipboardCheck /> Review
               </DropdownMenuCheckboxItem>
             )}
+            <DropdownMenuCheckboxItem checked={v.statusReview} onCheckedChange={v.setStatusReview} data-testid="status-review-menu-item">
+              <ListChecks /> Status review
+            </DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuLabel>Theme</DropdownMenuLabel>

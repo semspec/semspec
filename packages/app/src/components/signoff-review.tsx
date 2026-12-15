@@ -401,8 +401,8 @@ export function SignoffBar({ v }: { v: Viewer }) {
   // The file of a node as the model of its graph names it, or the id of the node.
   const fileOf = (graph: string, node: string): string => ws.graphs.find((g) => g.id === graph)?.model.files?.[node] ?? node;
   const lists = barLists(payload);
-  const pending = lists.signoffs.length + lists.returns.length;
-  if (!available || !(v.review || pending > 0 || commit.error || commit.done)) return null;
+  const pending = lists.signoffs.length + lists.returns.length + lists.states.length;
+  if (!available || !(v.review || v.statusReview || pending > 0 || commit.error || commit.done)) return null;
   const decisionList = (items: { graph: string; item: SignoffPendingItem }[]) => (
     <ul className="flex flex-col gap-2 text-sm">
       {items.map(({ graph, item }) => (
@@ -412,6 +412,7 @@ export function SignoffBar({ v }: { v: Viewer }) {
           </Button>
           <code className="font-mono text-[11px] break-all text-muted-foreground">{item.file || item.node}</code>
           {item.comment && <span className="text-xs break-words text-muted-foreground">{item.comment}</span>}
+          {item.state !== undefined && <span className="text-xs break-words text-muted-foreground">New state: {Core.fieldLabel(Core.profile.lifecycle.field, item.state)}</span>}
           {!item.clean && item.problem && <span className="text-xs break-words text-destructive">{item.problem}</span>}
         </li>
       ))}
@@ -425,6 +426,9 @@ export function SignoffBar({ v }: { v: Viewer }) {
         </BarList>
         <BarList label="returned for revision" count={lists.returns.length} testId="bar-returns">
           {decisionList(lists.returns)}
+        </BarList>
+        <BarList label={lists.states.length === 1 ? 'state change pending' : 'state changes pending'} count={lists.states.length} testId="bar-states">
+          {decisionList(lists.states)}
         </BarList>
         <BarList label={lists.others.length === 1 ? 'other changed node' : 'other changed nodes'} count={lists.others.length} testId="bar-others">
           <p className="mb-2 text-xs text-muted-foreground">The file of each node below has changes that are not committed. The commit leaves them out, and the node takes no decision.</p>
@@ -455,7 +459,7 @@ export function SignoffBar({ v }: { v: Viewer }) {
       )}
       {commit.done && (
         <div className="text-sm break-words text-muted-foreground" data-testid="commit-done">
-          {commit.done.map((c) => `Committed ${c.commit.slice(0, 7)}: ${c.signedOff.length} signed off, ${c.returned.length} returned.`).join(' ')}
+          {commit.done.map((c) => `Committed ${c.commit.slice(0, 7)}: ${c.signedOff.length} signed off, ${c.returned.length} returned${c.stateChanged?.length ? `, ${c.stateChanged.length} with a new state` : ''}.`).join(' ')}
           {commit.done.flatMap((c) => c.warnings).map((w, i) => (
             <span key={i} className="block text-warn">
               {w}

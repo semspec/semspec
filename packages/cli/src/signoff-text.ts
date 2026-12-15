@@ -199,3 +199,80 @@ export function applyEntryOps(text: string, ops: EntryOp[], rel: string): string
   if (!holds(out)) throw new Error(`The entries cannot be written into "${rel}" without a change of its other content, so Semspec writes nothing. Add the entries by hand.`);
   return out;
 }
+
+// ---------- the set of a field ----------
+
+// 1 value to set in 1 field of a node. The field holds a text.
+export interface FieldOp {
+  path: Path;
+  field: string;
+  value: string;
+}
+
+// The words that a reader of YAML 1.1 reads as a boolean or as null. A value with 1 of these words gets quotes, so every reader reads a text.
+const YAML_1_1_WORDS = /^(y|n|yes|no|on|off|true|false|null|~)$/i;
+
+// The text of a value in a YAML file: plain when it is safe, else in quotes.
+function valueText(value: string): string {
+  const text = stringify(value, { lineWidth: 0 }).trimEnd();
+  return YAML_1_1_WORDS.test(value) || text.includes('\n') ? JSON.stringify(value) : text;
+}
+
+// The edits that set 1 field, or undefined when the shape needs the writer of the library.
+// A field that exists gets the new text in place of its value, so a comment after the value stays. A missing field gets a new line after the last line of the node.
+function fieldEdits(text: string, doc: Document, op: FieldOp, nl: string): Edit[] | undefined {
+  const map = (op.path.length ? doc.getIn(op.path, true) : doc.contents) as YAMLMap | null;
+  if (!isMap(map) || map.flow || !range(map) || !map.items.length) return undefined;
+  const pair = map.items.find((p) => isScalar(p.key) && p.key.value === op.field);
+  if (pair) {
+    const value = pair.value;
+    const at = range(value);
+    if (!isScalar(value) || !at || value.value === null || at[0] === at[1]) return undefined;
+    if (value.type !== 'PLAIN' && value.type !== 'QUOTE_DOUBLE' && value.type !== 'QUOTE_SINGLE') return undefined;
+    return [{ start: at[0], end: at[1], insert: valueText(op.value) }];
+  }
+  const first = range(map.items[0].key as unknown)?.[0];
+  if (first === undefined) return undefined;
+  const indent = first - lineStart(text, first);
+  const end = lineEnd(text, range(map)![1]);
+  const line = `${' '.repeat(indent)}${op.field}: ${valueText(op.value)}`;
+  return [end.broken ? { start: end.at, end: end.at, insert: `${line}${nl}` } : { start: end.at, end: end.at, insert: `${nl}${line}` }];
+}
+
+// Sets the fields in the text of a node file. The other lines stay as they are: the comments, the order of the keys, the quotes and the spaces.
+// The function checks the result by reading it again. A splice that fails the check falls back to the writer of the library.
+// It throws a message when the text is not valid YAML or no way keeps the other content.
+export function applyFieldOps(text: string, ops: FieldOp[], rel: string): string {
+  const doc = parseDocument(text);
+  if (doc.errors.length) throw new Error(`The committed file "${rel}" is not valid YAML: ${doc.errors[0].message}`);
+  const root = parse(text) as unknown;
+  for (const op of ops) valueAt(root, op.path)[op.field] = op.value;
+  const expected = canonical(root);
+  const holds = (out: string): boolean => {
+    try {
+      return canonical(parse(out)) === expected;
+    } catch {
+      return false;
+    }
+  };
+  const nl = text.includes('\r\n') ? '\r\n' : '\n';
+  const all: { edit: Edit; order: number }[] = [];
+  let spliced = true;
+  for (const [order, op] of ops.entries()) {
+    const edits = fieldEdits(text, doc, op, nl);
+    if (!edits) {
+      spliced = false;
+      break;
+    }
+    edits.forEach((edit) => all.push({ edit, order }));
+  }
+  if (spliced) {
+    const out = applyEdits(text, all);
+    if (holds(out)) return out;
+  }
+  const again = parseDocument(text);
+  for (const op of ops) again.setIn([...op.path, op.field], op.value);
+  const out = again.toString({ lineWidth: 0 });
+  if (!holds(out)) throw new Error(`The state cannot be written into "${rel}" without a change of its other content, so Semspec writes nothing. Set the state by hand.`);
+  return out;
+}

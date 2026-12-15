@@ -6,7 +6,7 @@
 import { create } from 'zustand';
 import { SIGNOFF_STALE_TEXT, type SignoffAction, SignoffCommitResult, SignoffPayload, SignoffSincePayload } from '@semspec/core';
 import { hasDecisionsToken } from './decisions-source';
-import { fetchPatch, fetchSignoff, fetchSince, sendCommit, sendDecision, sendWithdraw } from './signoff-source';
+import { fetchPatch, fetchSignoff, fetchSince, sendCommit, sendDecision, sendState, sendWithdraw } from './signoff-source';
 
 export interface SinceState {
   status: 'loading' | 'ready' | 'error';
@@ -33,6 +33,9 @@ export interface SignoffStoreState {
 
 // The key of a node in the maps of the store.
 export const nodeKey = (graph: string, node: string): string => `${graph}\u0000${node}`;
+
+// The key of the state change of a node. It is apart from the key of the sign-off, so the 2 requests do not block each other.
+export const stateKey = (graph: string, node: string): string => `${nodeKey(graph, node)}\u0000state`;
 
 const DRAFTS_KEY = 'semspec:signoff-drafts';
 
@@ -90,8 +93,7 @@ export const commentOf = (s: SignoffStoreState, graph: string, node: string): st
 
 // Runs a request for 1 node. The node is busy while it runs. A failure sets the error of the node.
 // A success reads the list again. It returns true when the server took the request.
-async function forNode(graph: string, node: string, run: () => Promise<unknown>, after?: () => void): Promise<boolean> {
-  const key = nodeKey(graph, node);
+async function forNode(graph: string, node: string, run: () => Promise<unknown>, after?: () => void, key = nodeKey(graph, node)): Promise<boolean> {
   if (useSignoffStore.getState().busy[key]) return false;
   useSignoffStore.setState((s) => ({ busy: { ...s.busy, [key]: true }, failures: { ...s.failures, [key]: '' } }));
   try {
@@ -132,6 +134,14 @@ export async function decideNode(graph: string, node: string, action: SignoffAct
 }
 
 export const withdrawNode = (graph: string, node: string): Promise<boolean> => forNode(graph, node, () => sendWithdraw({ graph, node }));
+
+// Sets the lifecycle state of a node as a pending change. `fingerprint` is the fingerprint of the node as the item showed it.
+// serve refuses the change when the node has another fingerprint now, and the page then reads itself again.
+export const setNodeState = (graph: string, node: string, state: string, fingerprint: string): Promise<boolean> =>
+  forNode(graph, node, () => sendState({ graph, node, state, fingerprint }), undefined, stateKey(graph, node));
+
+// Withdraws the pending state change of a node.
+export const withdrawNodeState = (graph: string, node: string): Promise<boolean> => forNode(graph, node, () => sendWithdraw({ graph, node, action: 'state' }), undefined, stateKey(graph, node));
 
 // Makes the commit of the pending decisions. A failure keeps the pending decisions and sets the error of the bar.
 export async function commitDecisions(): Promise<boolean> {
