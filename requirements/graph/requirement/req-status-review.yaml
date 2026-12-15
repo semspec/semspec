@@ -1,0 +1,32 @@
+id: req-status-review
+kind: requirement
+title: Review a set of nodes and set their lifecycle state
+state: draft
+priority: now
+statement: "A person goes through a set of nodes 1 by 1 in a focused review, reads the title and the statement of each node, and sets its lifecycle state. The work of an agent often waits for this decision, for example on the draft nodes of a release."
+capabilities:
+  - cap-signoff
+area:
+  - app
+acceptance:
+  - id: queue
+    text: "The review lists the nodes that the view shows, with the scope and the filters of the view, in the order of the table. It shows the number of nodes and the position of the current node."
+    status: open
+  - id: link
+    text: "The page address holds the review, the scope, the kind filter and the lifecycle filter. A link with these values opens the same review, so a person or an agent can send the exact set of nodes."
+    status: open
+  - id: summary
+    text: "Each item of the review shows the kind, the id, the title, the statement and the lifecycle state of its node. A person expands an item to see all the details of the node, the same as in the details panel."
+    status: open
+  - id: step
+    text: "A person goes to the next item and to the previous item with a button and with the keys J and K. A key in a text field does not move the review."
+    status: open
+  - id: set-state
+    text: "In the live mode of serve, a person sets the lifecycle state of a node to a state that the profile names. The change is a pending decision of req-signoff-commit. It carries the fingerprint of the node as the item showed it, and serve refuses it when the node has another fingerprint now."
+    status: open
+  - id: commit-state
+    text: "The commit and the patch of req-signoff-commit set the lifecycle field of each node with a pending state change. They keep the other content of the file, the order of the keys and the comments, and the commit message names each change."
+    status: open
+  - id: read-only
+    text: "A page built as 1 HTML file and a page with no server show the review with no state change, because they cannot write a file."
+    status: open
