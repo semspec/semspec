@@ -4,9 +4,11 @@
 // and the working tree. The repositories are real git in temporary folders. The git setup is isolated, see test/helpers/signoff-git.ts.
 // The 2 variants have other lifecycle fields and other states, so a hard-coded field or state fails a test.
 import { request as httpRequest } from 'node:http';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { allowedStates, lifecycleOf, signoffCommitMessage, signoffFingerprint } from '@semspec/core';
+import { COMBINED_TEXT, allowedStates, lifecycleOf, pendingText, signoffCommitMessage, signoffFingerprint, type SignoffDecision } from '@semspec/core';
 import { TOKEN_HEADER } from '../packages/cli/src/api-guard';
 import type { DecisionGraphRef } from '../packages/cli/src/decisions-api';
 import { startServer } from '../packages/cli/src/index';
@@ -14,7 +16,7 @@ import { commitPending, patchPending } from '../packages/cli/src/signoff-commit'
 import { ReviewError, decide, listReview, setState, withdraw } from '../packages/cli/src/signoff-review';
 import { applyFieldOps } from '../packages/cli/src/signoff-text';
 import { Repo, useSigningSetup, writeProject } from './helpers/signoff-git';
-import { ownerNode, signoffVariants, type SignoffVariant } from './helpers/signoff';
+import { ALICE, ownerNode, signoffVariants, type SignoffVariant } from './helpers/signoff';
 
 const setup = useSigningSetup();
 const GIT = 120_000;
@@ -74,14 +76,14 @@ describe('req-status-review: set-state', () => {
     for (const v of variants) {
       const f = fixture(v);
       const before = [f.repo.read(f.file('node-1')), f.repo.read(f.file('node-2')), f.repo.head()];
-      const item = setState(f.ref, { node: 'node-1', state: f.life.other, fingerprint: fp(v, 'node-1') }, opts);
+      const item = setState(f.ref, { node: 'node-1', state: f.life.other, from: f.life.fallback, fingerprint: fp(v, 'node-1') }, opts);
       expect(item).toMatchObject({ node: 'node-1', action: 'state', state: f.life.other, name: 'Alice Example', time: NOW, clean: true, file: f.file('node-1') });
       expect(JSON.parse(f.repo.pendingText()).decisions).toEqual([expect.objectContaining({ node: 'node-1', action: 'state', state: f.life.other, fingerprint: fp(v, 'node-1') })]);
       expect(listReview([f.ref], opts).graphs[0].pending.map((p) => `${p.node}:${p.action}:${p.state}`)).toEqual([`node-1:state:${f.life.other}`]);
       expect([f.repo.read(f.file('node-1')), f.repo.read(f.file('node-2')), f.repo.head()]).toEqual(before);
       expect(f.repo.status()).toBe('');
       // A second change of the same node replaces the first.
-      setState(f.ref, { node: 'node-1', state: f.life.quoted, fingerprint: fp(v, 'node-1') }, opts);
+      setState(f.ref, { node: 'node-1', state: f.life.quoted, from: f.life.fallback, fingerprint: fp(v, 'node-1') }, opts);
       expect(listReview([f.ref], opts).graphs[0].pending.map((p) => p.state)).toEqual([f.life.quoted]);
     }
   }, GIT);
@@ -89,7 +91,7 @@ describe('req-status-review: set-state', () => {
   it('set-state: refuses a state that the profile does not name, an old fingerprint, a node file with changes, the state that the node has now and an unknown node, with nothing saved', () => {
     for (const v of variants) {
       const f = fixture(v);
-      const refuse = (input: { node: string; state: unknown; fingerprint: string }, status: number, text: string) => {
+      const refuse = (input: { node: string; state: unknown; from: string; fingerprint: string }, status: number, text: string) => {
         let error: unknown;
         try {
           setState(f.ref, input, opts);
@@ -101,13 +103,13 @@ describe('req-status-review: set-state', () => {
         expect((error as ReviewError).message).toContain(text);
         expect(f.repo.pendingText()).toBe('');
       };
-      refuse({ node: 'node-1', state: 'invented', fingerprint: fp(v, 'node-1') }, 400, 'is not a lifecycle state of the profile');
-      refuse({ node: 'node-1', state: 7, fingerprint: fp(v, 'node-1') }, 400, 'The state must be a text.');
-      refuse({ node: 'node-1', state: f.life.other, fingerprint: 'old' }, 409, 'The node changed after the page showed it.');
-      refuse({ node: 'node-1', state: f.life.fallback, fingerprint: fp(v, 'node-1') }, 409, 'already');
-      refuse({ node: 'none', state: f.life.other, fingerprint: 'x' }, 404, 'Unknown node "none"');
+      refuse({ node: 'node-1', state: 'invented', from: f.life.fallback, fingerprint: fp(v, 'node-1') }, 400, 'is not a lifecycle state of the profile');
+      refuse({ node: 'node-1', state: 7, from: f.life.fallback, fingerprint: fp(v, 'node-1') }, 400, 'The state must be a text.');
+      refuse({ node: 'node-1', state: f.life.other, from: f.life.fallback, fingerprint: 'old' }, 409, 'The node changed after the page showed it.');
+      refuse({ node: 'node-1', state: f.life.fallback, from: f.life.fallback, fingerprint: fp(v, 'node-1') }, 409, 'already');
+      refuse({ node: 'none', state: f.life.other, from: f.life.fallback, fingerprint: 'x' }, 404, 'Unknown node "none"');
       f.repo.write(f.file('node-2'), `${f.repo.read(f.file('node-2'))}# a change\n`);
-      refuse({ node: 'node-2', state: f.life.other, fingerprint: fp(v, 'node-2') }, 409, 'has changes that are not committed');
+      refuse({ node: 'node-2', state: f.life.other, from: f.life.fallback, fingerprint: fp(v, 'node-2') }, 409, 'has changes that are not committed');
     }
   }, GIT);
 
@@ -115,12 +117,12 @@ describe('req-status-review: set-state', () => {
     for (const v of variants) {
       const f = fixture(v);
       decide(f.ref, { node: 'node-1', action: 'signoff', fingerprint: fp(v, 'node-1') }, opts);
-      setState(f.ref, { node: 'node-1', state: f.life.other, fingerprint: fp(v, 'node-1') }, opts);
+      setState(f.ref, { node: 'node-1', state: f.life.other, from: f.life.fallback, fingerprint: fp(v, 'node-1') }, opts);
       const kinds = () => listReview([f.ref], opts).graphs[0].pending.map((p) => p.action).sort();
       expect(kinds()).toEqual(['signoff', 'state']);
       expect(withdraw(f.ref, 'node-1', opts, 'state')).toBe(1);
       expect(kinds()).toEqual(['signoff']);
-      setState(f.ref, { node: 'node-1', state: f.life.other, fingerprint: fp(v, 'node-1') }, opts);
+      setState(f.ref, { node: 'node-1', state: f.life.other, from: f.life.fallback, fingerprint: fp(v, 'node-1') }, opts);
       expect(withdraw(f.ref, 'node-1', opts)).toBe(1);
       expect(kinds()).toEqual(['state']);
       expect(() => withdraw(f.ref, 'node-1', opts)).toThrow('no pending decision');
@@ -150,8 +152,8 @@ describe('req-status-review: set-state', () => {
           req.on('error', fail);
           req.end(JSON.stringify(body));
         });
-      const good = { graph: 'main', node: 'node-1', state: f.life.other, fingerprint: fp(v, 'node-1') };
-      const missing = await post('/api/signoff/state', { graph: 'main', node: 'node-1', state: f.life.other });
+      const good = { graph: 'main', node: 'node-1', state: f.life.other, from: f.life.fallback, fingerprint: fp(v, 'node-1') };
+      const missing = await post('/api/signoff/state', { graph: 'main', node: 'node-1', state: f.life.other, from: f.life.fallback });
       expect(missing.status).toBe(400);
       expect(missing.json.error).toContain('"fingerprint"');
       expect((await post('/api/signoff/state', { ...good, state: 'invented' })).status).toBe(400);
@@ -177,8 +179,8 @@ describe('req-status-review: commit-state', () => {
       const f = fixture(v);
       const first = f.repo.read(f.file('node-1'));
       const second = f.repo.read(f.file('node-2'));
-      setState(f.ref, { node: 'node-1', state: f.life.quoted, fingerprint: fp(v, 'node-1') }, opts);
-      setState(f.ref, { node: 'node-2', state: f.life.other, fingerprint: fp(v, 'node-2') }, opts);
+      setState(f.ref, { node: 'node-1', state: f.life.quoted, from: f.life.fallback, fingerprint: fp(v, 'node-1') }, opts);
+      setState(f.ref, { node: 'node-2', state: f.life.other, from: f.life.fallback, fingerprint: fp(v, 'node-2') }, opts);
       // A sign-off of the same node goes into the same commit.
       decide(f.ref, { node: 'node-2', action: 'signoff', fingerprint: fp(v, 'node-2') }, opts);
       const head = f.repo.head();
@@ -222,8 +224,8 @@ describe('req-status-review: commit-state', () => {
   it('commit-state: the patch applies with git apply --cached on a clean file and gives the same file as the commit', () => {
     for (const v of variants) {
       const f = fixture(v);
-      setState(f.ref, { node: 'node-1', state: f.life.other, fingerprint: fp(v, 'node-1') }, opts);
-      setState(f.ref, { node: 'node-2', state: f.life.quoted, fingerprint: fp(v, 'node-2') }, opts);
+      setState(f.ref, { node: 'node-1', state: f.life.other, from: f.life.fallback, fingerprint: fp(v, 'node-1') }, opts);
+      setState(f.ref, { node: 'node-2', state: f.life.quoted, from: f.life.fallback, fingerprint: fp(v, 'node-2') }, opts);
       const patch = patchPending([f.ref], opts);
       expect(patch).toContain(`+${f.life.field}: ${f.life.other}`);
       expect(patch).toContain(`diff --git a/${f.file('node-2')} b/${f.file('node-2')}`);
@@ -243,7 +245,7 @@ describe('req-status-review: commit-state', () => {
   it('commit-state: refuses the commit when the node changed in HEAD after the decision, and when its file has changes, and keeps the pending decision', () => {
     for (const v of variants) {
       const f = fixture(v);
-      setState(f.ref, { node: 'node-1', state: f.life.other, fingerprint: fp(v, 'node-1') }, opts);
+      setState(f.ref, { node: 'node-1', state: f.life.other, from: f.life.fallback, fingerprint: fp(v, 'node-1') }, opts);
       f.repo.write(f.file('node-1'), `${f.repo.read(f.file('node-1'))}# a change\n`);
       expect(() => commitPending([f.ref], opts)).toThrow('has changes that are not committed');
       f.repo.git('checkout', '--', f.file('node-1'));
@@ -267,4 +269,150 @@ describe('req-status-review: the text of a field', () => {
     expect(parse(applyFieldOps('{id: a, phase: p}\n', [{ path: [], field: 'phase', value: 'q' }], 'f.yaml'))).toEqual({ id: 'a', phase: 'q' });
     expect(() => applyFieldOps('id: [', [{ path: [], field: 'phase', value: 'q' }], 'f.yaml')).toThrow('not valid YAML');
   });
+});
+
+describe('req-status-review: state-quote', () => {
+  it('state-quote: a word that YAML 1.1 reads as a boolean gets quotes also when a flow mapping or another change of the same file sends the file through the writer', () => {
+    for (const word of ['on', 'off', 'yes', 'no', 'y', 'n', 'true', 'null']) {
+      const flow = applyFieldOps('{id: item, phase: draft}\n', [{ path: [], field: 'phase', value: word }], 'f.yaml');
+      expect(flow).toContain(`"${word}"`);
+      expect(parse(flow, { version: '1.1' })).toEqual({ id: 'item', phase: word });
+      const mixed = applyFieldOps('nodes:\n  - {id: a, phase: draft}\n  - id: b\n    phase: draft\n', [{ path: ['nodes', 1], field: 'phase', value: word }, { path: ['nodes', 0], field: 'phase', value: word }], 'f.yaml');
+      expect(parse(mixed, { version: '1.1' })).toEqual({ nodes: [{ id: 'a', phase: word }, { id: 'b', phase: word }] });
+    }
+    expect(applyFieldOps('{id: item, phase: draft}\n', [{ path: [], field: 'phase', value: 'later' }], 'f.yaml')).not.toContain('"later"');
+  });
+});
+
+// The status of the ReviewError that a call throws, and its message.
+function refusal(call: () => unknown): { status: number; message: string } {
+  try {
+    call();
+  } catch (e) {
+    expect(e).toBeInstanceOf(ReviewError);
+    return { status: (e as ReviewError).status, message: (e as ReviewError).message };
+  }
+  throw new Error('The call did not throw.');
+}
+
+// Writes the pending file by hand, as a file of an older page or a second tool could leave it.
+function writePending(f: Fixture, list: SignoffDecision[]): void {
+  const path = join(f.repo.dir, f.repo.git('rev-parse', '--git-path', 'semspec/signoff-pending.json'));
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, pendingText(list));
+}
+
+describe('req-status-review: state-seen', () => {
+  it('state-seen: a state change carries the state that the item showed, and decide and commit refuse it when the node has another state now', () => {
+    for (const v of variants) {
+      const f = fixture(v);
+      const field = f.life.field;
+      const refused = refusal(() => setState(f.ref, { node: 'node-2', state: f.life.other, from: f.life.quoted, fingerprint: fp(v, 'node-2') }, opts));
+      expect(refused.status).toBe(409);
+      expect(refused.message).toContain('The node changed after the page showed it.');
+      expect(refused.message).toContain(`has the state "${f.life.fallback}" now`);
+      expect(f.repo.pendingText()).toBe('');
+      const item = setState(f.ref, { node: 'node-2', state: f.life.other, from: f.life.fallback, fingerprint: fp(v, 'node-2') }, opts);
+      expect(item.from).toBe(f.life.fallback);
+      expect(JSON.parse(f.repo.pendingText()).decisions[0].from).toBe(f.life.fallback);
+      // Someone commits another state of the node after the decision. The sign-off fingerprint does not change, and the commit must still refuse.
+      f.repo.write(f.file('node-2'), f.repo.read(f.file('node-2')).replace(`${field}: ${f.life.fallback}`, `${field}: ${f.life.quoted}`));
+      f.repo.commit('Change the state', false);
+      const head = f.repo.head();
+      expect(refusal(() => commitPending([f.ref], opts))).toMatchObject({ status: 409, message: expect.stringContaining('the person saw') });
+      expect(f.repo.head()).toBe(head);
+      expect(listReview([f.ref], opts).graphs[0].pending).toHaveLength(1);
+    }
+  }, GIT);
+
+  it('state-seen: the endpoint needs the field from as a text and answers 400 with none', async () => {
+    const [v] = variants;
+    const f = fixture(v);
+    const server = await startServer(f.graph, f.profile, 0, '127.0.0.1', [], undefined, { now: () => NOW });
+    try {
+      const url = server.url.replace('0.0.0.0', '127.0.0.1');
+      const token = /id="serve-data">\{"token":"([0-9a-f]+)"\}/.exec(await (await fetch(url)).text())![1];
+      const res = await fetch(new URL('/api/signoff/state', url), { method: 'POST', headers: { 'content-type': 'application/json', [TOKEN_HEADER]: token }, body: JSON.stringify({ graph: 'main', node: 'node-1', state: f.life.other, fingerprint: fp(v, 'node-1') }) });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toContain('"from"');
+      expect(f.repo.pendingText()).toBe('');
+    } finally {
+      await server.close();
+    }
+  }, GIT);
+});
+
+// The variants with a default kind and a state of the kind. A node with no kind field has the kind and the state of the profile.
+const defaultVariants = signoffVariants((label) => {
+  const life = LIFE[label];
+  const alpha = label === 'alpha';
+  return {
+    source: alpha ? { nodes: 'nodes', id: 'id', kind: 'kind', defaultKind: 'requirement' } : { nodes: 'items', id: 'ref', kind: 'sort', defaultKind: 'story' },
+    lifecycle: { field: life.field, fallback: life.fallback, states: life.states, byKind: { [alpha ? 'requirement' : 'story']: life.other } },
+  };
+});
+
+describe('req-status-review: state-eligible', () => {
+  it('state-eligible: the effective state of a node with no kind field comes from the default kind, and a node of a part or check kind takes no state change at decide and at commit', () => {
+    for (const v of defaultVariants) {
+      const life = LIFE[v.label];
+      const n = v.names;
+      const partKind = v.label === 'alpha' ? 'condition' : 'scenario';
+      const repo = setup.repo();
+      const nodes = [ownerNode(v, 'node-1', { [n.kind]: undefined }), { [n.id]: 'node-3', [n.kind]: partKind, [n.statement]: 'A part at the top of the graph.' }];
+      const p = writeProject(v, repo, nodes);
+      repo.commit('Add the project', false);
+      const ref: DecisionGraphRef = { id: 'main', label: 'Main', graphPath: p.graph, profilePath: p.profile, exclude: [] };
+      const f = { v, repo, ref, life, file: p.file } as unknown as Fixture;
+      const print = signoffFingerprint(v.profile, nodes[0]);
+      expect(lifecycleOf(v.profile, { [n.id]: 'x' })).toBe(life.other);
+      expect(refusal(() => setState(ref, { node: 'node-1', state: life.fallback, from: life.fallback, fingerprint: print }, opts))).toMatchObject({ status: 409, message: expect.stringContaining(`has the state "${life.other}" now`) });
+      const item = setState(ref, { node: 'node-1', state: life.fallback, from: life.other, fingerprint: print }, opts);
+      expect(item).toMatchObject({ state: life.fallback, from: life.other });
+      const [result] = commitPending([ref], opts);
+      expect(result.stateChanged).toEqual([{ node: 'node-1', from: life.other, to: life.fallback }]);
+      // A node of a part kind has no lifecycle.
+      const part = signoffFingerprint(v.profile, nodes[1]);
+      expect(refusal(() => setState(ref, { node: 'node-3', state: life.other, from: life.fallback, fingerprint: part }, opts))).toMatchObject({ status: 400, message: expect.stringContaining('no lifecycle state to set') });
+      writePending(f, [{ graph: 'graph', node: 'node-3', action: 'state', state: life.other, from: life.fallback, ...ALICE, time: NOW, fingerprint: part }]);
+      const head = repo.head();
+      expect(refusal(() => commitPending([ref], opts))).toMatchObject({ status: 409, message: expect.stringContaining('no lifecycle state to set') });
+      expect(repo.head()).toBe(head);
+    }
+  }, GIT);
+});
+
+// The variants whose sign-off fingerprint holds the lifecycle field.
+const combinedVariants = signoffVariants((label) => {
+  const life = LIFE[label];
+  return {
+    lifecycle: { field: life.field, fallback: life.fallback, states: life.states },
+    signoff:
+      label === 'alpha'
+        ? { kinds: ['requirement'], field: 'signoffs', fingerprint: { fields: ['statement', life.field] } }
+        : { kinds: ['story'], field: 'approvals', entry: { name: 'who', email: 'mail', date: 'on', fingerprint: 'print' }, fingerprint: { fields: ['summary', life.field] } },
+  };
+});
+
+describe('req-status-review: state-combined', () => {
+  it('state-combined: when the lifecycle field is a fingerprint field, a state change and a sign-off or a return of the same node are refused together at decide and at commit', () => {
+    for (const v of combinedVariants) {
+      const f = fixture(v);
+      const print = signoffFingerprint(v.profile, ownerNode(v));
+      decide(f.ref, { node: 'node-1', action: 'signoff', fingerprint: print }, opts);
+      const refused = refusal(() => setState(f.ref, { node: 'node-1', state: f.life.other, from: f.life.fallback, fingerprint: print }, opts));
+      expect(refused).toEqual({ status: 409, message: COMBINED_TEXT });
+      expect(listReview([f.ref], opts).graphs[0].pending.map((p) => p.action)).toEqual(['signoff']);
+      withdraw(f.ref, 'node-1', opts);
+      setState(f.ref, { node: 'node-1', state: f.life.other, from: f.life.fallback, fingerprint: print }, opts);
+      expect(refusal(() => decide(f.ref, { node: 'node-1', action: 'signoff', fingerprint: print }, opts))).toEqual({ status: 409, message: COMBINED_TEXT });
+      expect(refusal(() => decide(f.ref, { node: 'node-1', action: 'return', comment: 'Vague.', fingerprint: print }, opts))).toEqual({ status: 409, message: COMBINED_TEXT });
+      // A pending file with both, as a second tool could write it, is refused at the commit.
+      const state = { graph: 'graph', node: 'node-1', action: 'state' as const, state: f.life.other, from: f.life.fallback, ...ALICE, time: NOW, fingerprint: print };
+      writePending(f, [state, { ...state, action: 'signoff', state: undefined, from: undefined }]);
+      const head = f.repo.head();
+      expect(refusal(() => commitPending([f.ref], opts))).toEqual({ status: 409, message: COMBINED_TEXT });
+      expect(f.repo.head()).toBe(head);
+    }
+  }, GIT);
 });

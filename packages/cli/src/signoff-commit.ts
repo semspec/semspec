@@ -9,9 +9,12 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import {
   SIGNOFF_FILE_HASHES_KEY,
+  COMBINED_TEXT,
   checkState,
   decisionEntry,
+  lifecycleInFingerprint,
   lifecycleOf,
+  noLifecycleProblem,
   samePerson,
   signoffCommitMessage,
   signoffEntryFields,
@@ -50,8 +53,12 @@ function newText(text: string, rel: string, items: { d: SignoffDecision; g: Revi
     const hashes = g.graph[SIGNOFF_FILE_HASHES_KEY] as Record<string, string> | undefined;
     if (d.action === 'state') {
       const to = checkState(g.profile, d.state);
+      const noLifecycle = noLifecycleProblem(g.profile, node);
+      if (noLifecycle) throw new ReviewError(409, `${noLifecycle} Withdraw the decision.`);
+      if (lifecycleInFingerprint(g.profile) && items.some((x) => x.d.node === d.node && x.d.action !== 'state')) throw new ReviewError(409, COMBINED_TEXT);
       if (signoffFingerprint(g.profile, node, hashes) !== d.fingerprint) throw new ReviewError(409, `The node "${d.node}" changed after the decision of ${d.name}. Withdraw the decision and decide again.`);
       const from = lifecycleOf(g.profile, node);
+      if (d.from !== undefined && from !== d.from) throw new ReviewError(409, `The node "${d.node}" has the state "${from}" now, and the person saw "${d.from}". Withdraw the decision and decide again.`);
       if (from === to) throw new ReviewError(409, `The node "${d.node}" has the state "${to}" already. Withdraw the decision.`);
       fields.push({ path, field: g.profile.lifecycle.field, value: to });
       states.push({ node: d.node, from, to });

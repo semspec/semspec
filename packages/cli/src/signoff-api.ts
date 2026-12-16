@@ -3,7 +3,7 @@
 // The sign-off endpoints of serve:
 //   GET  /api/signoff           the git identity and the pending decisions of each graph
 //   POST /api/signoff/decide    { graph, node, action: 'signoff' | 'return', comment? }
-//   POST /api/signoff/state     { graph, node, state, fingerprint }  a change of the lifecycle state, pending like a decision
+//   POST /api/signoff/state     { graph, node, state, from, fingerprint }  a change of the lifecycle state, pending like a decision
 //   POST /api/signoff/withdraw  { graph, node, action? }  action 'state' withdraws the state change of the node
 //   POST /api/signoff/commit    {}
 //   GET  /api/signoff/patch     the pending decisions as a patch against HEAD
@@ -37,7 +37,7 @@ export function signoffGraphs(graphs: DecisionGraphRef[], env?: NodeJS.ProcessEn
 const DECIDE_KEYS = ['graph', 'node', 'action', 'comment', 'fingerprint'];
 const SINCE_KEYS = ['graph', 'node'];
 const WITHDRAW_KEYS = ['graph', 'node', 'action'];
-const STATE_KEYS = ['graph', 'node', 'state', 'fingerprint'];
+const STATE_KEYS = ['graph', 'node', 'state', 'from', 'fingerprint'];
 
 function refOf(refs: DecisionGraphRef[], graph: string): DecisionGraphRef {
   const ref = refs.find((g) => g.id === graph);
@@ -97,8 +97,8 @@ export async function handleSignoff(req: IncomingMessage, res: ServerResponse, p
     if (path === '/api/signoff/state') {
       const body = parseJsonObject(text, STATE_KEYS);
       for (const key of STATE_KEYS) requireText(body, key);
-      const { graph, node, state, fingerprint } = body as unknown as SignoffStateBody;
-      const decision = setState(refOf(refs, graph), { node, state, fingerprint }, review);
+      const { graph, node, state, from, fingerprint } = body as unknown as SignoffStateBody;
+      const decision = setState(refOf(refs, graph), { node, state, from, fingerprint }, review);
       sendJson(res, 200, { graph, decision } satisfies SignoffDecideResult);
       return true;
     }

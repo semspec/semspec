@@ -12,7 +12,7 @@ import { formatLink, parseLink } from '@/lib/link';
 import { resetSignoff, setPageReader } from '@/lib/signoff-store';
 import { applyLink, linkOf, patchGraph, useAppStore } from '@/lib/store';
 import { setSourceHost } from '@/lib/source';
-import { STATES, freshServer, mockSignoff, reviewFixture, statusVariants, type MockServer, type ReviewFixture } from '../helpers/review-app';
+import { STATES, freshServer, mockSignoff, pending, reviewFixture, statusVariants, type MockServer, type ReviewFixture } from '../helpers/review-app';
 import { installStorage, settle } from './harness';
 import { setPhone } from './setup';
 
@@ -283,7 +283,7 @@ describe('req-status-review: set-state', () => {
       await settle();
       const post = server.posts.at(-1)!;
       expect(post.path).toBe('/api/signoff/state');
-      expect(post.body).toEqual({ graph: 'main', node: 'n-new', state: STATES[v.label][1], fingerprint: shown(f, 'n-new') });
+      expect(post.body).toEqual({ graph: 'main', node: 'n-new', state: STATES[v.label][1], from: STATES[v.label][0], fingerprint: shown(f, 'n-new') });
       expect(post.headers[TOKEN_HEADER]).toBe('tok');
       // The review moved on, and the bar counts the state change.
       expect(current()).not.toBe('n-new');
@@ -331,7 +331,7 @@ describe('req-status-review: set-state', () => {
     expect(screen.getByTestId('state-control')).toBeTruthy();
     await user.click(stateButton(STATES[v.label][1]));
     await settle();
-    expect(server.posts.at(-1)!.body).toEqual({ graph: 'main', node: 'n-plain', state: STATES[v.label][1], fingerprint: f.data.graphs[0].model.nodes.find((n) => n.id === 'n-plain')!.fingerprint });
+    expect(server.posts.at(-1)!.body).toEqual({ graph: 'main', node: 'n-plain', state: STATES[v.label][1], from: STATES[v.label][0], fingerprint: f.data.graphs[0].model.nodes.find((n) => n.id === 'n-plain')!.fingerprint });
     expect(f.data.graphs[0].model.nodes.find((n) => n.id === 'n-plain')!.signoff).toBeUndefined();
     // A part has no lifecycle, so it has no state control.
     await goTo(user, 'n-signed#first');
@@ -369,5 +369,175 @@ describe('req-status-review: read-only', () => {
       expect(server.posts).toEqual([]);
       cleanup();
     }
+  });
+});
+
+const hashChange = async (hash: string) => {
+  window.history.replaceState(null, '', `/${hash}`);
+  act(() => void window.dispatchEvent(new HashChangeEvent('hashchange')));
+  await settle();
+};
+
+describe('req-status-review: link-exact', () => {
+  it('link-exact: a status review link names its whole set, so a link with no scope, depth, kind, lifecycle or colour key clears them on a page that shows them, also by a change of the hash', async () => {
+    for (const v of statusVariants()) {
+      const f = fixtureOf(v);
+      await open(f, { on: false });
+      const [, live] = STATES[v.label];
+      await hashChange(`#graph=main&scope=n-signed&depth=1&review=status&kind=${v.names.owner}&lifecycle=${live}`);
+      let g = useAppStore.getState().graphs.main;
+      expect(g).toMatchObject({ statusReview: true, scope: { type: 'node', id: 'n-signed' }, depth: 1 });
+      expect(g.filters.kinds).toEqual([v.names.owner]);
+      await hashChange('#graph=main&review=status');
+      g = useAppStore.getState().graphs.main;
+      expect(g.statusReview).toBe(true);
+      expect(g.scope).toBeNull();
+      expect(g.depth).toBeNull();
+      expect(g.filters.kinds).toEqual([]);
+      expect(g.filters.lifecycles).toEqual([]);
+      cleanup();
+    }
+  });
+
+  it('link-exact: a status review link with no colour key turns the Changes mode of the page off, and a link with the colour key turns it on', async () => {
+    for (const v of statusVariants()) {
+      const f = fixtureOf(v);
+      await open(f, { on: false });
+      act(() => patchGraph('main', { changes: true }));
+      act(() => applyLink(parseLink('#graph=main&review=status')));
+      await settle();
+      expect(useAppStore.getState().graphs.main).toMatchObject({ statusReview: true, changes: false });
+      expect(linkOf().colour).toBeUndefined();
+      act(() => applyLink(parseLink('#graph=main&review=status&colour=changes')));
+      await settle();
+      expect(useAppStore.getState().graphs.main.changes).toBe(true);
+      cleanup();
+    }
+  });
+
+  it('link-exact: a status review link keeps a kind and a lifecycle state that no node has now, so the queue is empty and not the whole graph', async () => {
+    for (const v of statusVariants()) {
+      const f = reviewFixture(v, { files: true, life: {} });
+      await open(f, { on: false });
+      const unused = STATES[v.label][2];
+      expect(f.data.graphs[0].model.nodes.some((n) => n.lifecycle === unused)).toBe(false);
+      act(() => applyLink(parseLink(`#graph=main&review=status&lifecycle=${unused}`)));
+      await settle();
+      expect(useAppStore.getState().graphs.main.filters.lifecycles).toEqual([unused]);
+      expect(position()).toBe('0 nodes');
+      expect(window.location.hash).toContain(`lifecycle=${unused}`);
+      cleanup();
+    }
+  });
+});
+
+describe('req-status-review: link-depth', () => {
+  it('link-depth: the link of a status review holds the depth of the scope, and a page that opens the link restores it', async () => {
+    for (const v of statusVariants()) {
+      const f = fixtureOf(v);
+      const user = await open(f, { on: false });
+      act(() => patchGraph('main', { scope: { type: 'node', id: 'n-signed' }, depth: 1 }));
+      await user.click(screen.getByTestId('status-review-toggle'));
+      await settle();
+      expect(linkOf()).toMatchObject({ scope: 'n-signed', depth: 1 });
+      const hash = formatLink(linkOf());
+      expect(hash).toContain('&depth=1&');
+      expect(parseLink(hash).depth).toBe(1);
+      expect(parseLink('#graph=main&depth=x').depth).toBeUndefined();
+      const sent = position();
+      cleanup();
+      await open(fixtureOf(v), { on: false });
+      act(() => applyLink(parseLink(hash)));
+      await settle();
+      expect(useAppStore.getState().graphs.main).toMatchObject({ scope: { type: 'node', id: 'n-signed' }, depth: 1 });
+      expect(position()).toBe(sent);
+      // A scope with no depth has no depth key.
+      act(() => patchGraph('main', { depth: null }));
+      expect(linkOf().depth).toBeUndefined();
+      cleanup();
+    }
+  });
+});
+
+describe('req-status-review: cursor', () => {
+  it('cursor: the review stores the shown item and its position at once, and a page that starts from the stored state shows the same item', async () => {
+    for (const v of statusVariants()) {
+      const f = fixtureOf(v);
+      const user = await open(f);
+      expect(useAppStore.getState().graphs.main).toMatchObject({ reviewNode: current(), reviewPos: 0 });
+      await goTo(user, 'n-return');
+      const at = position();
+      expect(useAppStore.getState().graphs.main.reviewNode).toBe('n-return');
+      await settle();
+      // The page reloads, for example when a committed file changes. The storage and the address stay.
+      cleanup();
+      render(<App data={fixtureOf(v).data} />);
+      await settle();
+      expect(current()).toBe('n-return');
+      expect(position()).toBe(at);
+      cleanup();
+    }
+  });
+});
+
+describe('req-status-review: advance-guard', () => {
+  it('advance-guard: after a state request the review advances only when the node that was sent is still the current item', async () => {
+    const [v] = statusVariants();
+    const f = fixtureOf(v);
+    const real = globalThis.fetch;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    vi.stubGlobal('fetch', (url: string, init?: any) => (url === '/api/signoff/state' ? gate.then(() => real(url, init)) : real(url, init)));
+    const user = await open(f);
+    await goTo(user, 'n-new');
+    const sent = position();
+    void user.click(stateButton(STATES[v.label][1]));
+    await settle();
+    // The person steps on while the request runs.
+    await user.click(screen.getByRole('button', { name: /Next node/ }));
+    const there = current();
+    expect(there).not.toBe('n-new');
+    release();
+    await settle();
+    expect(server.posts.at(-1)!.path).toBe('/api/signoff/state');
+    expect(current()).toBe(there);
+    expect(position()).not.toBe(sent);
+    cleanup();
+  });
+});
+
+describe('req-status-review: bar-state', () => {
+  it('bar-state: opening a node from the list of state changes closes the status review and shows the node in the explorer', async () => {
+    const [v] = statusVariants();
+    const f = fixtureOf(v);
+    server.payload.graphs[0].pending = [pending('n-new', 'state', { state: STATES[v.label][1], from: STATES[v.label][0] })];
+    const user = await open(f);
+    await user.click(screen.getByTestId('bar-states'));
+    await user.click(within(screen.getByTestId('bar-item')).getByRole('button'));
+    await settle();
+    const g = useAppStore.getState().graphs.main;
+    expect(g.statusReview).toBe(false);
+    expect(g.review).toBe(false);
+    expect(screen.queryByTestId('status-review')).toBeNull();
+    expect(g.selected).toBe('n-new');
+    cleanup();
+  });
+
+  it('bar-state: a pending state change shows the label of the vocabulary of its own graph and not the one of the active view', async () => {
+    const [v] = statusVariants();
+    const f = fixtureOf(v);
+    const code = STATES[v.label][1];
+    const other = structuredClone(f.data.graphs[0]);
+    other.id = 'other';
+    other.label = 'Other';
+    other.model.profile = { ...other.model.profile, vocabularies: { life: { label: 'Life', definition: 'The states.', concepts: [{ code, label: 'Ready to build' }] } }, fieldVocabularies: { [other.model.profile.lifecycle.field]: 'life' } };
+    f.data.graphs.push(other);
+    server.payload.graphs.push({ id: 'other', label: 'Other', pending: [pending('n-new', 'state', { state: code, from: STATES[v.label][0] })], changed: [] });
+    await open(f, { on: false });
+    await settle();
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('bar-states'));
+    expect(screen.getByTestId('bar-item').textContent).toContain('New state: Ready to build');
+    cleanup();
   });
 });

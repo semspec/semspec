@@ -5,7 +5,7 @@
 // new entry replaces. The other lines stay as they are: the comments, the order of the keys, the quotes and the spaces.
 // A shape that the splice cannot handle (a flow mapping, a flow list, an empty field) falls back to the writer of the
 // YAML library for the whole file. That writer keeps the comments and the order of the keys, and it can change the layout.
-import { isMap, isScalar, isSeq, parse, parseDocument, stringify, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
+import { Scalar, isMap, isScalar, isSeq, parse, parseDocument, stringify, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
 import { samePerson, type Profile, type SignoffEntryFields } from '@semspec/core';
 
 export type Path = (string | number)[];
@@ -271,7 +271,12 @@ export function applyFieldOps(text: string, ops: FieldOp[], rel: string): string
     if (holds(out)) return out;
   }
   const again = parseDocument(text);
-  for (const op of ops) again.setIn([...op.path, op.field], op.value);
+  // The writer prints a word like `on` as a plain value. A reader of YAML 1.1 reads it as a boolean, so the value gets quotes.
+  for (const op of ops) {
+    const scalar = new Scalar(op.value);
+    if (YAML_1_1_WORDS.test(op.value)) scalar.type = 'QUOTE_DOUBLE';
+    again.setIn([...op.path, op.field], scalar);
+  }
   const out = again.toString({ lineWidth: 0 });
   if (!holds(out)) throw new Error(`The state cannot be written into "${rel}" without a change of its other content, so Semspec writes nothing. Set the state by hand.`);
   return out;

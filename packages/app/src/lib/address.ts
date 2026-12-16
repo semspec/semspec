@@ -17,10 +17,23 @@ const sameList = (a: string[], b: string[]): boolean => a.length === b.length &&
 function same(hash: string): boolean {
   const link = parseLink(hash);
   const now = linkOf();
+  // A status review link names its whole set. A missing scope, depth, kind, lifecycle or colour means none, not unchanged.
+  if (link.review === 'status') {
+    return (
+      (link.graph === undefined || link.graph === now.graph) &&
+      now.review === 'status' &&
+      link.scope === now.scope &&
+      link.depth === now.depth &&
+      link.colour === now.colour &&
+      sameList(link.kinds ?? [], now.kinds ?? []) &&
+      sameList(link.lifecycles ?? [], now.lifecycles ?? [])
+    );
+  }
   return (
     (link.graph === undefined || link.graph === now.graph) &&
     (link.scope === undefined || link.scope === now.scope) &&
     (link.node === undefined || link.node === now.node) &&
+    (link.depth === undefined || link.depth === now.depth) &&
     (link.base === undefined || link.base === now.base) &&
     (link.colour === undefined || link.colour === now.colour) &&
     (link.review === undefined || link.review === now.review) &&

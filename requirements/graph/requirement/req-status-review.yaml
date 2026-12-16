@@ -90,6 +90,81 @@ acceptance:
       - type: unit
         file: test/status-review.test.ts
         name: "text: sets a plain, a quoted and a missing field, keeps the comments, quotes a word that YAML 1.1 reads as a boolean, and falls back for a flow mapping"
+  - id: state-seen
+    text: "A state change carries the state that the item showed. serve refuses it when the node has another state now, and the commit refuses it when the node has another state than the one the person saw, also when the fingerprint of the node is the same."
+    status: verified
+    tests:
+      - type: unit
+        file: test/status-review.test.ts
+        name: "state-seen: a state change carries the state that the item showed, and decide and commit refuse it when the node has another state now"
+      - type: unit
+        file: test/status-review.test.ts
+        name: "state-seen: the endpoint needs the field from as a text and answers 400 with none"
+  - id: state-eligible
+    text: "The state of a node with no kind field is the state of the default kind. A node of a kind with the role part or check has no lifecycle, so serve refuses a state change for it when the person decides and when the commit runs."
+    status: verified
+    tests:
+      - type: unit
+        file: test/status-review.test.ts
+        name: "state-eligible: the effective state of a node with no kind field comes from the default kind, and a node of a part or check kind takes no state change at decide and at commit"
+  - id: state-combined
+    text: "When the lifecycle field is a fingerprint field of the sign-off, a state change and a sign-off or a return of the same node cannot go into 1 commit. serve refuses the combination when the person decides and when the commit runs, with a message that says what to do."
+    status: verified
+    tests:
+      - type: unit
+        file: test/status-review.test.ts
+        name: "state-combined: when the lifecycle field is a fingerprint field, a state change and a sign-off or a return of the same node are refused together at decide and at commit"
+  - id: state-quote
+    text: "The commit writes a state that YAML 1.1 reads as a boolean, such as on or off, with quotes, also in a flow mapping and also when another change of the same file sends the file through the writer."
+    status: verified
+    tests:
+      - type: unit
+        file: test/status-review.test.ts
+        name: "state-quote: a word that YAML 1.1 reads as a boolean gets quotes also when a flow mapping or another change of the same file sends the file through the writer"
+  - id: link-exact
+    text: "A link with the review names the whole set. A missing scope, depth, kind, lifecycle or colour key means none, so the page applies the link also when it differs from the page only by a missing key. The Changes mode follows the colour key. A kind or a lifecycle state of the profile stays in the filter when no node has it, so the queue is empty."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "link-exact: a status review link names its whole set, so a link with no scope, depth, kind, lifecycle or colour key clears them on a page that shows them, also by a change of the hash"
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "link-exact: a status review link with no colour key turns the Changes mode of the page off, and a link with the colour key turns it on"
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "link-exact: a status review link keeps a kind and a lifecycle state that no node has now, so the queue is empty and not the whole graph"
+  - id: link-depth
+    text: "The link of a review holds the depth of the scope when a depth is set, and the page restores it."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "link-depth: the link of a status review holds the depth of the scope, and a page that opens the link restores it"
+  - id: cursor
+    text: "The review stores the shown item and its position in the state of the page at once, so a page that reloads shows the same item."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "cursor: the review stores the shown item and its position at once, and a page that starts from the stored state shows the same item"
+  - id: advance-guard
+    text: "After a state request the review advances only when the node that was sent is still the current item."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "advance-guard: after a state request the review advances only when the node that was sent is still the current item"
+  - id: bar-state
+    text: "The bar opens a node with a pending state change in the explorer and closes the review. It shows the new state with the label of the vocabulary of the graph of the decision."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "bar-state: opening a node from the list of state changes closes the status review and shows the node in the explorer"
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "bar-state: a pending state change shows the label of the vocabulary of its own graph and not the one of the active view"
   - id: read-only
     text: "A page built as 1 HTML file and a page with no server show the review with no state change, because they cannot write a file."
     status: verified

@@ -15,7 +15,7 @@ import { KindBadge } from '@/components/kind';
 import { tableOrder } from '@/components/table-view';
 import { Core } from '@/lib/core';
 import { setNodeState, stateKey, useSignoffStore, withdrawNodeState } from '@/lib/signoff-store';
-import { graphOfView } from '@/lib/store';
+import { graphOfView, patchGraph, useAppStore } from '@/lib/store';
 import type { Viewer } from '@/lib/use-viewer';
 
 // The ids of the nodes that the review goes through, in the order of the Table view.
@@ -52,7 +52,7 @@ export function useStateChangeAvailable(view: string): boolean {
 }
 
 // The state choice of 1 item: a button for each state that the profile allows, and the pending change with its Withdraw button.
-function StateControl({ v, id, graph, fingerprint, onSet }: { v: Viewer; id: string; graph: string; fingerprint: string; onSet: () => void }) {
+function StateControl({ v, id, graph, fingerprint, onSet }: { v: Viewer; id: string; graph: string; fingerprint: string; onSet: (sent: string) => void }) {
   const payload = useSignoffStore((s) => s.payload);
   const key = stateKey(graph, id);
   const busy = useSignoffStore((s) => !!s.busy[key]);
@@ -97,7 +97,7 @@ function StateControl({ v, id, graph, fingerprint, onSet }: { v: Viewer; id: str
               disabled={busy || (!pending && node.lifecycle === state)}
               data-state-value={state}
               onClick={async () => {
-                if (await setNodeState(graph, id, state, fingerprint)) onSet();
+                if (await setNodeState(graph, id, state, node.lifecycle, fingerprint)) onSet(id);
               }}
             >
               {label(state)}
@@ -120,25 +120,28 @@ export function StatusReviewPanel({ v }: { v: Viewer }) {
   const canChange = useStateChangeAvailable(v.graph);
   // The ids come from the sort, the scope and the filters of the view. Each part that the order reads is a dependency.
   const ids = useMemo(() => reviewIds(v), [v.index, v.sort, v.tableIds, v.scope, v.walk, v.filters, v.changes]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The review keeps its place by the id of the item, so a new list after a commit or a reload does not move it.
-  // An id that left the list gives its old position, or the last one.
-  const [current, setCurrent] = useState<string | null>(null);
+  // The review keeps its place by the id of the item, and the store keeps the id and the position of each view, so a new list after a commit
+  // or a reload does not move it. An id that left the list gives its old position, or the last one.
+  const current = useAppStore((s) => s.graphs[v.graph].reviewNode);
+  const last = useAppStore((s) => s.graphs[v.graph].reviewPos);
   const [expanded, setExpanded] = useState(false);
-  const last = useRef(0);
   const found = current === null ? -1 : ids.indexOf(current);
-  const pos = ids.length ? (found >= 0 ? found : Math.min(last.current, ids.length - 1)) : 0;
+  const pos = ids.length ? (found >= 0 ? found : Math.min(last, ids.length - 1)) : 0;
   const id = ids[pos] as string | undefined;
+  // The item that shows is recorded at once, also the first one.
   useEffect(() => {
-    last.current = pos;
-  }, [pos]);
+    if (id !== undefined) patchGraph(v.graph, { reviewNode: id, reviewPos: pos });
+  }, [v.graph, id, pos]);
 
   const go = (delta: number) => {
     const next = ids[Math.min(Math.max(pos + delta, 0), ids.length - 1)];
     if (next !== undefined && next !== id) {
-      setCurrent(next);
+      patchGraph(v.graph, { reviewNode: next, reviewPos: ids.indexOf(next) });
       setExpanded(false);
     }
   };
+  const idRef = useRef(id);
+  idRef.current = id;
   // The key handler reads the newest `go`.
   const goRef = useRef(go);
   goRef.current = go;
@@ -213,7 +216,10 @@ export function StatusReviewPanel({ v }: { v: Viewer }) {
                   <DetailsPanel v={{ ...v, selected: id, selectedEdge: null }} />
                 </div>
               )}
-              {canChange && fingerprint !== undefined && !node.removed && <StateControl v={v} id={id} graph={graph} fingerprint={fingerprint} onSet={() => goRef.current(1)} />}
+              {canChange && fingerprint !== undefined && !node.removed && <StateControl v={v} id={id} graph={graph} fingerprint={fingerprint} onSet={(sent) => {
+                    // The request ends later. The review goes on only when the item that was sent is still the one that shows.
+                    if (idRef.current === sent) goRef.current(1);
+                  }} />}
               {canChange && (fingerprint === undefined || node.removed) && <p className="text-sm text-muted-foreground">This node takes no state change.</p>}
             </CardContent>
           </Card>

@@ -374,7 +374,8 @@ export function parsePendingText(text: string): SignoffDecision[] {
     for (const key of ['graph', 'node', 'name', 'email', 'time', 'fingerprint'] as const) if (typeof item[key] !== 'string' || !item[key]) throw new Error(`The decision ${i + 1} of the pending file has no text in "${key}".`);
     if (item.action === 'state') {
       if (typeof item.state !== 'string' || !item.state) throw new Error(`The decision ${i + 1} of the pending file has no text in "state".`);
-      return { graph: item.graph as string, node: item.node as string, action: 'state', state: item.state, name: item.name as string, email: item.email as string, time: item.time as string, fingerprint: item.fingerprint as string };
+      if (typeof item.from !== 'string' || !item.from) throw new Error(`The decision ${i + 1} of the pending file has no text in "from".`);
+      return { graph: item.graph as string, node: item.node as string, action: 'state', state: item.state, from: item.from, name: item.name as string, email: item.email as string, time: item.time as string, fingerprint: item.fingerprint as string };
     }
     const { action, comment } = checkDecision(item.action, item.comment);
     return { graph: item.graph as string, node: item.node as string, action, ...(comment !== undefined ? { comment } : {}), name: item.name as string, email: item.email as string, time: item.time as string, fingerprint: item.fingerprint as string };

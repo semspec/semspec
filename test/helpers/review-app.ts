@@ -147,7 +147,7 @@ export function mockSignoff(server: MockServer): void {
           return reply(200, { graph: body.graph, decision: item });
         }
         if (url === '/api/signoff/state') {
-          const item = pending(body.node, 'state', { state: body.state });
+          const item = pending(body.node, 'state', { state: body.state, from: body.from });
           graph().pending = [...graph().pending.filter((p) => !(p.node === body.node && p.action === 'state')), item];
           return reply(200, { graph: body.graph, decision: item });
         }

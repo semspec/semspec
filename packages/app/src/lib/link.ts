@@ -11,6 +11,8 @@ export interface LinkValues {
   graph?: string;
   scope?: string;
   node?: string;
+  // The depth of the scope. The link has it only when a depth is set.
+  depth?: number;
   base?: string;
   colour?: 'changes';
   review?: 'status';
@@ -18,7 +20,7 @@ export interface LinkValues {
   lifecycles?: string[];
 }
 
-const PARTS = ['graph', 'scope', 'node', 'base', 'colour', 'review', 'kind', 'lifecycle'] as const;
+const PARTS = ['graph', 'scope', 'node', 'depth', 'base', 'colour', 'review', 'kind', 'lifecycle'] as const;
 type Part = (typeof PARTS)[number];
 
 const LISTS = { kind: 'kinds', lifecycle: 'lifecycles' } as const;
@@ -28,6 +30,8 @@ export function formatLink(values: LinkValues): string {
   for (const k of PARTS) {
     if (k === 'kind' || k === 'lifecycle') {
       for (const v of values[LISTS[k]] ?? []) if (v) parts.push(`${k}=${encodeURIComponent(v)}`);
+    } else if (k === 'depth') {
+      if (values.depth !== undefined) parts.push(`depth=${values.depth}`);
     } else if (values[k]) parts.push(`${k}=${encodeURIComponent(values[k]!)}`);
   }
   return parts.length ? `#${parts.join('&')}` : '';
@@ -46,6 +50,8 @@ export function parseLink(hash: string): LinkValues {
       if (!value) continue;
       if (name === 'colour') {
         if (value === 'changes') out.colour = value;
+      } else if (name === 'depth') {
+        if (/^\d+$/.test(value)) out.depth = Number(value);
       } else if (name === 'review') {
         if (value === 'status') out.review = value;
       } else if (name === 'kind' || name === 'lifecycle') {

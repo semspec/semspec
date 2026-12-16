@@ -350,6 +350,8 @@ export interface SignoffDecision {
   comment?: string;
   // The new lifecycle state. Only an action 'state' has it.
   state?: string;
+  // The lifecycle state that the person saw before the change. Only an action 'state' has it. The commit refuses the change when the node has another state then.
+  from?: string;
   name: string;
   email: string;
   // A UTC time with seconds, for example 2026-01-31T09:30:00Z.
@@ -365,6 +367,8 @@ export interface SignoffPendingItem {
   comment?: string;
   // The new lifecycle state of an action 'state'.
   state?: string;
+  // The lifecycle state that the person saw before the change.
+  from?: string;
   name: string;
   email: string;
   time: string;
@@ -421,6 +425,8 @@ export interface SignoffStateBody {
   node: string;
   // The new lifecycle state. The profile names the allowed states.
   state: string;
+  // The lifecycle state that the page showed. serve refuses the change when the node has another state now.
+  from: string;
   // The fingerprint of the node as the page showed it. serve refuses the change when the node has another fingerprint now.
   fingerprint: string;
 }

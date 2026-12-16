@@ -137,8 +137,8 @@ export const withdrawNode = (graph: string, node: string): Promise<boolean> => f
 
 // Sets the lifecycle state of a node as a pending change. `fingerprint` is the fingerprint of the node as the item showed it.
 // serve refuses the change when the node has another fingerprint now, and the page then reads itself again.
-export const setNodeState = (graph: string, node: string, state: string, fingerprint: string): Promise<boolean> =>
-  forNode(graph, node, () => sendState({ graph, node, state, fingerprint }), undefined, stateKey(graph, node));
+export const setNodeState = (graph: string, node: string, state: string, from: string, fingerprint: string): Promise<boolean> =>
+  forNode(graph, node, () => sendState({ graph, node, state, from, fingerprint }), undefined, stateKey(graph, node));
 
 // Withdraws the pending state change of a node.
 export const withdrawNodeState = (graph: string, node: string): Promise<boolean> => forNode(graph, node, () => sendWithdraw({ graph, node, action: 'state' }), undefined, stateKey(graph, node));

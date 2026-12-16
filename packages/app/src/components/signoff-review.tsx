@@ -5,7 +5,7 @@
 // that serve reports. The page never sends a name.
 import { useMemo, useState, type ReactNode } from 'react';
 import { ClipboardCheck, Copy, Download, GitCommitHorizontal, TriangleAlert, Undo2 } from 'lucide-react';
-import { barLists, decisionBlock, graphPayload, graphPerson, pendingCount, pendingOf, queueCounts, reviewFieldChanges, reviewMarkers, reviewQueue, signoffBadge, signoffDay, type GraphDiff, type ReviewQueue, type SignoffPendingItem, type SignoffSinceEntry } from '@semspec/core';
+import { barLists, decisionBlock, fieldLabel, graphPayload, graphPerson, pendingCount, pendingOf, queueCounts, reviewFieldChanges, reviewMarkers, reviewQueue, signoffBadge, signoffDay, type GraphDiff, type ReviewQueue, type SignoffPendingItem, type SignoffSinceEntry } from '@semspec/core';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,7 +19,7 @@ import { CheckList, ChangesSection, Text } from '@/components/details-panel';
 import { ChangeTag, KindBadge, SignoffBadgeView } from '@/components/kind';
 import { Core, type VNode } from '@/lib/core';
 import { closePatch, commentOf, commitDecisions, decideNode, loadSince, nodeKey, openPatch, setComment, useSignoffStore, withdrawNode } from '@/lib/signoff-store';
-import { diffOfView, graphOfView, openNodeInExplorer, setReviewMode, useAppStore, viewOfGraph } from '@/lib/store';
+import { diffOfView, graphOfView, openNodeInExplorer, setReviewMode, setStatusReviewMode, useAppStore, viewOfGraph } from '@/lib/store';
 import type { Viewer } from '@/lib/use-viewer';
 import { useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
@@ -330,7 +330,10 @@ function BarList({ label, count, children, testId }: { label: string; count: num
 // Opens a node in the explorer, in the first view of its graph. The review of that view closes.
 function openNode(graph: string, node: string): void {
   const view = viewOfGraph(graph);
-  if (view !== undefined) setReviewMode(view, false);
+  if (view !== undefined) {
+    setReviewMode(view, false);
+    setStatusReviewMode(view, false);
+  }
   openNodeInExplorer(graph, node);
 }
 
@@ -400,6 +403,11 @@ export function SignoffBar({ v }: { v: Viewer }) {
   const ws = useWorkspace();
   // The file of a node as the model of its graph names it, or the id of the node.
   const fileOf = (graph: string, node: string): string => ws.graphs.find((g) => g.id === graph)?.model.files?.[node] ?? node;
+  // The label of a state comes from the profile of the graph of the decision, not from the active view.
+  const stateLabel = (graph: string, state: string): string => {
+    const m = ws.graphs.find((g) => g.id === graph)?.model;
+    return m ? fieldLabel(m.profile, m.profile.lifecycle.field, state) : state;
+  };
   const lists = barLists(payload);
   const pending = lists.signoffs.length + lists.returns.length + lists.states.length;
   if (!available || !(v.review || v.statusReview || pending > 0 || commit.error || commit.done)) return null;
@@ -412,7 +420,7 @@ export function SignoffBar({ v }: { v: Viewer }) {
           </Button>
           <code className="font-mono text-[11px] break-all text-muted-foreground">{item.file || item.node}</code>
           {item.comment && <span className="text-xs break-words text-muted-foreground">{item.comment}</span>}
-          {item.state !== undefined && <span className="text-xs break-words text-muted-foreground">New state: {Core.fieldLabel(Core.profile.lifecycle.field, item.state)}</span>}
+          {item.state !== undefined && <span className="text-xs break-words text-muted-foreground">New state: {stateLabel(graph, item.state)}</span>}
           {!item.clean && item.problem && <span className="text-xs break-words text-destructive">{item.problem}</span>}
         </li>
       ))}
