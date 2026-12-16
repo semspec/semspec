@@ -22,7 +22,13 @@ import type { Viewer } from '@/lib/use-viewer';
 // A view with no scope and no walk has an empty table, so the review takes every node of the graph, with the filters of the view.
 export function reviewIds(v: Viewer): string[] {
   const base = v.scope || v.walk ? v.tableIds : Core.applyFilters(v.index, v.model.nodes.map((n) => n.id), v.filters);
-  return tableOrder(v, base);
+  // A node of a kind with the role part or check has no lifecycle state, so it is not in the review.
+  const kinds = new Map(v.model.nodes.map((n) => [n.id, n.kind]));
+  const takes = (id: string): boolean => {
+    const role = v.model.profile.kinds.find((k) => k.id === kinds.get(id))?.role;
+    return role !== 'part' && role !== 'check';
+  };
+  return tableOrder(v, base.filter(takes));
 }
 
 // True when the view has a filter that the link of the review does not hold. The link holds the kind filter and the lifecycle filter only.

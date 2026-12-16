@@ -270,7 +270,7 @@ The Status review toggle is in the header of every page. The review shows in pla
 
 ### The set of nodes
 
-The review lists the nodes that the view shows, with the scope and the filters of the view. A view with no scope and no walk gives the nodes of the whole graph. The order is the order of the Table view, with the sort of the table. The review shows "3 of 12", the number of the current node and the number of nodes. It keeps its place by the id of the node. When the list changes, the review stays on the same node, or moves to the node at the same place when that node left the list.
+The review lists the nodes that the view shows and that take a lifecycle state, with the scope and the filters of the view. A view with no scope and no walk gives the nodes of the whole graph. A part or a check is not in the review. The order is the order of the Table view, with the sort of the table. The review shows "3 of 12", the number of the current node and the number of nodes. It keeps its place by the id of the node. When the list changes, the review stays on the same node, or moves to the node at the same place when that node left the list.
 
 ### The item
 

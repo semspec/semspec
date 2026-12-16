@@ -80,6 +80,9 @@ async function goTo(user: ReturnType<typeof userEvent.setup>, id: string): Promi
 }
 
 // The ids of the rows of the Table view, in the order that it shows.
+// The nodes of the fixture that take a lifecycle state: no part and no check.
+const stateNodes = (f: ReviewFixture): string[] => f.data.graphs[0].model.nodes.filter((n) => !['part', 'check'].includes(f.v.profile.kinds.find((k) => k.id === n.kind)?.role ?? '')).map((n) => n.id);
+
 const tableIds = (): string[] => [...document.querySelectorAll('[data-testid="table-view"] tbody tr')].map((r) => r.querySelectorAll('td')[2].textContent!);
 
 describe('req-status-review: queue', () => {
@@ -90,8 +93,8 @@ describe('req-status-review: queue', () => {
         const user = await open(f, { on: false });
         act(() => patchGraph('main', { view: 'table', sort }));
         await settle();
-        const expected = tableIds();
-        expect(expected.length).toBeGreaterThan(5);
+        const expected = tableIds().filter((id) => stateNodes(f).includes(id));
+        expect(expected.length).toBeGreaterThan(3);
         await user.click(screen.getByTestId('status-review-toggle'));
         await settle();
         expect(position()).toBe(`1 of ${expected.length}`);
@@ -114,9 +117,25 @@ describe('req-status-review: queue', () => {
     for (const v of statusVariants()) {
       const f = fixtureOf(v);
       const user = await open(f, { scope: false });
-      expect(Number(/of (\d+)/.exec(position())![1])).toBe(f.data.graphs[0].model.nodes.length);
+      expect(Number(/of (\d+)/.exec(position())![1])).toBe(stateNodes(f).length);
       expect(screen.getByText(/no scope, so the review takes the nodes of the whole graph/)).toBeTruthy();
-      expect((await walkAll(user)).length).toBe(f.data.graphs[0].model.nodes.length);
+      expect((await walkAll(user)).length).toBe(stateNodes(f).length);
+      cleanup();
+    }
+  });
+
+  it('queue: a scope with nodes and their parts and checks gives only the nodes that take a lifecycle state', async () => {
+    for (const v of statusVariants()) {
+      const f = fixtureOf(v);
+      const user = await open(f);
+      const nodes = f.data.graphs[0].model.nodes;
+      const roles = new Map(v.profile.kinds.map((k) => [k.id, k.role]));
+      const noState = nodes.filter((n) => ['part', 'check'].includes(roles.get(n.kind) ?? ''));
+      expect(noState.length).toBeGreaterThan(0);
+      const seen = await walkAll(user);
+      expect(seen.length).toBe(nodes.length - noState.length);
+      expect(seen.some((id) => noState.some((n) => n.id === id))).toBe(false);
+      expect(position()).toBe(`${seen.length} of ${seen.length}`);
       cleanup();
     }
   });
@@ -313,7 +332,7 @@ describe('req-status-review: set-state', () => {
     }
   });
 
-  it('set-state: shows the error of a node that changed after the item showed it, offers the state control for a node of a kind with no sign-off, and offers none for a part or a node with a changed file', async () => {
+  it('set-state: shows the error of a node that changed after the item showed it, offers the state control for a node of a kind with no sign-off, and offers none for a node with a changed file', async () => {
     const [v] = statusVariants();
     const f = fixtureOf(v);
     const reload = vi.fn();
@@ -333,10 +352,6 @@ describe('req-status-review: set-state', () => {
     await settle();
     expect(server.posts.at(-1)!.body).toEqual({ graph: 'main', node: 'n-plain', state: STATES[v.label][1], from: STATES[v.label][0], fingerprint: f.data.graphs[0].model.nodes.find((n) => n.id === 'n-plain')!.fingerprint });
     expect(f.data.graphs[0].model.nodes.find((n) => n.id === 'n-plain')!.signoff).toBeUndefined();
-    // A part has no lifecycle, so it has no state control.
-    await goTo(user, 'n-signed#first');
-    expect(screen.queryByTestId('state-control')).toBeNull();
-    expect(item().textContent).toContain('takes no state change');
     // A node whose file has changes takes no state change, and the item names the file.
     server.payload.graphs[0].changed = ['n-signed'];
     act(() => useAppStore.setState({}));

@@ -8,7 +8,7 @@ area:
   - app
 acceptance:
   - id: queue
-    text: "The review lists the nodes that the view shows, with the scope and the filters of the view, in the order of the table. It shows the number of nodes and the position of the current node."
+    text: "The review lists the nodes that the view shows and that take a lifecycle state, with the scope and the filters of the view, in the order of the table. A part or a check is not in the review. It shows the number of nodes and the position of the current node."
     status: verified
     tests:
       - type: unit
@@ -17,6 +17,9 @@ acceptance:
       - type: unit
         file: test/app/status-review.test.tsx
         name: "queue: a view with no scope and no walk takes the nodes of the whole graph, and says so"
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "queue: a scope with nodes and their parts and checks gives only the nodes that take a lifecycle state"
       - type: unit
         file: test/app/status-review.test.tsx
         name: "queue: the review keeps its place by the id of the item, and a list that gets shorter moves it to the item at the same place"
@@ -68,7 +71,7 @@ acceptance:
         name: "set-state: a state button sends the state with the fingerprint of the node, shows the pending change with Withdraw, counts it in the bar and moves to the next item"
       - type: unit
         file: test/app/status-review.test.tsx
-        name: "set-state: shows the error of a node that changed after the item showed it, offers the state control for a node of a kind with no sign-off, and offers none for a part or a node with a changed file"
+        name: "set-state: shows the error of a node that changed after the item showed it, offers the state control for a node of a kind with no sign-off, and offers none for a node with a changed file"
   - id: commit-state
     text: "The commit and the patch of req-signoff-commit set the lifecycle field of each node with a pending state change. They keep the other content of the file, the order of the keys and the comments, and the commit message names each change."
     status: verified
