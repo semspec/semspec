@@ -10,16 +10,35 @@ import { applyLink, linkOf, useAppStore } from './store';
 // than the state. The page ignores such an event for this time, in milliseconds.
 const OWN_WINDOW = 5000;
 
+// True when 2 lists hold the same values, whatever their order.
+const sameList = (a: string[], b: string[]): boolean => a.length === b.length && a.every((x) => b.includes(x));
+
 // True when the hash names what the state already shows.
 function same(hash: string): boolean {
   const link = parseLink(hash);
   const now = linkOf();
+  // A status review link names its whole set. A missing scope, depth, kind, lifecycle or colour means none, not unchanged.
+  if (link.review === 'status') {
+    return (
+      (link.graph === undefined || link.graph === now.graph) &&
+      now.review === 'status' &&
+      link.scope === now.scope &&
+      link.depth === now.depth &&
+      link.colour === now.colour &&
+      sameList(link.kinds ?? [], now.kinds ?? []) &&
+      sameList(link.lifecycles ?? [], now.lifecycles ?? [])
+    );
+  }
   return (
     (link.graph === undefined || link.graph === now.graph) &&
     (link.scope === undefined || link.scope === now.scope) &&
     (link.node === undefined || link.node === now.node) &&
+    (link.depth === undefined || link.depth === now.depth) &&
     (link.base === undefined || link.base === now.base) &&
-    (link.colour === undefined || link.colour === now.colour)
+    (link.colour === undefined || link.colour === now.colour) &&
+    (link.review === undefined || link.review === now.review) &&
+    (link.kinds === undefined || sameList(link.kinds, now.kinds ?? [])) &&
+    (link.lifecycles === undefined || sameList(link.lifecycles, now.lifecycles ?? []))
   );
 }
 

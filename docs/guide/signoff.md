@@ -5,7 +5,7 @@ title: Sign off a node
 description: Let a person sign off or return a node in the review of serve, find a sign-off that is out of date, and check that a signed git commit added each sign-off.
 order: 19
 related: [profile, gates, test-records, export, provenance, cli, mcp]
-documents: [cap-signoff, req-signoff-attribute, req-signoff-fingerprint, req-signoff-check, req-signoff-commit, req-signoff-review]
+documents: [cap-signoff, req-signoff-attribute, req-signoff-fingerprint, req-signoff-check, req-signoff-commit, req-signoff-review, req-status-review]
 ---
 A person reviews a node and signs it off. The sign-off is an entry in a list field of the node, in the file of the node. The entry holds the name and the email of the person, the date and the fingerprint of the node. The signed git commit that adds the entry proves who signed. A sign-off goes out of date when the node changes.
 
@@ -159,8 +159,9 @@ The endpoints exist only when a graph of the server has the key `signoff`, the g
 |---|---|---|
 | `GET /api/signoff` | none | The person (`name`, `email`) or `personError` of the first repository, and for each graph: its own `person` or `personError` when its repository has another identity than the first one, and the pending decisions with the node file and `clean`, and the ids of the nodes whose file has changes (`changed`). |
 | `POST /api/signoff/decide` | `{ "graph", "node", "action": "signoff" or "return", "comment", "fingerprint" }` | The pending decision. A return needs a comment. A second decision of the same person for the same node replaces the first. The page sends the `fingerprint` that the card showed. `serve` refuses the decision with the status 409 when the node has another fingerprint now, and the page reads itself again. The field is required. A request with no fingerprint, or with a fingerprint that is not a text, is refused with the status 400 and nothing is saved. |
-| `POST /api/signoff/withdraw` | `{ "graph", "node" }` | The number of withdrawn decisions. |
-| `POST /api/signoff/commit` | `{}` | The commits that were made: the commit, the signed-off nodes, the returned nodes and warnings. |
+| `POST /api/signoff/state` | `{ "graph", "node", "state", "from", "fingerprint" }` | The pending state change. See [The status review](#the-status-review). |
+| `POST /api/signoff/withdraw` | `{ "graph", "node", "action" }` | The number of withdrawn decisions. Without `action`, the call withdraws the sign-off or the return of the node. With `"action": "state"`, it withdraws the pending state change of the node. |
+| `POST /api/signoff/commit` | `{}` | The commits that were made: the commit, the signed-off nodes, the returned nodes, the state changes (`stateChanged`, only when the commit has one) and warnings. |
 | `GET /api/signoff/patch` | none | The patch as text. |
 | `GET /api/signoff/since` | The query `graph` and `node`, each given once. | The changes of the node since the commit that added each out-of-date sign-off. See [The changes since a sign-off](#the-changes-since-a-sign-off). |
 
@@ -260,3 +261,61 @@ The bar is at the bottom of the page. It shows while the review is on or a decis
 - A click on a count lists the nodes with their files. A pending return shows its comment. A click on a node opens it in the explorer.
 - The button Commit makes the signed commit. The bar shows the commit and the counts, or the error. A failed commit keeps the pending decisions.
 - The button Patch opens a dialog with the patch text. The dialog has the buttons Copy and Download.
+
+## The status review
+
+The status review goes through a set of nodes 1 by 1. A person reads the title and the statement of each node, expands the node when needed, and sets its lifecycle state. The lifecycle state is the value of the field `lifecycle.field` of the profile.
+
+The Status review toggle is in the header of every page. The review shows in place of the canvas.
+
+### The set of nodes
+
+The review lists the nodes that the view shows and that take a lifecycle state, with the scope and the filters of the view. A view with no scope and no walk gives the nodes of the whole graph. A part or a check is not in the review. The order is the order of the Table view, with the sort of the table. The review shows "3 of 12", the number of the current node and the number of nodes. It keeps its place by the id of the node. When the list changes, the review stays on the same node, or moves to the node at the same place when that node left the list.
+
+### The item
+
+An item shows the kind, the id, the title, the statement and the lifecycle state. The Expand button shows the content of the details panel for the node. The buttons Previous and Next, and the keys K and J, go to the previous and the next item. The keys do nothing while the focus is in a field, a text area, a select or an element that a person can edit.
+
+### Set the state
+
+The state buttons list the states that the profile allows: the keys of `lifecycle.states` and `lifecycle.fallback`. A click sends the state to `serve` and moves to the next item.
+
+A state change is a pending decision, like a sign-off. It goes into the same pending file and shows in the same bar, with its own count. The Withdraw button on the item withdraws it. A sign-off and a state change of the same node stay side by side.
+
+`POST /api/signoff/state` takes `graph`, `node`, `state`, `from` and `fingerprint`, each as a text. The field `from` is the state that the item showed. The server refuses the request in these cases, and saves nothing:
+
+- The `fingerprint` is missing: status 400.
+- The `state` is not a state that the profile allows: status 400.
+- The node has another fingerprint now: status 409. The page reads itself again.
+- The node has another state now than `from`: status 409. The fingerprint does not cover the lifecycle field, so the server compares the state apart. The commit makes the same check, and refuses a node that someone changed after the decision.
+- The kind of the node has the role part or check: status 400. The commit makes the same check.
+- The lifecycle field is a fingerprint field of the sign-off, and the node has a sign-off or a return pending: status 409. The commit would make the sign-off out of date. The same refusal holds when a sign-off or a return comes after a state change of the node. Withdraw one of the decisions, or commit the state change first.
+- The node file has changes that are not committed: status 409.
+- The node has this state already: status 409.
+
+The status review needs the `signoff` key of the profile to write, and works on every node kind with a lifecycle. A part and a check have no lifecycle and show no control. The sign-off actions stay limited to `signoff.kinds`.
+
+### The commit
+
+The Commit button of the bar and the command `semspec signoff --commit` write the new state into the lifecycle field of each node. The other lines of the node file stay as they are: the comments, the order of the keys and the quotes. A node with no lifecycle field gets the field after its last line. The commit message lists each change with the node id, the old state and the new state, for example `- node-1: draft to ready`. The patch of the bar holds the same change, and `git apply --cached` applies it to a clean file. After the commit, the working tree has the new files.
+
+### A page with no server
+
+A built page and a page that `serve` did not give show the same items, the details and the keys. They show no state control, because they cannot write a file.
+
+### The link
+
+The address of the page holds the review, the scope and the 2 filters that define the set of nodes. A person or an agent builds the link with these hash keys:
+
+| Key | Value |
+| --- | --- |
+| `graph` | The id of the graph or of the view. |
+| `scope` | The id of the scope node. Without it, the review takes the whole graph. |
+| `depth` | The depth of the scope. The page writes it only when a depth is set. |
+| `review` | `status` turns the status review on. |
+| `kind` | A kind id. The key repeats for each kind of the filter. |
+| `lifecycle` | A lifecycle state. The key repeats for each state of the filter. |
+
+An example: `#graph=main&scope=release-2&review=status&kind=requirement&lifecycle=draft&lifecycle=ready`. This link opens the review of the requirements of `release-2` that are in the state `draft` or `ready`.
+
+A link with `review=status` gives exactly the set that it names. A missing `kind` or `lifecycle` key means no filter, a missing `scope` clears the scope, and a missing `depth` clears the depth. A missing `colour=changes` turns the Changes mode off. The other filters and the walk of the receiving page are cleared. A kind or a state of the profile stays in the filter when no node has it, so the queue is empty. The review stores the shown node and its position, so a reload goes on at the same node. The page writes `kind` and `lifecycle` into the address only while the review is on. A link with `kind` or `lifecycle` and no `review` sets the filter and leaves the rest of the state. The sender can have other filters or a walk. They are not part of the link, and the review shows a note about it. A link without the new keys works as before.

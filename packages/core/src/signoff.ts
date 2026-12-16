@@ -337,14 +337,19 @@ export function checkDecision(action: unknown, comment: unknown): { action: Sign
   return { action };
 }
 
+// True when the decision is a change of the lifecycle state. It has its own place for a node, apart from a sign-off or a return.
+export const isStateDecision = (d: Pick<SignoffDecision, 'action'>): boolean => d.action === 'state';
+
 // The decisions with a new decision. A decision of the same person for the same node of the same graph replaces the earlier one.
+// A state change replaces an earlier state change only. A sign-off and a return replace each other only.
 export function addDecision(list: SignoffDecision[], decision: SignoffDecision): SignoffDecision[] {
-  return [...list.filter((d) => !(d.graph === decision.graph && d.node === decision.node && samePerson(d, decision))), decision];
+  return [...list.filter((d) => !(d.graph === decision.graph && d.node === decision.node && samePerson(d, decision) && isStateDecision(d) === isStateDecision(decision))), decision];
 }
 
 // The decisions without the decisions for 1 node of 1 graph. `removed` is the number of decisions that left.
-export function withdrawDecisions(list: SignoffDecision[], graph: string, node: string): { list: SignoffDecision[]; removed: number } {
-  const kept = list.filter((d) => !(d.graph === graph && d.node === node));
+// With `action` 'state', only the state change of the node leaves. Without it, the sign-off and the return of the node leave.
+export function withdrawDecisions(list: SignoffDecision[], graph: string, node: string, action?: 'state'): { list: SignoffDecision[]; removed: number } {
+  const kept = list.filter((d) => !(d.graph === graph && d.node === node && isStateDecision(d) === (action === 'state')));
   return { list: kept, removed: list.length - kept.length };
 }
 
@@ -367,6 +372,11 @@ export function parsePendingText(text: string): SignoffDecision[] {
   return value.decisions.map((item, i) => {
     if (!isObject(item)) throw new Error(`The decision ${i + 1} of the pending file is not an object.`);
     for (const key of ['graph', 'node', 'name', 'email', 'time', 'fingerprint'] as const) if (typeof item[key] !== 'string' || !item[key]) throw new Error(`The decision ${i + 1} of the pending file has no text in "${key}".`);
+    if (item.action === 'state') {
+      if (typeof item.state !== 'string' || !item.state) throw new Error(`The decision ${i + 1} of the pending file has no text in "state".`);
+      if (typeof item.from !== 'string' || !item.from) throw new Error(`The decision ${i + 1} of the pending file has no text in "from".`);
+      return { graph: item.graph as string, node: item.node as string, action: 'state', state: item.state, from: item.from, name: item.name as string, email: item.email as string, time: item.time as string, fingerprint: item.fingerprint as string };
+    }
     const { action, comment } = checkDecision(item.action, item.comment);
     return { graph: item.graph as string, node: item.node as string, action, ...(comment !== undefined ? { comment } : {}), name: item.name as string, email: item.email as string, time: item.time as string, fingerprint: item.fingerprint as string };
   });
@@ -375,6 +385,7 @@ export function parsePendingText(text: string): SignoffDecision[] {
 // The entry that a decision writes into its node. `node` is the node as the committed file holds it.
 // It throws when the fingerprint of the node differs from the fingerprint that the person saw.
 export function decisionEntry(p: Profile, node: Record<string, unknown>, d: SignoffDecision, fileHashes?: Record<string, string>): Record<string, string> {
+  if (d.action === 'state') throw new Error('A state change has no entry.');
   const person = { name: d.name, email: d.email };
   const entry = d.action === 'return' ? buildReturnEntry(p, node, person, d.time, d.comment ?? '', fileHashes) : buildSignoffEntry(p, node, person, d.time, fileHashes);
   if (entry[signoffEntryFields(p.signoff!).fingerprint] !== d.fingerprint) throw new Error(`The node "${d.node}" changed after the decision of ${d.name}. Withdraw the decision and decide again.`);
@@ -382,13 +393,19 @@ export function decisionEntry(p: Profile, node: Record<string, unknown>, d: Sign
 }
 
 // The message of the review commit. It names the nodes and ends with the Signed-off-by line of the person.
-export function signoffCommitMessage(person: { name: string; email: string }, signedOff: string[], returned: string[]): string {
+// `states` are the lifecycle changes. Each line names the node, the old state and the new state.
+export function signoffCommitMessage(person: { name: string; email: string }, signedOff: string[], returned: string[], states: { node: string; from: string; to: string }[] = []): string {
   const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
-  const parts = [...(signedOff.length ? [`sign off ${count(signedOff.length, 'node')}`] : []), ...(returned.length ? [`return ${count(returned.length, 'node')} for revision`] : [])];
-  const subject = parts.length ? `${parts[0][0].toUpperCase()}${parts[0].slice(1)}${parts.length > 1 ? ` and ${parts[1]}` : ''}` : 'Review nodes';
+  const parts = [
+    ...(signedOff.length ? [`sign off ${count(signedOff.length, 'node')}`] : []),
+    ...(returned.length ? [`return ${count(returned.length, 'node')} for revision`] : []),
+    ...(states.length ? [`set the state of ${count(states.length, 'node')}`] : []),
+  ];
+  const subject = parts.length ? `${parts[0][0].toUpperCase()}${parts[0].slice(1)}${parts.length > 1 ? ` and ${parts.slice(1).join(' and ')}` : ''}` : 'Review nodes';
   const lines = [subject, ''];
   if (signedOff.length) lines.push('Signed off:', ...signedOff.map((id) => `- ${id}`), '');
   if (returned.length) lines.push('Returned for revision:', ...returned.map((id) => `- ${id}`), '');
+  if (states.length) lines.push('State changed:', ...states.map((s) => `- ${s.node}: ${s.from} to ${s.to}`), '');
   lines.push(`Signed-off-by: ${person.name} <${person.email}>`);
   return lines.join('\n');
 }

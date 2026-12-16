@@ -4,6 +4,7 @@
 // It uses TanStack Table, the pattern of the shadcn Data Table.
 import { useMemo, useState } from 'react';
 import {
+  createTable,
   flexRender,
   getCoreRowModel,
   getFilteredRowModel,
@@ -161,10 +162,83 @@ function fieldColumn(spec: FieldFilterSpec): ColumnDef<VNode> {
   };
 }
 
+// The columns of the table. The Table view and the status review use them, so both sort the nodes in the same order.
+export function buildColumns(v: Viewer): ColumnDef<VNode>[] {
+  const { index } = v;
+  const parentTitle = (n: VNode) => (n.parents.length ? index.byId.get(n.parents[0])?.title ?? '' : '');
+  return [
+    {
+      id: 'title',
+      header: 'Title',
+      accessorFn: (n) => n.title,
+      size: 320,
+      minSize: 160,
+      cell: ({ row }) => (
+        <span className={cn('block truncate font-medium', (row.original.lifecycle === 'withdrawn' || row.original.lifecycle === 'superseded') && 'text-muted-foreground line-through')} title={row.original.title + (row.original.sub ? ` – ${row.original.sub}` : '')}>
+          {row.original.title}
+        </span>
+      ),
+    },
+    {
+      id: 'kind',
+      header: 'Kind',
+      size: 120,
+      minSize: MIN_SIZE,
+      accessorFn: (n) => Core.KIND_LABEL[n.kind],
+      cell: ({ row }) => <KindBadge kind={row.original.kind} neutral={v.changes} />,
+    },
+    {
+      id: 'id',
+      header: 'Id',
+      size: 160,
+      minSize: MIN_SIZE,
+      accessorFn: (n) => n.id,
+      cell: ({ getValue }) => (
+        <span className="block truncate font-mono text-[11px] text-muted-foreground" title={String(getValue())}>
+          {String(getValue())}
+        </span>
+      ),
+    },
+    { id: 'lifecycle', header: 'Lifecycle', size: 96, minSize: MIN_SIZE, accessorFn: (n) => (n.lifecycle ? Core.fieldLabel(index.profile.lifecycle.field, n.lifecycle) : ''), cell: ({ getValue }) => <span title={String(getValue())}>{String(getValue()) || '–'}</span> },
+    ...(index.profile.fields.delivery ? [{ id: 'delivery', header: 'Delivery', size: 96, minSize: MIN_SIZE, accessorFn: (n: VNode) => n.delivery, cell: ({ getValue }: CellContext<VNode, unknown>) => <span>{String(getValue()) || '–'}</span> } as ColumnDef<VNode>] : []),
+    ...(index.profile.fields.level ? [{ id: 'level', header: 'Level', size: 96, minSize: MIN_SIZE, accessorFn: (n: VNode) => (n.level ? Core.fieldLabel(index.profile.fields.level ?? '', n.level) : ''), cell: ({ getValue }: CellContext<VNode, unknown>) => <span className="font-mono text-[11px] uppercase">{String(getValue()) || '–'}</span> } as ColumnDef<VNode>] : []),
+    { id: 'parent', header: 'Parent', size: 140, minSize: MIN_SIZE, accessorFn: parentTitle, cell: ({ getValue }) => <span className="block truncate" title={String(getValue())}>{String(getValue()) || '–'}</span> },
+    {
+      id: 'coverage',
+      header: 'Coverage',
+      size: 140,
+      minSize: MIN_SIZE,
+      accessorFn: (n) => (n.cov && n.cov.parts ? n.cov.verified / n.cov.parts : -1),
+      cell: ({ row }) => <Coverage n={row.original} />,
+      // The filter reads the text "2 of 3".
+      filterFn: (row, _id, value: string) => {
+        const c = row.original.cov;
+        return (c ? `${c.verified} of ${c.parts}` : '').includes(value);
+      },
+    },
+    ...(index.profile.fieldFilters ?? []).map(fieldColumn),
+    ...(index.profile.status ? [statusColumn(index, v.filters.fields)] : []),
+    ...(v.changes ? [changeColumn()] : []),
+  ];
+}
+
+// The options that sort the rows. A value with no content sorts last.
+const SORT_DEFAULTS = { defaultColumn: { filterFn: 'includesString', sortUndefined: 'last' } } as const;
+
+// The ids of the nodes in the order of the Table view with the sort of the view and no filter on a column.
+// The status review uses it, so it goes through the nodes in the order that the table shows.
+export function tableOrder(v: Viewer, ids: string[]): string[] {
+  const data = ids.map((id) => v.index.byId.get(id)!).filter(Boolean);
+  const table = createTable<VNode>({ data, columns: buildColumns(v), state: {}, onStateChange: () => {}, renderFallbackValue: null, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(), ...SORT_DEFAULTS });
+  table.setOptions((prev) => ({ ...prev, state: { ...table.initialState, sorting: v.sort } }));
+  return table.getSortedRowModel().rows.map((r) => r.original.id);
+}
+
 export function TableView({ v, compact = false }: { v: Viewer; compact?: boolean }) {
   const { index } = v;
   const data = useMemo(() => v.tableIds.map((id) => index.byId.get(id)!), [v.tableIds, index]);
-  const [sorting, setSorting] = useState<SortingState>([{ id: 'title', desc: false }]);
+  const sorting: SortingState = v.sort;
+  const setSorting = v.setSort;
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [showFilters, setShowFilters] = useState(false);
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: compact ? 25 : 50 });
@@ -175,60 +249,7 @@ export function TableView({ v, compact = false }: { v: Viewer; compact?: boolean
 
   const parentTitle = (n: VNode) => (n.parents.length ? index.byId.get(n.parents[0])?.title ?? '' : '');
   const columns = useMemo<ColumnDef<VNode>[]>(
-    () => [
-      {
-        id: 'title',
-        header: 'Title',
-        accessorFn: (n) => n.title,
-        size: 320,
-        minSize: 160,
-        cell: ({ row }) => (
-          <span className={cn('block truncate font-medium', (row.original.lifecycle === 'withdrawn' || row.original.lifecycle === 'superseded') && 'text-muted-foreground line-through')} title={row.original.title + (row.original.sub ? ` – ${row.original.sub}` : '')}>
-            {row.original.title}
-          </span>
-        ),
-      },
-      {
-        id: 'kind',
-        header: 'Kind',
-        size: 120,
-        minSize: MIN_SIZE,
-        accessorFn: (n) => Core.KIND_LABEL[n.kind],
-        cell: ({ row }) => <KindBadge kind={row.original.kind} neutral={v.changes} />,
-      },
-      {
-        id: 'id',
-        header: 'Id',
-        size: 160,
-        minSize: MIN_SIZE,
-        accessorFn: (n) => n.id,
-        cell: ({ getValue }) => (
-          <span className="block truncate font-mono text-[11px] text-muted-foreground" title={String(getValue())}>
-            {String(getValue())}
-          </span>
-        ),
-      },
-      { id: 'lifecycle', header: 'Lifecycle', size: 96, minSize: MIN_SIZE, accessorFn: (n) => (n.lifecycle ? Core.fieldLabel(index.profile.lifecycle.field, n.lifecycle) : ''), cell: ({ getValue }) => <span title={String(getValue())}>{String(getValue()) || '–'}</span> },
-      ...(index.profile.fields.delivery ? [{ id: 'delivery', header: 'Delivery', size: 96, minSize: MIN_SIZE, accessorFn: (n: VNode) => n.delivery, cell: ({ getValue }: CellContext<VNode, unknown>) => <span>{String(getValue()) || '–'}</span> } as ColumnDef<VNode>] : []),
-      ...(index.profile.fields.level ? [{ id: 'level', header: 'Level', size: 96, minSize: MIN_SIZE, accessorFn: (n: VNode) => (n.level ? Core.fieldLabel(index.profile.fields.level ?? '', n.level) : ''), cell: ({ getValue }: CellContext<VNode, unknown>) => <span className="font-mono text-[11px] uppercase">{String(getValue()) || '–'}</span> } as ColumnDef<VNode>] : []),
-      { id: 'parent', header: 'Parent', size: 140, minSize: MIN_SIZE, accessorFn: parentTitle, cell: ({ getValue }) => <span className="block truncate" title={String(getValue())}>{String(getValue()) || '–'}</span> },
-      {
-        id: 'coverage',
-        header: 'Coverage',
-        size: 140,
-        minSize: MIN_SIZE,
-        accessorFn: (n) => (n.cov && n.cov.parts ? n.cov.verified / n.cov.parts : -1),
-        cell: ({ row }) => <Coverage n={row.original} />,
-        // The filter reads the text "2 of 3".
-        filterFn: (row, _id, value: string) => {
-          const c = row.original.cov;
-          return (c ? `${c.verified} of ${c.parts}` : '').includes(value);
-        },
-      },
-      ...(index.profile.fieldFilters ?? []).map(fieldColumn),
-      ...(index.profile.status ? [statusColumn(index, v.filters.fields)] : []),
-      ...(v.changes ? [changeColumn()] : []),
-    ],
+    () => buildColumns(v),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [index, v.filters.fields, v.changes],
   );
@@ -258,7 +279,7 @@ export function TableView({ v, compact = false }: { v: Viewer; compact?: boolean
     getPaginationRowModel: getPaginationRowModel(),
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
-    defaultColumn: { filterFn: 'includesString', sortUndefined: 'last' },
+    ...SORT_DEFAULTS,
     autoResetPageIndex: true,
   });
 
