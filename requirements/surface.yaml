@@ -140,6 +140,11 @@ app-control:
   Return for revision: req-signoff-review
   Withdraw: req-signoff-review
   Pending decisions: req-signoff-commit
+  Status review: req-status-review
+  Go through the nodes and set their state: req-status-review
+  Set the state: req-status-review
+  Previous node (K): req-status-review
+  Next node (J): req-status-review
   Patch: req-signoff-commit
   Copy: req-signoff-commit
   Download: req-signoff-commit

@@ -1,8 +1,6 @@
 id: req-status-review
 kind: requirement
 title: Review a set of nodes and set their lifecycle state
-state: draft
-priority: now
 statement: "A person goes through a set of nodes 1 by 1 in a focused review, reads the title and the statement of each node, and sets its lifecycle state. The work of an agent often waits for this decision, for example on the draft nodes of a release."
 capabilities:
   - cap-signoff
