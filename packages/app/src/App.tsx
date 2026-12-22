@@ -590,7 +590,7 @@ function GraphApp({
                 <SheetHeader className="gap-2 border-b py-3 pr-12">
                   <SheetTitle>{panelTitle}</SheetTitle>
                   <Tabs value={v.panel} onValueChange={(val) => v.setPanel(val as 'details' | 'expand')}>
-                    <TabsList aria-label="Side panels" className={cn('w-full', phone && 'group-data-horizontal/tabs:h-12')}>
+                    <TabsList aria-label="Side panels" className="w-full pointer-coarse:group-data-horizontal/tabs:h-10">
                       <TabsTrigger value="details">Details</TabsTrigger>
                       <TabsTrigger value="expand">Neighbours</TabsTrigger>
                     </TabsList>
@@ -718,7 +718,7 @@ function PhoneHeader({
       {!v.statusReview && (
         <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-testid="phone-header-row2">
           <Tabs value={v.view} onValueChange={(val) => v.setView(val as View)} className="shrink-0">
-            <TabsList aria-label="View" className="w-fit pointer-coarse:group-data-horizontal/tabs:h-12">
+            <TabsList aria-label="View" className="w-fit pointer-coarse:group-data-horizontal/tabs:h-10">
               <TabsTrigger value="graph">Graph</TabsTrigger>
               <TabsTrigger value="cards">Cards</TabsTrigger>
               <TabsTrigger value="table">Table</TabsTrigger>

@@ -282,7 +282,7 @@ export function ReviewPanel({ v }: { v: Viewer }) {
             setMore(false);
           }}
         >
-          <TabsList aria-label="Review groups" className="w-full group-data-horizontal/tabs:h-9 pointer-coarse:group-data-horizontal/tabs:h-12">
+          <TabsList aria-label="Review groups" className="w-full group-data-horizontal/tabs:h-9 pointer-coarse:group-data-horizontal/tabs:h-10">
             {groups.map((g) => (
               <TabsTrigger key={g.key} value={g.key}>
                 {label(g.key)} ({counts[g.key]})

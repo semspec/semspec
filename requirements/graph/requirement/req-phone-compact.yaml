@@ -8,13 +8,13 @@ area:
   - app
 acceptance:
   - id: pointer-size
-    text: "A control has the touch size of 40 px only when the pointer is coarse. With a fine pointer, a control on a phone width has its normal size."
+    text: "A control has the touch size of 40 px only when the pointer is coarse. A tab list is a control, so its height is 40 px on a coarse pointer and normal with a fine pointer. With a fine pointer, a control on a phone width has its normal size."
     status: verified
     note: The test reads the classes. jsdom computes no CSS and has no pointer media query, so no test measures the size. A browser check on 2026-12-11 measured 40 px controls with a coarse pointer at 553 px and normal controls with a fine pointer at 602 px.
     tests:
       - type: unit
         file: test/app/phone.test.tsx
-        name: shows the touch size of a control on a coarse pointer only
+        name: shows the touch size of a control and a tab list on a coarse pointer only
       - type: unit
         file: test/app/decisions.test.tsx
         name: gives the entry of the phone header the touch size on a coarse pointer only

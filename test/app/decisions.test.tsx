@@ -443,7 +443,7 @@ describe('req-decision-dashboard: any-device', () => {
     expect(dashboard.querySelector('.overflow-x-hidden')).toBeTruthy();
     expect(screen.getByTestId('decision-filters').className).toContain('max-md:grid-cols-1');
     expect(screen.getByRole('button', { name: 'Back to the explorer' }).className).toContain('pointer-coarse:h-10');
-    expect(screen.getByRole('tablist', { name: 'Decisions' }).className).toContain('pointer-coarse:group-data-horizontal/tabs:h-12');
+    expect(screen.getByRole('tablist', { name: 'Decisions' }).className).toContain('pointer-coarse:group-data-horizontal/tabs:h-10');
     const form = within(card('dec-blocking'));
     expect(form.getByRole('button', { name: 'Answer' }).className).toContain('pointer-coarse:h-10');
     expect(form.getByRole('textbox', { name: 'Another answer' }).className).toContain('pointer-coarse:h-10');
