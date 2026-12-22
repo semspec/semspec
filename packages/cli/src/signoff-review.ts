@@ -10,6 +10,11 @@ import {
   SIGNOFF_STALE_TEXT,
   addDecision,
   checkDecision,
+  COMBINED_TEXT,
+  checkState,
+  lifecycleInFingerprint,
+  lifecycleOf,
+  noLifecycleProblem,
   nodeKind,
   parsePendingText,
   pendingText,
@@ -158,7 +163,7 @@ export function updatePending<T>(top: string, env: NodeJS.ProcessEnv, change: (l
 // The pending decision as the endpoint lists it.
 function itemOf(d: SignoffDecision, g: ReviewGraph, changed: Set<string>, env: NodeJS.ProcessEnv): SignoffPendingItem {
   const n = g.nodes.get(d.node);
-  const base = { node: d.node, action: d.action, ...(d.comment !== undefined ? { comment: d.comment } : {}), name: d.name, email: d.email, time: d.time, fingerprint: d.fingerprint };
+  const base = { node: d.node, action: d.action, ...(d.comment !== undefined ? { comment: d.comment } : {}), ...(d.state !== undefined ? { state: d.state } : {}), ...(d.from !== undefined ? { from: d.from } : {}), name: d.name, email: d.email, time: d.time, fingerprint: d.fingerprint };
   if (!n) return { ...base, file: '', clean: false, problem: `The node "${d.node}" is not in the graph any more.` };
   const problem = fileProblem(g, n, d.node, changed, env);
   return { ...base, file: n.rel, clean: problem === undefined, ...(problem !== undefined ? { problem } : {}) };
@@ -194,6 +199,7 @@ export function decide(ref: DecisionGraphRef, input: { node: string; action: unk
   const changed = changedFiles(g.top, g.key, env);
   const problem = fileProblem(g, n, input.node, changed, env);
   if (problem) throw new ReviewError(409, problem);
+  if (lifecycleInFingerprint(g.profile) && readPending(g.top, env).some((d) => d.graph === g.key && d.node === input.node && d.action === 'state')) throw new ReviewError(409, COMBINED_TEXT);
   const fingerprint = fingerprintOf(g, n);
   if (input.fingerprint !== undefined && input.fingerprint !== fingerprint) throw new ReviewError(409, `${SIGNOFF_STALE_TEXT} The decision is not saved. Read the node again, and then decide.`);
   const decision: SignoffDecision = {
@@ -209,16 +215,63 @@ export function decide(ref: DecisionGraphRef, input: { node: string; action: unk
   return itemOf(decision, g, changed, env);
 }
 
+// Records the change of the lifecycle state of a node as a pending decision. A second change of the same person for the same node replaces the first.
+// The state must be 1 of the states that the profile allows, and the node must have another state now. The node file must be clean.
+// `input.fingerprint` is the fingerprint of the node as the person saw it. A change with another fingerprint is refused.
+export function setState(ref: DecisionGraphRef, input: { node: string; state: unknown; from: string; fingerprint: string }, options: ReviewOptions = {}): SignoffPendingItem {
+  const env = envOf(options);
+  const g = loadReviewGraph(ref, options);
+  let state;
+  try {
+    state = checkState(g.profile, input.state);
+  } catch (e) {
+    throw new ReviewError(400, (e as Error).message);
+  }
+  const n = g.nodes.get(input.node);
+  if (!n) throw new ReviewError(404, `Unknown node "${input.node}" in the graph "${ref.id}".`);
+  const noLifecycle = noLifecycleProblem(g.profile, n.node);
+  if (noLifecycle) throw new ReviewError(400, noLifecycle);
+  let person;
+  try {
+    person = gitIdentity(g.top, env);
+  } catch (e) {
+    throw new ReviewError(409, (e as Error).message);
+  }
+  const changed = changedFiles(g.top, g.key, env);
+  const problem = fileProblem(g, n, input.node, changed, env);
+  if (problem) throw new ReviewError(409, problem);
+  const fingerprint = fingerprintOf(g, n);
+  if (input.fingerprint !== fingerprint) throw new ReviewError(409, `${SIGNOFF_STALE_TEXT} The change is not saved. Read the node again, and then set the state.`);
+  // The fingerprint does not cover the lifecycle field, so the state that the person saw is checked apart.
+  const now = lifecycleOf(g.profile, n.node);
+  if (input.from !== now) throw new ReviewError(409, `${SIGNOFF_STALE_TEXT} The node has the state "${now}" now, and the page showed "${input.from}". The change is not saved. Read the node again, and then set the state.`);
+  if (lifecycleInFingerprint(g.profile) && readPending(g.top, env).some((d) => d.graph === g.key && d.node === input.node && d.action !== 'state')) throw new ReviewError(409, COMBINED_TEXT);
+  if (now === state) throw new ReviewError(409, `The node "${input.node}" has the state "${state}" already.`);
+  const decision: SignoffDecision = {
+    graph: g.key,
+    node: input.node,
+    action: 'state',
+    state,
+    from: now,
+    ...person,
+    time: signoffTimestamp((options.now ?? (() => new Date().toISOString()))()),
+    fingerprint,
+  };
+  updatePending(g.top, env, (list) => ({ list: addDecision(list, decision), value: undefined }));
+  return itemOf(decision, g, changed, env);
+}
+
 // Withdraws the pending decisions for a node. It throws a ReviewError with the status 404 when the node has none.
-export function withdraw(ref: DecisionGraphRef, node: string, options: ReviewOptions = {}): number {
+// With `action` 'state', it withdraws the pending state change of the node. Without it, it withdraws the sign-off or the return.
+export function withdraw(ref: DecisionGraphRef, node: string, options: ReviewOptions = {}, action?: 'state'): number {
   const env = envOf(options);
   const { top, key } = graphLocation(ref, options);
   const removed = updatePending(top, env, (list) => {
-    const r = withdrawDecisions(list, key, node);
+    const r = withdrawDecisions(list, key, node, action);
     // The list stays the same object when nothing was removed, so the file is not written.
     return { list: r.removed ? r.list : list, value: r.removed };
   });
-  if (!removed) throw new ReviewError(404, `The node "${node}" has no pending decision in the graph "${ref.id}".`);
+  if (!removed) throw new ReviewError(404, `The node "${node}" has no pending ${action === 'state' ? 'state change' : 'decision'} in the graph "${ref.id}".`);
   return removed;
 }
 

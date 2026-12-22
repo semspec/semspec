@@ -420,7 +420,8 @@ function DiagramSections({ v, id }: { v: Viewer; id: string }) {
   );
 }
 
-export function DetailsPanel({ v }: { v: Viewer }) {
+// `bare` leaves out the header (chips, title, id and explorer actions) and the statement. A card of the status review shows them itself.
+export function DetailsPanel({ v, bare = false }: { v: Viewer; bare?: boolean }) {
   const { index } = v;
   const base = useAppStore((s) => s.diff.base);
   const P = Core.profile;
@@ -487,9 +488,21 @@ export function DetailsPanel({ v }: { v: Viewer }) {
       .map(([k, list]) => ({ k, label: Core.EDGE_LABEL[k]?.[dir] ?? k, list }));
   };
   const Divider = () => <Separator />;
+  // The bare panel shows each linked node once: the edges that the parent, the parts and the link sections already show leave the edge lists.
+  const shownEdges = new Set<VEdge>();
+  if (bare) {
+    [...out, ...inc].filter((e) => n.parents.includes(other(e))).forEach((e) => shownEdges.add(e));
+    ownParts.forEach((part) => inc.filter((e) => e.k === part.edge).forEach((e) => shownEdges.add(e)));
+    Core.LINKED_KINDS.filter((k) => k !== n.kind).forEach((k) => linked(k).forEach((e) => shownEdges.add(e)));
+  }
+  // A linked node shows with its own data in the section of its kind. A row of another section that links to it is left out.
+  const linkedShown = bare ? new Set(Core.LINKED_KINDS.filter((k) => k !== n.kind).flatMap((k) => linked(k).map((e) => other(e)))) : undefined;
+  const edgeOut = out.filter((e) => !shownEdges.has(e));
+  const edgeInc = inc.filter((e) => !shownEdges.has(e));
 
   return (
-    <div className="px-4 pb-6" data-testid="details-panel">
+    <div className={bare ? 'pt-1' : 'px-4 pb-6'} data-testid="details-panel">
+      {!bare && (
       <div className="flex flex-col gap-2 pt-3 pb-3">
         <div className="flex items-center gap-2">
           <KindBadge kind={n.kind} neutral={v.changes} />
@@ -513,12 +526,13 @@ export function DetailsPanel({ v }: { v: Viewer }) {
           </Button>
         </div>
       </div>
+      )}
       {n.removed && (
         <div className="mb-2 rounded-md bg-change-removed/10 px-2 py-1.5 text-xs" data-testid="removed-note">
           This node is removed. The page shows it from the base{base ? ` ${base}` : ''}, with its base fields.
         </div>
       )}
-      <Divider />
+      {!bare && <Divider />}
 
       {v.diff && !n.removed && <ChangesSection diff={v.diff} id={n.id} />}
 
@@ -552,7 +566,7 @@ export function DetailsPanel({ v }: { v: Viewer }) {
         </>
       )}
 
-      {n.statement && (
+      {n.statement && !bare && (
         <>
           <Divider />
           <Section title={statementTitle}>
@@ -565,7 +579,7 @@ export function DetailsPanel({ v }: { v: Viewer }) {
 
       <ProvenanceSection v={v} record={d} />
 
-      <SignoffSection node={n} />
+      {!(bare && n.signoff && !n.signoff.entries.length && !n.signoff.returns.length) && <SignoffSection node={n} />}
 
       {isPart && (
         <>
@@ -602,6 +616,7 @@ export function DetailsPanel({ v }: { v: Viewer }) {
 
       {ownParts.map((part) => {
         const parts = inc.filter((e) => e.k === part.edge).map((e) => index.byId.get(e.s)!);
+        if (bare && !parts.length) return null;
         return (
           <div key={part.kind}>
             <Divider />
@@ -654,7 +669,7 @@ export function DetailsPanel({ v }: { v: Viewer }) {
             <Divider />
             <Section title={s.title} count={list.length}>
               {list.map((a, i) => (
-                <OptionCard key={i} v={v} object={a} spec={s} />
+                <OptionCard key={i} v={v} object={a} spec={s} skip={linkedShown} />
               ))}
             </Section>
           </div>
@@ -710,7 +725,7 @@ export function DetailsPanel({ v }: { v: Viewer }) {
               <ul className="flex flex-col gap-1">
                 {d[l.field].map((entry: unknown, i: number) => (
                   <li key={i} className="flex flex-col gap-0.5 text-[13px] break-words">
-                    <TaggedEntry v={v} entry={entry} spec={l} />
+                    <TaggedEntry v={v} entry={entry} spec={l} skip={linkedShown} />
                   </li>
                 ))}
               </ul>
@@ -738,9 +753,9 @@ export function DetailsPanel({ v }: { v: Viewer }) {
       <SourceBlock node={n.id} />
 
       {[
-        { title: 'Outgoing edges', list: groups(out, 0), total: out.length },
-        { title: 'Incoming edges', list: groups(inc, 1), total: inc.length },
-      ].map(({ title, list, total }) => (
+        { title: 'Outgoing edges', list: groups(edgeOut, 0), total: edgeOut.length },
+        { title: 'Incoming edges', list: groups(edgeInc, 1), total: edgeInc.length },
+      ].map(({ title, list, total }) => bare && !total ? null : (
         <div key={title}>
           <Divider />
           <Section title={title} count={total}>
@@ -793,14 +808,15 @@ function NodeLink({ v, node }: { v: Viewer; node: TaggedNode }) {
 }
 
 // The card of 1 object of an option section: the heading, the text, and 1 line for each row with a value.
-function OptionCard({ v, object, spec }: { v: Viewer; object: unknown; spec: OptionSectionSpec }) {
+// `skip` holds the ids of nodes that another section shows with more data. A line that links to such a node is left out.
+function OptionCard({ v, object, spec, skip }: { v: Viewer; object: unknown; spec: OptionSectionSpec; skip?: Set<string> }) {
   const resolve = useNodeResolver();
   const card = Core.optionCard(object, spec, resolve);
   return (
     <div className="flex flex-col gap-0.5 rounded-md border px-2.5 py-2">
       <Text className="font-medium">{card.heading}</Text>
       {card.text !== undefined && <Text className="text-muted-foreground">{card.text}</Text>}
-      {card.lines.map((line, i) => (
+      {card.lines.filter((line) => !(line.node && skip?.has(line.node.id))).map((line, i) => (
         <span key={i} className="text-[13px] break-words">
           {line.label}: {line.node ? <NodeLink v={v} node={line.node} /> : line.value}
         </span>
@@ -810,11 +826,11 @@ function OptionCard({ v, object, spec }: { v: Viewer; object: unknown; spec: Opt
 }
 
 // The lines of 1 entry of a tagged list. The address of a line is an outside link. A node is a link that selects it.
-function TaggedEntry({ v, entry, spec }: { v: Viewer; entry: unknown; spec: { labels?: Record<string, string>; linkKey?: string } }) {
+function TaggedEntry({ v, entry, spec, skip }: { v: Viewer; entry: unknown; spec: { labels?: Record<string, string>; linkKey?: string }; skip?: Set<string> }) {
   const resolve = useNodeResolver();
   return (
     <>
-      {Core.taggedLines(entry, spec.labels, { linkKey: spec.linkKey, resolve }).map((line, i) => {
+      {Core.taggedLines(entry, spec.labels, { linkKey: spec.linkKey, resolve }).filter((line) => !(line.node && skip?.has(line.node.id))).map((line, i) => {
         const href = line.href ? Core.safeUrl(line.href) : null;
         if (line.node) {
           return (

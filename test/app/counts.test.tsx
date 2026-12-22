@@ -3,8 +3,10 @@
 // DOM tests of the count texts. A count of 1 takes the singular. 0 and every other number take the plural.
 // Every test runs on 2 profiles with different kinds, so a hard-coded noun fails.
 import { describe, expect, it } from 'vitest';
-import { cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen } from '@testing-library/react';
+import { patchGraph, useAppStore } from '@/lib/store';
 import { renderApp } from './harness';
+import { setPhone } from './setup';
 
 const cards = () => [...document.querySelectorAll('[data-testid="welcome"] button')].map((b) => b.textContent ?? '');
 
@@ -25,14 +27,36 @@ describe('the count texts of the page', () => {
     expect(cards().some((t) => t.endsWith('2 subgoals'))).toBe(true);
   });
 
-  it('names the nodes and the edges in the header with the singular for 1 (product)', () => {
+  // The line under the canvas. A loader of the canvas has the role status too.
+  const statusLine = () => document.querySelector('main [role="status"].border-t')!.textContent!;
+
+  it('names the nodes and the edges in the status line under the canvas with the singular for 1 (product)', () => {
     renderApp('product');
-    expect(screen.getAllByText(/ · \d+ nodes · \d+ edges$/).length).toBeGreaterThan(0);
+    act(() => patchGraph(useAppStore.getState().active, { scope: { type: 'all' } }));
+    expect(statusLine()).toMatch(/^\d+ nodes · \d+ edges/);
   });
 
-  it('names the nodes and the edges in the header with the singular for 1 (safety)', () => {
+  it('names the nodes and the edges in the status line under the canvas with the singular for 1 (safety)', () => {
     renderApp('safety', { edit: (_p, g) => void (g.items = g.items.slice(0, 1)) });
-    expect(screen.getAllByText(/ · 1 node · 0 edges$/).length).toBeGreaterThan(0);
+    act(() => patchGraph(useAppStore.getState().active, { scope: { type: 'all' } }));
+    expect(statusLine()).toMatch(/^1 node · 0 edges/);
+  });
+
+  it('header-label: the header shows the label of the graph on 1 line with no count of nodes or edges, and the full label is the tooltip, on a desktop and a phone', () => {
+    for (const name of ['product', 'safety']) {
+      for (const phone of [false, true]) {
+        setPhone(phone);
+        renderApp(name);
+        const label = screen.getByTestId('graph-label');
+        const header = label.closest('header')!;
+        expect(label.textContent).toBe(label.getAttribute('title'));
+        expect(label.textContent!.length).toBeGreaterThan(0);
+        expect(label.className).toContain('truncate');
+        expect(header.textContent).not.toMatch(/\d+ nodes?|\d+ edges?/);
+        cleanup();
+      }
+    }
+    setPhone(false);
   });
 
   it('says in the tree which unplaced nodes are live, with the singular for 1 (product)', () => {

@@ -5,7 +5,7 @@
 // that serve reports. The page never sends a name.
 import { useMemo, useState, type ReactNode } from 'react';
 import { ClipboardCheck, Copy, Download, GitCommitHorizontal, TriangleAlert, Undo2 } from 'lucide-react';
-import { barLists, decisionBlock, graphPayload, graphPerson, pendingCount, pendingOf, queueCounts, reviewFieldChanges, reviewMarkers, reviewQueue, signoffBadge, signoffDay, type GraphDiff, type ReviewQueue, type SignoffPendingItem, type SignoffSinceEntry } from '@semspec/core';
+import { barLists, decisionBlock, fieldLabel, graphPayload, graphPerson, pendingCount, pendingOf, queueCounts, reviewFieldChanges, reviewMarkers, reviewQueue, signoffBadge, signoffDay, type GraphDiff, type ReviewQueue, type SignoffPendingItem, type SignoffSinceEntry } from '@semspec/core';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,8 +19,9 @@ import { CheckList, ChangesSection, Text } from '@/components/details-panel';
 import { ChangeTag, KindBadge, SignoffBadgeView } from '@/components/kind';
 import { Core, type VNode } from '@/lib/core';
 import { closePatch, commentOf, commitDecisions, decideNode, loadSince, nodeKey, openPatch, setComment, useSignoffStore, withdrawNode } from '@/lib/signoff-store';
-import { diffOfView, graphOfView, openNodeInExplorer, setReviewMode, useAppStore, viewOfGraph } from '@/lib/store';
+import { diffOfView, graphOfView, openNodeInExplorer, setReviewMode, setStatusReviewMode, useAppStore, viewOfGraph } from '@/lib/store';
 import type { Viewer } from '@/lib/use-viewer';
+import { useLayout } from '@/lib/use-phone';
 import { useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 
@@ -330,7 +331,10 @@ function BarList({ label, count, children, testId }: { label: string; count: num
 // Opens a node in the explorer, in the first view of its graph. The review of that view closes.
 function openNode(graph: string, node: string): void {
   const view = viewOfGraph(graph);
-  if (view !== undefined) setReviewMode(view, false);
+  if (view !== undefined) {
+    setReviewMode(view, false);
+    setStatusReviewMode(view, false);
+  }
   openNodeInExplorer(graph, node);
 }
 
@@ -400,9 +404,16 @@ export function SignoffBar({ v }: { v: Viewer }) {
   const ws = useWorkspace();
   // The file of a node as the model of its graph names it, or the id of the node.
   const fileOf = (graph: string, node: string): string => ws.graphs.find((g) => g.id === graph)?.model.files?.[node] ?? node;
+  // The label of a state comes from the profile of the graph of the decision, not from the active view.
+  const stateLabel = (graph: string, state: string): string => {
+    const m = ws.graphs.find((g) => g.id === graph)?.model;
+    return m ? fieldLabel(m.profile, m.profile.lifecycle.field, state) : state;
+  };
+  // Below the wide layout the bar takes 1 row.
+  const compact = useLayout() !== 'wide';
   const lists = barLists(payload);
-  const pending = lists.signoffs.length + lists.returns.length;
-  if (!available || !(v.review || pending > 0 || commit.error || commit.done)) return null;
+  const pending = lists.signoffs.length + lists.returns.length + lists.states.length;
+  if (!available || !(v.review || v.statusReview || pending > 0 || commit.error || commit.done)) return null;
   const decisionList = (items: { graph: string; item: SignoffPendingItem }[]) => (
     <ul className="flex flex-col gap-2 text-sm">
       {items.map(({ graph, item }) => (
@@ -412,33 +423,74 @@ export function SignoffBar({ v }: { v: Viewer }) {
           </Button>
           <code className="font-mono text-[11px] break-all text-muted-foreground">{item.file || item.node}</code>
           {item.comment && <span className="text-xs break-words text-muted-foreground">{item.comment}</span>}
+          {item.state !== undefined && <span className="text-xs break-words text-muted-foreground">New state: {stateLabel(graph, item.state)}</span>}
           {!item.clean && item.problem && <span className="text-xs break-words text-destructive">{item.problem}</span>}
         </li>
       ))}
     </ul>
   );
+  const othersList = (
+    <>
+      <p className="mb-2 text-xs text-muted-foreground">The file of each node below has changes that are not committed. The commit leaves them out, and the node takes no decision.</p>
+      <ul className="flex flex-col gap-2 text-sm">
+        {lists.others.map(({ graph, node }) => (
+          <li key={`${graph}:${node}`} className="flex min-w-0 flex-col gap-0.5" data-testid="bar-item" data-node={node}>
+            <Button variant="link" size="sm" className="h-auto min-w-0 justify-start p-0 text-left break-words whitespace-normal pointer-coarse:min-h-10" onClick={() => openNode(graph, node)}>
+              {titleOf(graph, node)}
+            </Button>
+            <code className="font-mono text-[11px] break-all text-muted-foreground">{fileOf(graph, node)}</code>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
   return (
     <div className="flex shrink-0 flex-col gap-2 border-t bg-card px-3 py-2" data-testid="signoff-bar" role="region" aria-label="Pending decisions">
       <div className="flex flex-wrap items-center gap-2">
+        {compact ? (
+          <Popover>
+            <PopoverTrigger render={<Button variant="outline" size="sm" className="pointer-coarse:h-10" disabled={pending + lists.others.length === 0} data-testid="bar-pending" aria-label={`${pending} pending`} />}>
+              <Badge variant="secondary">{pending}</Badge> pending
+            </PopoverTrigger>
+            <PopoverContent align="start" className="max-h-[70dvh] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto" data-testid="bar-pending-lists">
+              <div className="flex flex-col gap-3">
+                {[
+                  { key: 'signoffs', label: lists.signoffs.length === 1 ? 'sign-off pending' : 'sign-offs pending', items: lists.signoffs },
+                  { key: 'returns', label: 'returned for revision', items: lists.returns },
+                  { key: 'states', label: lists.states.length === 1 ? 'state change pending' : 'state changes pending', items: lists.states },
+                ].map((g) => (
+                  <section key={g.key} data-testid={`pending-${g.key}`}>
+                    <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
+                      {g.items.length} {g.label}
+                    </h3>
+                    {decisionList(g.items)}
+                  </section>
+                ))}
+                <section data-testid="pending-others">
+                  <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
+                    {lists.others.length} {lists.others.length === 1 ? 'other changed node' : 'other changed nodes'}
+                  </h3>
+                  {othersList}
+                </section>
+              </div>
+            </PopoverContent>
+          </Popover>
+        ) : (
+          <>
         <BarList label={lists.signoffs.length === 1 ? 'sign-off pending' : 'sign-offs pending'} count={lists.signoffs.length} testId="bar-signoffs">
           {decisionList(lists.signoffs)}
         </BarList>
         <BarList label="returned for revision" count={lists.returns.length} testId="bar-returns">
           {decisionList(lists.returns)}
         </BarList>
-        <BarList label={lists.others.length === 1 ? 'other changed node' : 'other changed nodes'} count={lists.others.length} testId="bar-others">
-          <p className="mb-2 text-xs text-muted-foreground">The file of each node below has changes that are not committed. The commit leaves them out, and the node takes no decision.</p>
-          <ul className="flex flex-col gap-2 text-sm">
-            {lists.others.map(({ graph, node }) => (
-              <li key={`${graph}:${node}`} className="flex min-w-0 flex-col gap-0.5" data-testid="bar-item" data-node={node}>
-                <Button variant="link" size="sm" className="h-auto min-w-0 justify-start p-0 text-left break-words whitespace-normal pointer-coarse:min-h-10" onClick={() => openNode(graph, node)}>
-                  {titleOf(graph, node)}
-                </Button>
-                <code className="font-mono text-[11px] break-all text-muted-foreground">{fileOf(graph, node)}</code>
-              </li>
-            ))}
-          </ul>
+        <BarList label={lists.states.length === 1 ? 'state change pending' : 'state changes pending'} count={lists.states.length} testId="bar-states">
+          {decisionList(lists.states)}
         </BarList>
+        <BarList label={lists.others.length === 1 ? 'other changed node' : 'other changed nodes'} count={lists.others.length} testId="bar-others">
+          {othersList}
+        </BarList>
+          </>
+        )}
         <div className="ml-auto flex flex-wrap items-center gap-2 max-md:ml-0">
           <Button variant="outline" size="sm" className="pointer-coarse:h-10" disabled={pending === 0} onClick={() => void openPatch()}>
             <Download /> Patch
@@ -455,7 +507,7 @@ export function SignoffBar({ v }: { v: Viewer }) {
       )}
       {commit.done && (
         <div className="text-sm break-words text-muted-foreground" data-testid="commit-done">
-          {commit.done.map((c) => `Committed ${c.commit.slice(0, 7)}: ${c.signedOff.length} signed off, ${c.returned.length} returned.`).join(' ')}
+          {commit.done.map((c) => `Committed ${c.commit.slice(0, 7)}: ${c.signedOff.length} signed off, ${c.returned.length} returned${c.stateChanged?.length ? `, ${c.stateChanged.length} with a new state` : ''}.`).join(' ')}
           {commit.done.flatMap((c) => c.warnings).map((w, i) => (
             <span key={i} className="block text-warn">
               {w}

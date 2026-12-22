@@ -12,7 +12,8 @@ import { allLinkFields, crossLinkTargets, embeddedObjects, firstOf, getPath, isM
 import { propsKey, readLinkItem, refProps, linkTargetKey } from './edges.js';
 import { derivedEdgeName } from './provenance.js';
 import { evidenceOf } from './evidence.js';
-import { nodeSignoff, SIGNOFF_FILE_HASHES_KEY } from './signoff.js';
+import { nodeSignoff, signoffFingerprint, SIGNOFF_FILE_HASHES_KEY } from './signoff.js';
+import { lifecycleOf } from './status-review.js';
 import { checkKey, checkTitle, citationTitle, deriveTitle, snippet, wordCasing } from './titles.js';
 
 // The items of a link field. A value that is not a list has none.
@@ -50,12 +51,6 @@ export function buildModel(graph: Graph, input: ProfileInput): Model {
     edgeKeys.add(key);
     edges.push({ s, t, k, ...(note ? { n: note } : {}), ...(props ? { p: props } : {}) });
   };
-  const lifecycleOf = (n: Record<string, any>): string => {
-    const v = n[P.lifecycle.field];
-    if (v !== undefined) return String(v);
-    const by = P.lifecycle.byKind!;
-    return Object.prototype.hasOwnProperty.call(by, n[kindKey]) ? by[n[kindKey]] : P.lifecycle.fallback;
-  };
   // The status value of a graph item, when it names a value of the profile.
   const statusValue = (item: Record<string, any>): string | undefined => {
     const v = P.status ? item[P.status.field] : undefined;
@@ -84,7 +79,7 @@ export function buildModel(graph: Graph, input: ProfileInput): Model {
       kind: n[kindKey],
       title,
       sub: k?.citation?.subtitle ? String(getPath(n, k.citation.subtitle) ?? '') : '',
-      lifecycle: lifecycleOf(n),
+      lifecycle: lifecycleOf(P, n),
       delivery: P.fields.delivery ? String(n[P.fields.delivery] ?? '') : '',
       level: P.fields.level ? String(n[P.fields.level] ?? '') : '',
       statement: firstOf(n, P.fields.statement),
@@ -95,6 +90,8 @@ export function buildModel(graph: Graph, input: ProfileInput): Model {
       status: derived ? undefined : statusValue(n),
       ...(derived ? { authoredStatus: statusValue(n) } : {}),
       ...(signoff ? { signoff } : {}),
+      // The fingerprint of a node with a lifecycle, so a state change can carry it. A part and a check have none.
+      ...(P.signoff && k?.role !== 'part' && k?.role !== 'check' ? { fingerprint: signoff?.fingerprint ?? signoffFingerprint(P, n, fileHashes) } : {}),
     });
   }
 
@@ -109,7 +106,7 @@ export function buildModel(graph: Graph, input: ProfileInput): Model {
         kind: e.kind,
         title: firstOf(object, P.fields.title) || deriveTitle(id, casing, P.fields.idPrefixPattern),
         sub: '',
-        lifecycle: lifecycleOf({ ...object, [kindKey]: e.kind }),
+        lifecycle: lifecycleOf(P, { ...object, [kindKey]: e.kind }),
         delivery: P.fields.delivery ? String(object[P.fields.delivery] ?? '') : '',
         level: P.fields.level ? String(object[P.fields.level] ?? '') : '',
         statement: firstOf(object, P.fields.statement),

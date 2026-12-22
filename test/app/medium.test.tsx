@@ -89,11 +89,12 @@ describe('the header in the medium layout', () => {
     expect(screen.getByText('Reset the view')).toBeTruthy();
   });
 
-  it('shows only the counts in the subtitle when the view button shows the label', () => {
+  it('subtitle: shows no subtitle in the medium layout when the view button shows the label', () => {
     const data = twoGraphs();
     renderWorkspace(data, false, 'medium');
-    const subtitle = screen.getByTestId('header-title').children[1] as HTMLElement;
-    expect(subtitle.textContent).toMatch(/^\d+ nodes · \d+ edges$/);
+    expect(screen.queryByTestId('graph-label')).toBeNull();
+    expect(screen.getByTestId('header-title').children).toHaveLength(1);
+    expect(screen.getByTestId('header').textContent).not.toMatch(/\d+ nodes?|\d+ edges?/);
     expect(screen.getByRole('button', { name: 'Views' }).textContent).toContain(data.graphs[0].label);
   });
 
