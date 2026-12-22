@@ -65,6 +65,13 @@ acceptance:
       - type: unit
         file: test/signoff-review-e2e.test.ts
         name: "e2e: serve gives the page data and the token, takes a sign-off and a return, makes 1 signed commit, shows the sign-off on the next page, and the check verifies it"
+  - id: bar-narrow
+    text: "On a page narrower than 1280 px, the bar takes 1 row: the total number of pending decisions, which lists them on a click, and the Patch and Commit buttons."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "bar-narrow: on a page narrower than 1280 px the bar has 1 button with the number of pending decisions that lists them, and the Patch and Commit buttons, and a wide page keeps the 4 lists"
   - id: undo
     text: "A person can withdraw a pending decision before the commit."
     status: verified
