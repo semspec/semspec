@@ -4,7 +4,7 @@
 // and the click on a box or a label. Pele draws the SVG. The tests run with 2 profiles that use different names.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { cleanup, act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '@/App';
 import { buildIndex, nodeDiagrams } from '@semspec/core';
@@ -186,7 +186,8 @@ describe.each(CASES)('req-mermaid-views: page with $fixture', (c) => {
     const state = storedState(store);
     for (const g of Object.values(state.graphs as Record<string, { diagram: string }>)) g.diagram = 'nothing';
     store.set([...store.keys()].find((k) => k.startsWith('semspec:'))!, JSON.stringify(state));
-    document.body.innerHTML = '';
+    // The first page unmounts, so only 1 canvas asks the shared layout client.
+    cleanup();
     render(<App data={workspaceOf(c.fixture)} />);
     await settle();
     expect(screen.queryByTestId('diagram-canvas')).toBeNull();

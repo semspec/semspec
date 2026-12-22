@@ -142,6 +142,8 @@ describe('req-state-memory: canvas-state', () => {
     await settle();
     patchGraph('product', { viewport: { graph: { x: 10, y: 20, zoom: 0.9 }, cards: { x: 30, y: 40, zoom: 0.5 } } });
     await userEvent.setup().click(screen.getByRole('tab', { name: 'Cards' }));
+    // The layout of the new mode runs after the click and shows in the next wait.
+    await settle();
     await settle();
     expect(transform()).toContain('translate(30px,40px) scale(0.5)');
   });
