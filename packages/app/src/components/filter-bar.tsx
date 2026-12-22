@@ -185,14 +185,16 @@ export function FilterBar({ v }: { v: Viewer }) {
   };
 
   // The counts of the open menu, with every other filter applied. The views and the counts use the deferred search text.
+  // Below 1280 px the open menu is the facet that the Filters popover shows.
+  const counted = openFacet ?? pick;
   const openCounts = useMemo(
-    () => (openFacet ? Core.facetCounts(index, v.baseIds, v.viewFilters, openFacet) : new Map<string, number>()),
+    () => (counted ? Core.facetCounts(index, v.baseIds, v.viewFilters, counted) : new Map<string, number>()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [openFacet, index, v.baseIds, v.viewFilters],
+    [counted, index, v.baseIds, v.viewFilters],
   );
   const options = {} as Record<FacetKey, Option[]>;
   FACETS.forEach(({ key }) => {
-    options[key] = optionsOf(key, key === openFacet ? openCounts : new Map());
+    options[key] = optionsOf(key, key === counted ? openCounts : new Map());
   });
 
   const toggle = (key: FacetKey, value: string) => {
