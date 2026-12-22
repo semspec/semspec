@@ -1,0 +1,55 @@
+id: req-medium-filters
+kind: requirement
+title: Open the filters in a popover below 1280 px
+statement: "Below 1280 px wide, the row of the filter bar holds the search and 1 Filters button. The button opens a popover with the list of facets and the values of the facet that the user picks."
+capabilities:
+  - cap-phone-layout
+area:
+  - app
+acceptance:
+  - id: one-button
+    text: "Below 1280 px, the row has the search and 1 Filters button. The button shows the number of facets that have a selected value."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: shows the search and 1 Filters button with the count of the active facets
+      - type: unit
+        file: test/app/phone.test.tsx
+        name: wraps the filters and replaces the facet buttons with 1 Filters button
+  - id: facet-list
+    text: "The popover lists each facet with its number of selected values. A pick on a facet shows the values of that facet in the same popover. A back button returns to the list."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: lists the facets with their selected counts and shows the values of a pick with a back button
+  - id: same-filter
+    text: "A choice in the popover sets the same filter as the facet button of the wide layout. The chips of the active filters show it."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: sets the same filter as a facet button and shows it as a chip
+  - id: wide
+    text: "From 1280 px, the facet buttons show and the Filters button does not."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: shows the facet buttons from 1280 px up
+  - id: popover-height
+    text: "The popover of the filters is at most as high as the space that is left in the viewport. Its list of facets scrolls."
+    status: verified
+    note: The test reads the classes. jsdom computes no CSS and no layout, so no test measures the height. A browser check on 2026-12-11 in a viewport of 900 x 330 px showed the popover from 29 px to 325 px, inside the viewport.
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: limits the filters popover to the available height and scrolls it
+  - id: depth-row
+    text: "Below 1280 px, the depth control of a hierarchy scope has its own row below the row of the search and the Filters button. From 1280 px, it stays in the row of the facets."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/medium.test.tsx
+        name: puts the depth control in its own row below the search row

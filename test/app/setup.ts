@@ -48,17 +48,22 @@ Element.prototype.hasPointerCapture ??= () => false;
 Element.prototype.setPointerCapture ??= () => {};
 Element.prototype.releasePointerCapture ??= () => {};
 
-// The media queries that a test sets. A query matches when its string is in the set, or when it is the phone query and the flag is on.
-let phone = false;
+// The layout that a test sets. The phone query matches the phone layout. The medium query matches the phone and
+// the medium layout, as in a browser. Any other query does not match.
+let layout: 'phone' | 'medium' | 'wide' = 'wide';
 const listeners = new Set<() => void>();
 
-export function setPhone(on: boolean) {
-  phone = on;
+export function setLayout(next: 'phone' | 'medium' | 'wide') {
+  layout = next;
   listeners.forEach((l) => l());
 }
 
+export function setPhone(on: boolean) {
+  setLayout(on ? 'phone' : 'wide');
+}
+
 window.matchMedia = ((query: string) => {
-  const matches = () => (query.includes('max-width: 767px') ? phone : false);
+  const matches = () => (query.includes('width < 768px') ? layout === 'phone' : query.includes('width < 1280px') ? layout !== 'wide' : false);
   const mq = {
     media: query,
     onchange: null,

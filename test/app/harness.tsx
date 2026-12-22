@@ -7,7 +7,7 @@ import { buildModel, type Graph, type ProfileInput, type WorkspaceData } from '@
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { App } from '@/App';
-import { setPhone } from './setup';
+import { setLayout } from './setup';
 
 export function fixtureModel(name: string, edit?: (profile: any, graph: any) => void) {
   const dir = `${process.cwd()}/fixtures/${name}/`;
@@ -22,9 +22,9 @@ export function workspaceOf(name: string, edit?: (profile: any, graph: any) => v
   return { title: name, graphs: [{ id: name, label: model.profile.project, model }] };
 }
 
-// Renders the app. `phone` sets the phone breakpoint before the first render.
-export function renderApp(name = 'product', options: { phone?: boolean; edit?: (profile: any, graph: any) => void } = {}) {
-  setPhone(!!options.phone);
+// Renders the app. `phone` sets the phone layout and `layout` sets any layout before the first render.
+export function renderApp(name = 'product', options: { phone?: boolean; layout?: 'phone' | 'medium' | 'wide'; edit?: (profile: any, graph: any) => void } = {}) {
+  setLayout(options.layout ?? (options.phone ? 'phone' : 'wide'));
   return render(<App data={workspaceOf(name, options.edit)} />);
 }
 
@@ -68,8 +68,8 @@ export function twoGraphs(title = 'Shop workspace'): WorkspaceData {
   };
 }
 
-export function renderWorkspace(data: WorkspaceData = twoGraphs(), phone = false) {
-  setPhone(phone);
+export function renderWorkspace(data: WorkspaceData = twoGraphs(), phone = false, layout?: 'phone' | 'medium' | 'wide') {
+  setLayout(layout ?? (phone ? 'phone' : 'wide'));
   return render(<App data={data} />);
 }
 

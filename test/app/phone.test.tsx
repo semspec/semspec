@@ -88,7 +88,7 @@ describe('the sheets on a phone', () => {
   });
 });
 
-describe('the layout from 768 px', () => {
+describe('the layout from 1280 px', () => {
   it('keeps the tree and the details panel in their side panels and shows no sheet button', async () => {
     renderApp('product', { phone: false });
     expect(screen.queryByTestId('phone-header')).toBeNull();
@@ -116,29 +116,37 @@ describe('the toolbar, the filters and the tabs on a phone', () => {
     expect(screen.getByText('Theme')).toBeTruthy();
   });
 
-  it('gives the view tabs a row of their own', async () => {
+  it('puts the view tabs, the scope and the base in 1 wrapping row below the title row', async () => {
     renderApp('product', { phone: true });
     const tabs = within(screen.getByTestId('phone-header')).getByRole('tablist', { name: 'View' });
     expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Graph', 'Cards', 'Table']);
-    expect(tabs.className).toMatch(/\bw-full\b/);
+    expect(tabs.className).toMatch(/\bw-fit\b/);
+    expect(tabs.className).not.toMatch(/\bw-full\b/);
+    const header = screen.getByTestId('phone-header');
+    expect(header.children).toHaveLength(2);
+    const row2 = within(header).getByTestId('phone-header-row2');
+    expect(row2.className).toMatch(/\bflex-wrap\b/);
+    expect(row2.contains(tabs)).toBe(true);
   });
 
-  it('wraps the filters and scrolls the facets in a row of their own', async () => {
-    renderApp('product', { phone: true });
+  it('wraps the filters and replaces the facet buttons with 1 Filters button', async () => {
+    const user = await phoneWithScope();
     const bar = screen.getByTestId('filter-bar');
     expect(bar.firstElementChild!.className).toMatch(/\bflex-wrap\b/);
-    const facets = screen.getByRole('button', { name: 'Filter by kind' }).parentElement!;
-    expect(facets.className).toMatch(/max-md:overflow-x-auto/);
-    expect(facets.className).toMatch(/max-md:w-full/);
+    expect(screen.queryByRole('button', { name: 'Filter by kind' })).toBeNull();
+    const button = screen.getByRole('button', { name: 'Open the filters' });
+    expect(button.className).toMatch(/pointer-coarse:h-10/);
+    await user.click(button);
+    expect(await screen.findByRole('button', { name: 'Show the values of kind' })).toBeTruthy();
   });
 
   it('wraps the tools of the canvas and hides the mini map and the legend', async () => {
     await phoneWithScope();
     expect(document.querySelector('.react-flow__minimap')).toBeNull();
     const tool = screen.getByRole('button', { name: 'Re-layout the canvas' });
-    expect(tool.className).toMatch(/max-md:size-10/);
-    expect(tool.closest('.react-flow__panel')!.className).toMatch(/max-md:flex-wrap/);
-    expect(screen.getByText('Scenario', { selector: 'span' }).closest('div')!.className).toMatch(/max-md:hidden/);
+    expect(tool.className).toMatch(/pointer-coarse:size-10/);
+    expect(tool.closest('.react-flow__panel')!.className).toMatch(/@max-xl:flex-wrap/);
+    expect(screen.getByText('Scenario', { selector: 'span' }).closest('div')!.className).toMatch(/@max-xl:hidden/);
   });
 
   it('shows the mini map on the desktop layout', async () => {
@@ -158,5 +166,45 @@ describe('the toolbar, the filters and the tabs on a phone', () => {
     // The table is wider than the box, and the root of the page clips what is left.
     expect(Number.parseInt(within(view).getByRole('table').style.minWidth)).toBeGreaterThan(375);
     expect(screen.getByTestId('phone-header').parentElement!.className).toMatch(/\boverflow-hidden\b/);
+  });
+
+  it('shows the touch size of a control on a coarse pointer only', async () => {
+    const user = await phoneWithScope();
+    const header = screen.getByTestId('phone-header');
+    ['Open the tree', 'Open the details', 'Menu'].forEach((name) => {
+      const cls = within(header).getByRole('button', { name }).className;
+      expect(cls, name).toMatch(/pointer-coarse:size-10/);
+      expect(cls, name).not.toMatch(/(^|\s)size-10/);
+      expect(cls, name).not.toMatch(/max-md:size-10/);
+    });
+    const open = screen.getByRole('button', { name: 'Open the filters' });
+    expect(open.className).toMatch(/pointer-coarse:h-10/);
+    expect(open.className).not.toMatch(/max-md:h-10/);
+    await user.click(screen.getByRole('tab', { name: 'Table' }));
+    expect(screen.getByRole('button', { name: /Column filters/ }).className).toMatch(/pointer-coarse:h-10/);
+  });
+
+  it('puts the search and the Filters button in 1 row on a phone', async () => {
+    renderApp('product', { phone: true });
+    const search = screen.getByRole('textbox', { name: 'Search id, title and statement' }).closest('[data-slot="input-group"]')!;
+    expect(search.className).toMatch(/max-md:flex-1/);
+    expect(search.className).toMatch(/max-md:min-w-0/);
+    expect(search.className).not.toMatch(/max-md:w-full/);
+    expect(screen.getByRole('button', { name: 'Open the filters' }).className).toMatch(/\bshrink-0\b/);
+  });
+
+  it('keeps the table footer on 1 row and shows Previous and Next as icon buttons', async () => {
+    const user = await phoneWithScope();
+    await user.click(screen.getByRole('tab', { name: 'Table' }));
+    const view = screen.getByTestId('table-view');
+    const rows = within(view).getByRole('group', { name: 'Rows per page' }).parentElement!;
+    expect(rows.className).toMatch(/\bflex-wrap\b/);
+    expect(rows.className).not.toMatch(/max-md:w-full/);
+    expect(within(view).getByText('Rows').className).toMatch(/max-md:sr-only/);
+    const prev = within(view).getByRole('button', { name: 'Previous page' });
+    const next = within(view).getByRole('button', { name: 'Next page' });
+    expect(prev.querySelector('span')!.className).toMatch(/max-md:hidden/);
+    expect(prev.querySelector('svg')!.getAttribute('class')).toMatch(/md:hidden/);
+    expect(next.querySelector('svg')!.getAttribute('class')).toMatch(/md:hidden/);
   });
 });
