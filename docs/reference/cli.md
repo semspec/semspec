@@ -82,7 +82,7 @@ On some platforms, a change of the set of watches can lose an event. So `serve` 
 - The page uses Server-Sent Events on the path `/events` of `serve`. A page that `build` writes, or that you open from a file, has no event channel and makes no network request.
 - `serve` sends the event `reload` and the event `invalid`. The data of `invalid` is `{ "message": "<error>" }`.
 - `serve` also watches the decision log of each graph with the profile key `decisions`. A new request of an agent reloads the open pages.
-- `serve` offers the decision dashboard and its 2 endpoints, `GET /api/decisions` and `POST /api/decisions/answer`. Each request to a path under `/api/` must have the `Host` of the server and no foreign `Origin`. The answer also needs the token of the server run. A page that `build` writes has no dashboard. See [Decisions on the go](../guide/decisions.md#dashboard).
+- `serve` offers the decision dashboard and its endpoints, `GET /api/decisions` and `POST /api/decisions/answer`. Each request to a path under `/api/` must have the `Host` of the server and no foreign `Origin`. The answer also needs the token of the server run. A page that `build` writes has no dashboard. See [Decisions on the go](../guide/decisions.md#dashboard).
 
 ## The Source section
 
@@ -94,7 +94,7 @@ The details panel of a node that comes from a file has a Source section. It show
 - `serve` returns the text only when the file is the source of a node and lies inside the source root. The source root is the key `sourceRoot` of the workspace file, or else the folder of the workspace file, or the folder of the profile in the single-graph form. `serve` resolves symbolic links before it checks the root. A path that leaves the root gives no text and the answer 404. No other file is ever served.
 - `build` writes the paths only. The option `--sources` puts the texts of the files inside the source root into the page. The paths in the page are relative.
 
-`serve`, `build` and `mcp` check the 2 inputs first and stop with a message when an input is not valid. A message about a YAML node names its file. `mcp` writes the message to stderr and exits with code 1.
+`serve`, `build` and `mcp` check both inputs first and stop with a message when an input is not valid. A message about a YAML node names its file. `mcp` writes the message to stderr and exits with code 1.
 
 ## Check
 
@@ -304,4 +304,4 @@ When the model of the meaning search does not answer, the search uses keywords o
 
 ## Opt-ins for the meaning search
 
-`search`, `index`, `eval-search` and `mcp` accept 2 flags with no value. `--allow-command` lets a `command` provider run. `--allow-remote` lets Semspec send node texts to an endpoint that is not a loopback address. The environment variables `SEMSPEC_ALLOW_COMMAND=1` and `SEMSPEC_ALLOW_REMOTE=1` do the same. A file in the repository cannot give them, so a cloned repository cannot run a command or send text to a remote host by itself. Without the opt-in, `search` uses keywords only with a note, and `index` and `eval-search` exit with code 1. See [Meaning search](../guide/meaning-search.md).
+`search`, `index`, `eval-search` and `mcp` accept these flags with no value. `--allow-command` lets a `command` provider run. `--allow-remote` lets Semspec send node texts to an endpoint that is not a loopback address. The environment variables `SEMSPEC_ALLOW_COMMAND=1` and `SEMSPEC_ALLOW_REMOTE=1` do the same. A file in the repository cannot give them, so a cloned repository cannot run a command or send text to a remote host by itself. Without the opt-in, `search` uses keywords only with a note, and `index` and `eval-search` exit with code 1. See [Meaning search](../guide/meaning-search.md).

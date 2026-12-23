@@ -406,4 +406,4 @@ Without `id`, the answer has `total`, `decisions` (newest first) and `truncated`
 | `semspec://<graph>/profile` | The profile as JSON, with the vocabulary files read. |
 | `semspec://<graph>/vocabularies` | The vocabularies by id, each with its codes, labels and definitions, as JSON. |
 
-The server lists 2 resources for each graph.
+The server lists these resources for each graph.

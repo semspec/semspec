@@ -20,7 +20,7 @@ A pull request with a commit that has no sign-off cannot be merged.
 
 ## Source files
 
-Each source file starts with these 2 lines:
+Each source file starts with these lines:
 
 ```
 // SPDX-License-Identifier: Apache-2.0

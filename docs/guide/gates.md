@@ -16,7 +16,7 @@ semspec check --graph <graph> --profile <profile> [--exclude <pattern>]... [--ch
 semspec check --workspace <file> [--changed <file>...] [--json] [--strict] [--baseline <file> | --write-baseline <file>]
 ```
 
-The command reports 2 kinds of finding:
+The command reports these kinds of finding:
 
 - A rule error. The profile, the graph, an edge, a vocabulary, a provenance field or a cross link breaks a rule. These are the problems that stop `build`.
 - A gate finding. A gap that the profile lists in `gates.fail`.
@@ -83,7 +83,7 @@ The file is a JSON object. Each name is a gate kind, and its value is the sorted
 }
 ```
 
-A key is `<gate kind>:<node id>:<detail 1>:<detail 2>...`. In a workspace it is `<gate kind>:<graph id>:<node id>:<detail 1>...`, so a node id can repeat in 2 graphs. Each part is percent-encoded, so a `:` or a `%` in an id cannot join 2 parts, and 2 different findings never share a key. The details tell apart 2 findings of 1 gate kind on 1 node: the status value of `bad-status`, the edge and the target of `unresolved-link`, the field, the graph and the target of `broken-cross-link`, and the kind of the deliverable and the missing item of `missing-deliverable`. A finding of a rule has 6 details: the edge (kind, source and target), the field, the kind of the violation and the entry or reference that breaks the rule. So 2 bad references in 1 field of 1 node have 2 keys. The details are empty when 1 finding of the kind is possible. A key holds no file name, no line number and no title, so it does not change when files change their order, a node moves to another file, a line shifts or a title changes. A key changes when a node id changes.
+A key is `<gate kind>:<node id>:<detail 1>:<detail 2>...`. In a workspace it is `<gate kind>:<graph id>:<node id>:<detail 1>...`, so a node id can repeat in 2 graphs. Each part is percent-encoded, so a `:` or a `%` in an id cannot join 2 parts, and 2 different findings never share a key. The details tell apart 2 findings of 1 gate kind on 1 node: the status value of `bad-status`, the edge and the target of `unresolved-link`, the field, the graph and the target of `broken-cross-link`, and the kind of the deliverable and the missing item of `missing-deliverable`. A finding of a rule has these details: the edge (kind, source and target), the field, the kind of the violation and the entry or reference that breaks the rule. So 2 bad references in 1 field of 1 node have 2 keys. The details are empty when 1 finding of the kind is possible. A key holds no file name, no line number and no title, so it does not change when files change their order, a node moves to another file, a line shifts or a title changes. A key changes when a node id changes.
 
 With `--changed`, the command reports only the new findings of the changed files. It does not call a finding of another file fixed. `--write-baseline` with `--changed` still writes the findings of the whole graph. With `--json`, each gate finding has a `key`.
 
@@ -110,11 +110,11 @@ The output has a table of the nodes that the change adds, changes and removes, 1
 
 ## The Changes mode of the page
 
-The page can show the change in the graph itself. Start `semspec serve --base origin/main` or write a page with `semspec build --base origin/main`. The header then has a Changes toggle. The toggle is one of 3 colour modes next to the kind colours and the status colours. Only 1 mode is on at a time. Without a base the toggle is off, and its tooltip says why.
+The page can show the change in the graph itself. Start `semspec serve --base origin/main` or write a page with `semspec build --base origin/main`. The header then has a Changes toggle. The toggle is a colour mode next to the kind colours and the status colours. Only 1 mode is on at a time. Without a base the toggle is off, and its tooltip says why.
 
 In the Changes mode, a node is new, changed, removed or unchanged against the base.
 
-- The Graph, Cards and tree show a new node in green, a changed node in amber and a removed node in red. Each state also has a word. The Table has a Change column. An unchanged node is muted, and the kind colours turn grey. The legend lists the 4 values.
+- The Graph, Cards and tree show a new node in green, a changed node in amber and a removed node in red. Each state also has a word. The Table has a Change column. An unchanged node is muted, and the kind colours turn grey. The legend lists the values.
 - A removed node comes from the base graph. It has a dashed outline and dashed base edges. You can select it, and the details panel shows its base fields. The page shows removed nodes in the Changes mode only.
 - The details panel of a changed node has a Changes section. It lists each changed field with its base value and its new value, and the added, changed and removed conditions.
 - The Change filter selects nodes by their change and shows a count for each value. It works with the scope and the other filters.

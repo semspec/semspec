@@ -13,7 +13,7 @@ You choose the model and the program that runs it. You accept the licence of the
 
 ## Set up
 
-1. Run an embedding model with one of the 3 providers below.
+1. Run an embedding model with one of the providers below.
 2. Add `search.embeddings` to the workspace file or to the profile. The workspace file wins when both have it.
 3. Run `semspec index`. It writes the index file.
 4. Search as before. When an index exists and the model answers, `search` merges the keyword ranking and the ranking by meaning.

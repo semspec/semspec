@@ -3,7 +3,7 @@
 // Decides which public packages the release job publishes to npm, and publishes them.
 // A package is public when its package.json has no `private: true`. The root package `semspec` counts.
 // A package publishes when npm knows its name and does not have its own version yet. The tag of the repository plays no part.
-// Trusted publishing cannot create a package, so the first publish of a package is by hand.
+// Trusted publishing cannot create a package, so scripts/first-publish.mjs publishes the first version of a package.
 // The plan skips a package that npm does not know and names it on stderr. The option --new plans such a package too.
 // The version 0.0.0 is never planned.
 // A package is also skipped, and named, when a workspace dependency has no version on npm and the plan does not publish it.
@@ -112,9 +112,10 @@ export function publishPlan(root, versionsOf = npmVersions, options = {}) {
 
 // Publishes 1 package. `extra` holds options for npm, such as --dry-run.
 // --ignore-scripts skips the rebuild of the root package, because the release job builds first.
-// A scoped package needs --access public for its first publish.
+// A scoped package needs --access public for its first publish. The option is not added when `extra` has --access.
 export function npmPublish(pkg, extra = []) {
-  const args = ['publish', '--ignore-scripts', ...(pkg.name.startsWith('@') ? ['--access', 'public'] : []), ...extra];
+  const access = pkg.name.startsWith('@') && !extra.includes('--access') ? ['--access', 'public'] : [];
+  const args = ['publish', '--ignore-scripts', ...access, ...extra];
   return spawnSync('npm', args, { cwd: pkg.dir, stdio: 'inherit' }).status === 0;
 }
 
@@ -132,7 +133,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const args = process.argv.slice(2);
     const root = resolve(args.find((a) => !a.startsWith('--')) ?? process.cwd());
-    const onSkip = (p) => console.error(`Skipped ${p.name}@${p.version}: npm does not know the package. Publish it by hand with --new.`);
+    const onSkip = (p) => console.error(`Skipped ${p.name}@${p.version}: npm does not know the package. Run the workflow First publish.`);
     const onBlocked = (p, dep) => console.error(`Skipped ${p.name}@${p.version}: its dependency ${dep.name}@${dep.version} is not on npm and the plan does not publish it.`);
     const plan = publishPlan(root, npmVersions, { includeNew: args.includes('--new'), onSkip, onBlocked });
     if (!plan.length) console.error('Nothing to publish.');

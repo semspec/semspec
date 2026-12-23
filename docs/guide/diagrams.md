@@ -120,7 +120,7 @@ diagrams:
 | `data` | Optional. The key of the example data in a step. |
 | `lanes` | The lane of each kind of node that a step can name. A lane is `ui`, `command`, `event`, `readmodel` or `processor`. |
 | `fields` | Optional. The list field of a node (`list`), and the keys of the name (`name`) and the type (`type`) of a field in an item of the list. |
-| `rowLabels` | Optional. The names of the 3 rows of the drawing: `ui` for the row of the lanes `ui` and `processor`, `command` for the row of the lanes `command` and `readmodel`, and `event` for the row of the lane `event`. A row with no name keeps the label of pele. |
+| `rowLabels` | Optional. The names of the rows of the drawing: `ui` for the row of the lanes `ui` and `processor`, `command` for the row of the lanes `command` and `readmodel`, and `event` for the row of the lane `event`. A row with no name keeps the label of pele. |
 
 A graph for this profile:
 
@@ -173,7 +173,7 @@ gates:
 
 ## A state machine in the fields of its owner
 
-A team can keep the whole state machine in the file of the owner node. The owner has 3 lists: the states, the groups of the states and the transitions. This is the inline mode of the `state` map. The node mode above stays as it is. A map uses 1 mode. The check of the profile refuses a map that mixes them or misses a key.
+A team can keep the whole state machine in the file of the owner node. The owner has these lists: the states, the groups of the states and the transitions. This is the inline mode of the `state` map. The node mode above stays as it is. A map uses 1 mode. The check of the profile refuses a map that mixes them or misses a key.
 
 ```yaml
 diagrams:

@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -14,9 +14,12 @@ import { collect, licenceOf } from '../scripts/check-licences.mjs';
 // @ts-expect-error The scripts are plain ES modules without types.
 import { publicPackages, publishAll, publishPlan } from '../scripts/publish-plan.mjs';
 // @ts-expect-error The scripts are plain ES modules without types.
+import { firstPublish, trustArgs } from '../scripts/first-publish.mjs';
+// @ts-expect-error The scripts are plain ES modules without types.
 import { readEntries, render, writeThirdPartyNotices } from '../scripts/write-third-party-notices.mjs';
 // @ts-expect-error The scripts are plain ES modules without types.
 import { CLI_EXTERNALS } from '../packages/cli/scripts/externals.mjs';
+import { cleanGitEnv } from './helpers/git-env';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const text = (path: string) => readFileSync(join(repo, path), 'utf8');
@@ -27,8 +30,8 @@ afterAll(() => {
 });
 
 type Pkg = { name: string; version: string; dir: string; isRoot: boolean };
-type Step = { name?: string; if?: string; uses?: string; run?: string; with?: Record<string, unknown> };
-type Job = { if?: string; needs?: string[]; concurrency?: { group?: string; 'cancel-in-progress'?: boolean }; permissions?: Record<string, string>; steps: Step[] };
+type Step = { name?: string; if?: string; uses?: string; run?: string; with?: Record<string, unknown>; env?: Record<string, string> };
+type Job = { environment?: string; if?: string; needs?: string[]; concurrency?: { group?: string; 'cancel-in-progress'?: boolean }; permissions?: Record<string, string>; steps: Step[] };
 const check = parse(text('.github/workflows/check.yml')) as { jobs: Record<string, Job> };
 
 const PUBLIC = ['@semspec/plugin-api', '@semspec/core', '@semspec/adapter-go-test-json', '@semspec/adapter-jest-json', '@semspec/adapter-junit', '@semspec/adapter-node-test', '@semspec/adapter-playwright-json', '@semspec/adapter-trx', '@semspec/adapter-vitest-json', 'semspec'];
@@ -46,6 +49,8 @@ function fixture(libVersion: string, appVersion = '1.0.0'): string {
   return dir;
 }
 const names = (plan: Pkg[]) => plan.map((p) => p.name);
+const workflows = () => readdirSync(join(repo, '.github/workflows')).sort();
+const workflowJobs = () => workflows().flatMap((file) => Object.entries((parse(text(`.github/workflows/${file}`)) as { jobs: Record<string, Job> }).jobs).map(([name, job]) => ({ file, name, job })));
 
 
 describe('the publish plan', () => {
@@ -281,8 +286,9 @@ describe('the publish job and npm', () => {
   });
 
   it('has no other job with the permission id-token write', () => {
-    expect(Object.entries(check.jobs).filter(([, job]) => job.permissions?.['id-token']).map(([name]) => name)).toEqual(['publish']);
-    expect(text('.github/workflows/version.yml')).not.toContain('id-token');
+    const holders = workflowJobs().filter((j) => j.job.permissions?.['id-token']).map((j) => `${j.file}:${j.name}`);
+    expect(holders).toEqual(['check.yml:publish', 'first-publish.yml:first-publish']);
+    for (const file of workflows()) expect((parse(text(`.github/workflows/${file}`)) as { permissions?: Record<string, string> }).permissions?.['id-token'], file).toBeUndefined();
   });
 
   it('installs the dependencies of the publish job with --ignore-scripts, so no install script runs next to the token', () => {
@@ -290,8 +296,8 @@ describe('the publish job and npm', () => {
     expect(installs).toEqual(['npm ci --ignore-scripts']);
   });
 
-  it('publishes with trusted publishing: no npm token anywhere and the npm registry in setup-node', () => {
-    for (const file of readdirSync(join(repo, '.github/workflows'))) {
+  it('publishes with trusted publishing: no npm token in this job or in another workflow, and the npm registry in setup-node', () => {
+    for (const file of workflows().filter((f) => f !== 'first-publish.yml')) {
       expect(text(`.github/workflows/${file}`), file).not.toMatch(/NPM_TOKEN|NODE_AUTH_TOKEN|NPM_CONFIG_|secrets\.\w*NPM/i);
     }
     const setup = publish.steps.find((s) => s.uses?.startsWith('actions/setup-node'))!;
@@ -314,6 +320,200 @@ describe('the publish job and npm', () => {
     const smoke = runs.indexOf('node scripts/pack-smoke.mjs --skip-build');
     expect(smoke).toBeGreaterThan(runs.indexOf('npm run build'));
     expect(smoke).toBeLessThan(runs.indexOf('npm run test:evidence'));
+  });
+});
+
+describe('the first publish of a package', () => {
+  const unknown = () => null;
+  // A run with stubs for npm. `failPublish` and `failTrust` name the packages that npm refuses.
+  function first(versionsOf: (name: string) => string[] | null, failPublish: string[] = [], failTrust: string[] = []) {
+    const published: string[] = [];
+    const trusted: string[] = [];
+    const extras: string[][] = [];
+    const log: string[] = [];
+    const status = firstPublish(fixture('0.1.0'), {
+      versionsOf,
+      publish: (p: Pkg, extra: string[]) => { extras.push(extra); if (failPublish.includes(p.name)) return false; published.push(p.name); return true; },
+      trust: (name: string) => { trusted.push(name); return !failTrust.includes(name); },
+      log: (line: string) => log.push(line),
+    }) as number;
+    return { status, published, trusted, extras, log: log.join('\n') };
+  }
+
+  // npm does not know lib. app is known, and its new version waited for lib.
+  const onlyLibIsNew = (name: string) => (name === '@fixture/lib' ? null : ['0.0.1']);
+
+  it('publishes the whole plan in dependency order, also a new version of a known package that waited for a new package', () => {
+    const all = first(unknown);
+    expect(all.status, all.log).toBe(0);
+    expect(all.published).toEqual(['@fixture/lib', '@fixture/app', 'fixture-root']);
+    const some = first(onlyLibIsNew);
+    expect(some.status, some.log).toBe(0);
+    expect(some.published).toEqual(['@fixture/lib', '@fixture/app', 'fixture-root']);
+  });
+
+  it('sets the trusted publisher only of the packages that npm did not know before the run', () => {
+    expect(first(onlyLibIsNew).trusted).toEqual(['@fixture/lib']);
+    expect(first(() => ['0.0.1']).trusted).toEqual([]);
+  });
+
+  it('passes --access public and --provenance to npm for the unscoped root package and a scoped one', () => {
+    // A fake npm. It knows no package and writes each call to a log. It publishes nothing.
+    const bin = mkdtempSync(join(tmpdir(), 'semspec-fake-npm-'));
+    temps.push(bin);
+    const log = join(bin, 'calls.log');
+    writeFileSync(join(bin, 'npm'), `#!/bin/sh
+if [ "$1" = "view" ]; then echo '{"error":{"code":"E404"}}'; exit 1; fi
+echo "$(basename "$PWD"): $*" >> "${log}"
+exit 0
+`);
+    chmodSync(join(bin, 'npm'), 0o755);
+    const work = fixture('0.1.0');
+    const sha = 'a'.repeat(40);
+    // The input commit is the commit of the run, or master has moved.
+    for (const [runCommit, option] of [[sha, '--provenance'], ['c'.repeat(40), '--provenance=false']]) {
+      rmSync(log, { force: true });
+      const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, RELEASE_COMMIT: sha, GITHUB_SHA: runCommit };
+      const r = spawnSync(process.execPath, [join(repo, 'scripts/first-publish.mjs'), work], { encoding: 'utf8', env });
+      expect(r.status, r.stderr).toBe(0);
+      const calls = readFileSync(log, 'utf8').trim().split('\n').filter((c) => c.includes(': publish'));
+      const args = `publish --ignore-scripts --access public ${option}`;
+      expect(calls).toEqual([`lib: ${args}`, `app: ${args}`, `${basename(work)}: ${args}`]);
+      expect(r.stderr.split('\n').filter((l) => l.includes('without provenance'))).toHaveLength(option === '--provenance' ? 0 : 1);
+    }
+  });
+
+  it('publishes with provenance only when the input commit is the commit of the run, and says why otherwise', () => {
+    const run = (commit: string | undefined, runCommit: string) => {
+      const extras: string[] = [];
+      const log: string[] = [];
+      firstPublish(fixture('0.1.0'), { versionsOf: unknown, publish: (_p: Pkg, extra: string[]) => { extras.push(extra.at(-1)!); return true; }, trust: () => true, log: (l: string) => log.push(l), commit, runCommit });
+      return { extras: [...new Set(extras)], said: log.filter((l) => l.includes('without provenance')) };
+    };
+    expect(run('ABC1', 'abc1')).toEqual({ extras: ['--provenance'], said: [] });
+    for (const commit of ['abc1', undefined]) {
+      const r = run(commit, 'def2');
+      expect(r.extras).toEqual(['--provenance=false']);
+      expect(r.said).toEqual([`Publishing without provenance: it would name the commit of the run (def2), and the built commit is ${commit ?? 'unknown'}.`]);
+    }
+  });
+
+  it('sets the trusted publisher of each published package to the workflow of the release job, with direct publish allowed', () => {
+    expect(first(unknown).trusted).toEqual(['@fixture/lib', '@fixture/app', 'fixture-root']);
+    expect(trustArgs('@fixture/lib').join(' ')).toBe('trust github @fixture/lib --file check.yml --repo semspec/semspec --allow-publish --yes');
+    expect(check.jobs.publish.steps.map((s) => s.run)).toContain('node scripts/publish-plan.mjs --run');
+  });
+
+  it('tries every trusted publisher, names each refused package with the command to run by hand and fails', () => {
+    const r = first(unknown, [], ['@fixture/lib']);
+    expect(r.status).toBe(1);
+    expect(r.trusted).toEqual(['@fixture/lib', '@fixture/app', 'fixture-root']);
+    expect(r.log).toContain('trusted publisher of @fixture/lib. Run by hand: npm trust github @fixture/lib --file check.yml --repo semspec/semspec --allow-publish --yes');
+    expect(r.log).not.toContain('trusted publisher of @fixture/app');
+  });
+
+  it('sets the trusted publisher of the packages that it published before a failed publish, and fails', () => {
+    const r = first(unknown, ['@fixture/app']);
+    expect(r.status).toBe(1);
+    expect(r.published).toEqual(['@fixture/lib']);
+    expect(r.trusted).toEqual(['@fixture/lib']);
+    expect(r.log).toContain('publish of @fixture/app@1.0.0 failed');
+  });
+
+  const workflow = parse(text('.github/workflows/first-publish.yml')) as { on: Record<string, unknown>; jobs: Record<string, Job> };
+  const job = workflow.jobs['first-publish'];
+  const runs = job.steps.map((s) => s.run ?? '');
+
+  it('starts only by hand and runs only on master, with no environment', () => {
+    expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch']);
+    expect(Object.keys(workflow.jobs)).toEqual(['first-publish']);
+    expect(job.if).toBe("github.ref == 'refs/heads/master'");
+    expect(job.environment).toBeUndefined();
+    expect(job.permissions).toEqual({ actions: 'read', contents: 'read', 'id-token': 'write' });
+    expect(job.concurrency).toEqual(check.jobs.publish.concurrency);
+  });
+
+  it('asks for the release commit and checks it before the install', () => {
+    const checkout = job.steps.find((s) => s.uses?.startsWith('actions/checkout'))!;
+    expect(checkout.with).toEqual({ ref: '${{ inputs.commit }}', 'fetch-depth': 0 });
+    expect(workflow.on.workflow_dispatch).toMatchObject({ inputs: { commit: { required: true, type: 'string' } } });
+    const step = job.steps.find((s) => s.run === 'node scripts/check-release-commit.mjs')!;
+    expect(step.env).toEqual({ GH_TOKEN: '${{ github.token }}', RELEASE_COMMIT: '${{ inputs.commit }}' });
+    expect(step.if).toBeUndefined();
+    expect(job.steps.indexOf(step)).toBeLessThan(runs.findIndex((r) => r.startsWith('npm ')));
+  });
+
+  // A repository with 1 commit on origin/master and 1 commit that is only on another branch.
+  function history() {
+    const dir = mkdtempSync(join(tmpdir(), 'semspec-release-commit-'));
+    temps.push(dir);
+    const git = (...args: string[]) => {
+      const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', env: cleanGitEnv({ GIT_CONFIG_GLOBAL: '/dev/null' }) });
+      expect(r.status, r.stderr).toBe(0);
+      return r.stdout.trim();
+    };
+    git('init', '-q', '-b', 'master');
+    const commit = (message: string) => { git('commit', '-q', '--allow-empty', '-m', message); return git('rev-parse', 'HEAD'); };
+    const release = commit('release');
+    git('update-ref', 'refs/remotes/origin/master', commit('a later commit'));
+    git('checkout', '-q', '-b', 'side', release);
+    return { dir, release, side: commit('not on master') };
+  }
+
+  // Runs the check of the release commit with a fake `gh`. `successful` is the commit with a successful run of the Check workflow.
+  function checkCommit(dir: string, input: string, successful: string) {
+    const bin = mkdtempSync(join(tmpdir(), 'semspec-fake-gh-'));
+    temps.push(bin);
+    const log = join(bin, 'gh.log');
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh
+echo "$*" >> "${log}"
+echo '${successful ? `[{"headSha":"${successful}"}]` : '[]'}'
+`);
+    chmodSync(join(bin, 'gh'), 0o755);
+    const env = cleanGitEnv({ GIT_CONFIG_GLOBAL: '/dev/null', PATH: `${bin}:${process.env.PATH}`, RELEASE_COMMIT: input });
+    const r = spawnSync(process.execPath, [join(repo, 'scripts/check-release-commit.mjs')], { cwd: dir, encoding: 'utf8', env });
+    return { ...r, gh: existsSync(log) ? readFileSync(log, 'utf8') : '' };
+  }
+
+  it('stops when the release commit is not on master or is not a full SHA', () => {
+    const { dir, release, side } = history();
+    for (const input of [side, 'b'.repeat(40)]) {
+      const r = checkCommit(dir, input, input);
+      expect(r.status, input).toBe(1);
+      expect(r.stderr).toContain('is not on master');
+    }
+    const short = checkCommit(dir, release.slice(0, 7), release);
+    expect(short.status).toBe(1);
+    expect(short.stderr).toContain('full SHA');
+  });
+
+  it('stops when the Check workflow has no successful run on the release commit', () => {
+    const { dir, release } = history();
+    const none = checkCommit(dir, release, '');
+    expect(none.status).toBe(1);
+    expect(none.stderr).toContain('no successful run');
+    // master has a later commit. The release commit still passes.
+    const passed = checkCommit(dir, release.toUpperCase(), release);
+    expect(passed.status, passed.stderr).toBe(0);
+    expect(passed.gh.trim()).toBe(`run list --workflow check.yml --commit ${release} --branch master --event push --status success --json headSha`);
+  });
+
+  it('gives the secret NPM_TOKEN to the publish step of the first publish job only', () => {
+    for (const file of workflows().filter((f) => f !== 'first-publish.yml')) expect(text(`.github/workflows/${file}`), file).not.toContain('NPM_TOKEN');
+    expect(text('.github/workflows/first-publish.yml').match(/secrets\.\w+/g)).toEqual(['secrets.NPM_TOKEN']);
+    expect(job.steps.filter((s) => JSON.stringify(s).includes('secrets.')).map((s) => [s.run, s.env])).toEqual([['node scripts/first-publish.mjs', { NODE_AUTH_TOKEN: '${{ secrets.NPM_TOKEN }}', RELEASE_COMMIT: '${{ inputs.commit }}' }]]);
+  });
+
+  it('installs without scripts and builds before the first publish, with the npm version of the publish job', () => {
+    const install = runs.find((r) => r.startsWith('npm install --global npm@'))!;
+    expect(check.jobs.publish.steps.map((s) => s.run)).toContain(install);
+    const [major, minor] = install.split('@')[1].split('.').map(Number);
+    expect(major > 11 || (major === 11 && minor >= 15), install).toBe(true);
+    expect(runs.filter((r) => r.startsWith('npm ci'))).toEqual(['npm ci --ignore-scripts']);
+    expect(runs.indexOf('npm run build')).toBeGreaterThan(runs.indexOf('npm ci --ignore-scripts'));
+    expect(runs.indexOf('node scripts/first-publish.mjs')).toBeGreaterThan(runs.indexOf('npm run build'));
+    for (const s of job.steps.filter((x) => x.uses)) expect(check.jobs.publish.steps.map((p) => p.uses)).toContain(s.uses);
+    expect(job.steps.find((s) => s.uses?.startsWith('actions/setup-node'))!.with!['registry-url']).toBe('https://registry.npmjs.org');
   });
 });
 
@@ -618,14 +818,13 @@ describe('the third-party notices of the root package', () => {
 describe('the release guide for npm', () => {
   const guide = text('docs/guide/releasing.md');
 
-  it('states the one-time steps: the organisation, the first publish by hand and the trusted publisher of each package', () => {
-    expect(guide).toMatch(/organisation `semspec`/);
-    expect(guide).toMatch(/by hand/);
-    expect(guide).toContain('node scripts/publish-plan.mjs --run --new');
-    expect(guide).toContain('npm login');
-    expect(guide).toMatch(/trusted publisher/i);
-    for (const part of ['GitHub Actions', 'semspec/semspec', 'check.yml']) expect(guide, part).toContain(part);
-    for (const name of PUBLIC) expect(guide, name).toContain(name === 'semspec' ? '`semspec`' : name.replace('@semspec/adapter-', '').replace('@semspec/', ''));
+  it('states the steps of the first publish: the organisation, the token, the workflow and the removal of the token', () => {
+    const steps = guide.slice(guide.indexOf('## First release on npm'), guide.indexOf('## Repository setting'));
+    for (const part of ['organisation `semspec`', 'granular access token', 'Bypass two-factor authentication', 'Settings > Secrets and variables > Actions', '`NPM_TOKEN`', 'merge commit of the Version Packages pull request', 'First publish', '`master`', 'Delete the token', 'https://docs.npmjs.com/trusted-publishers', 'A new package later needs the same steps']) {
+      expect(steps, part).toContain(part);
+    }
+    for (const part of ['GitHub Actions', 'semspec/semspec', 'check.yml']) expect(steps, part).toContain(part);
+    expect(steps).not.toContain('publish-plan.mjs');
     expect(guide).toContain('id-token');
   });
 });

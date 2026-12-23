@@ -41,7 +41,7 @@ The same field names apply to the fields of a node, to the properties of an edge
 - A provenance property of an edge never gives the warning for an undeclared property.
 - `semspec schema` gives the marker field the codes of its vocabulary and the date field an ISO pattern.
 
-The explorer shows provenance in 4 places:
+The explorer shows provenance in these places:
 
 - The details panel of a node and of a selected edge has a "Provenance" section: the label of the marker with its code and definition, the source (a node button, or a link for a URL), the date, the agent and the note.
 - An edge in the edge lists of the details panel has a small badge with the label of its marker.

@@ -2,7 +2,7 @@
 id: model-views
 kind: guide
 title: Model views
-description: Keep the domain model of a system in a graph of its own, next to the requirements, with state machines, event models and checks. Start from 2 examples.
+description: Keep the domain model of a system in a graph of its own, next to the requirements, with state machines, event models and checks. Start from the examples.
 order: 20
 related: [diagrams, rules, workspace, cross-links, edges, profile]
 documents: [req-model-view-example, req-init]
@@ -32,7 +32,7 @@ Semspec has no code for any term of a domain model. A command, a query and an ev
 
 ## The shop example
 
-The folder [`examples/domain-model`](../../examples/domain-model/) is a workspace for a small shop with an order and a payment. It has 2 graphs and 2 views.
+The folder [`examples/domain-model`](../../examples/domain-model/) is a workspace for a small shop with an order and a payment. It has a graph of the requirements, a graph of the model and a view for each.
 
 ```
 examples/domain-model/
@@ -51,7 +51,7 @@ semspec check --workspace examples/domain-model/workspace.yaml --strict
 
 ### The kinds and the parent fields
 
-The model profile has 10 kinds. An aggregate owns a state machine. A state, a command and an event name their aggregate in the parent field `ofAggregate`.
+The example shows some kinds of the model profile. An aggregate owns a state machine. A state, a command and an event name their aggregate in the parent field `ofAggregate`.
 
 ```yaml
 kinds:
@@ -214,7 +214,7 @@ data f_proj_order_status `json` {
 }
 ```
 
-The map of the event model has `rowLabels: { ui: Presentation, command: Application, event: Domain }`. The page names the 3 rows Presentation, Application and Domain, and shows the title of each node in its box. The automations are in the Presentation row, because pele puts them in the row of the screens.
+The map of the event model has `rowLabels: { ui: Presentation, command: Application, event: Domain }`. The page names the rows Presentation, Application and Domain, and shows the title of each node in its box. The automations are in the Presentation row, because pele puts them in the row of the screens.
 
 A step with example data shows that data. A step with no example data shows the name and the type of each field of its node.
 
@@ -244,7 +244,7 @@ crossLinks:
   - { field: touchesModel, graph: model, label: Concerns in the domain model }
 ```
 
-The workspace file lists both graphs and 2 views:
+The workspace file lists the graphs and the views:
 
 ```yaml
 graphs:

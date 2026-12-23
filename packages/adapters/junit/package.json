@@ -12,6 +12,9 @@
   },
   "author": "The Semspec Authors",
   "type": "module",
+  "semspec": {
+    "reads": "JUnit XML, including `node --test --test-reporter=junit`, cargo nextest and the JUnit reporter of Playwright and Vitest"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

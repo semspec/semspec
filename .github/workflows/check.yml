@@ -40,6 +40,9 @@ jobs:
       - run: npm run licences
       - run: npm run typecheck
       - run: npm run build
+      # The list of public packages and the table of adapters in the docs come from the packages. The build is done.
+      - name: Check the generated sections of the docs
+        run: node scripts/docs-sections.mjs --check
       # The packed public packages must install into an empty project, and semspec must load a plugin there. The build is done.
       - name: Install the packed packages into an empty project
         run: node scripts/pack-smoke.mjs --skip-build
@@ -132,8 +135,8 @@ jobs:
 
   # Publishes to npm each public package that npm knows and whose own version npm does not have (scripts/publish-plan.mjs).
   # It runs under the same conditions as the release job, but does not depend on the tag.
-  # A package that npm does not know is skipped, because trusted publishing cannot create a package. A maintainer publishes it once by hand.
-  # The job is the only one with the permission id-token write. npm exchanges the OIDC token of the job for a short publish token
+  # A package that npm does not know is skipped, because trusted publishing cannot create a package. The workflow First publish publishes it once.
+  # The job is the only one of this workflow with the permission id-token write. npm exchanges the OIDC token of the job for a short publish token
   # and adds provenance. The workflow holds no npm token. The install runs no script, so no dependency code runs in a job that can
   # request the token. Trusted publishing needs npm 11.5.1 or later, so the job installs an exact npm version.
   publish:

@@ -12,6 +12,9 @@
   },
   "author": "The Semspec Authors",
   "type": "module",
+  "semspec": {
+    "reads": "`go test -json`"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
