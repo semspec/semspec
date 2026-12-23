@@ -10,13 +10,38 @@ area:
 acceptance:
   - id: packages
     text: "The release guide lists the public packages in the order of the publish plan, in a generated section, from the package files of the workspace."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/docs-sections.test.ts
+        name: "lists the public packages in the release guide in the order of the publish plan"
   - id: adapters
     text: "The plugins guide lists the first-party adapters in a generated section, from the adapter packages: the short name, the package and the formats that the adapter reads."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/docs-sections.test.ts
+        name: "lists each first-party adapter in the plugins guide with its short name, package, text, formats and key rules"
   - id: check
     text: "The gates fail when a generated section of a doc differs from what the generator writes from the repository. The message names the doc and the section."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/docs-sections.test.ts
+        name: "writes the sections and keeps every other line"
+      - type: unit
+        file: test/docs-sections.test.ts
+        name: "fails the check on a stale section, names the doc and the section and writes nothing"
+      - type: unit
+        file: test/docs-sections.test.ts
+        name: "fails when a doc has no markers for a section, and names the doc and the section"
+      - type: unit
+        file: test/docs-sections.test.ts
+        name: "runs the check of the sections in the check job after the build"
   - id: no-count
     text: "No hand-written sentence of the docs or the README states the number of public packages or of adapters."
-    status: open
+    status: verified
+    tests:
+      - type: unit
+        file: test/docs-sections.test.ts
+        name: "has no hand-written number of packages or adapters in the docs and the READMEs"

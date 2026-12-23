@@ -9,7 +9,7 @@ documents: [cap-structure, req-placement, req-profile-only]
 ---
 ## Roles
 
-A kind has 1 of 4 roles.
+A kind has 1 of these roles.
 
 - `hierarchy`: the node sits in the tree. `parents` lists groups of parent fields. The first group that names a node places the node in the tree. Every group counts for the scope.
 - `part`: the node comes from a part field of its owner.

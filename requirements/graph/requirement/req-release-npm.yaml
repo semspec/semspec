@@ -23,6 +23,9 @@ acceptance:
         name: "never publishes a version that npm has"
       - type: unit
         file: test/npm-release.test.ts
+        name: "plans only the packages that npm does not know with the option --only-new"
+      - type: unit
+        file: test/npm-release.test.ts
         name: "stops at the first failed publish and publishes nothing after it"
       - type: unit
         file: test/npm-release.test.ts
@@ -98,7 +101,7 @@ acceptance:
         name: "keeps the release job free of the npm install, the build and the publish"
       - type: unit
         file: test/npm-release.test.ts
-        name: "publishes with trusted publishing: no npm token anywhere and the npm registry in setup-node"
+        name: "publishes with trusted publishing: no npm token in this job or in another workflow, and the npm registry in setup-node"
       - type: unit
         file: test/npm-release.test.ts
         name: "installs an exact npm version of 11.5.1 or later before it publishes"
@@ -178,11 +181,34 @@ acceptance:
         name: "runs the pack smoke script in the check job after the build"
   - id: first-ci
     text: "A workflow that a maintainer starts by hand on master publishes the first version of each public package that npm does not know. Its job runs in the GitHub environment npm-first-publish, the only place that holds the secret NPM_TOKEN, and no other job reads that secret. The job installs with --ignore-scripts, builds, and runs the publish plan with --new, with provenance. It publishes no package that npm knows. After the publish, it sets the trusted publisher of each package that it published to the workflow of the release job, with direct publish allowed. When npm refuses to set a trusted publisher, the job names the package and the command that a maintainer runs by hand, and the job fails."
-    status: open
-  - id: guide
-    text: "The release guide states the steps that a maintainer does once: the organisation of the scope on npm, a granular npm token in the environment npm-first-publish, the run of the first publish workflow, and the removal of the token after the run. A new package later needs the same steps."
-    status: open
+    status: verified
+    note: "The files and the stubbed calls of npm prove the job, the plan and the commands. Only a real run proves that npm accepts the token and the trust command."
     tests:
       - type: unit
         file: test/npm-release.test.ts
-        name: "states the one-time steps: the organisation, the first publish by hand and the trusted publisher of each package"
+        name: "publishes each package that npm does not know, with provenance, and no package that npm knows"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "sets the trusted publisher of each published package to the workflow of the release job, with direct publish allowed"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "tries every trusted publisher, names each refused package with the command to run by hand and fails"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "sets the trusted publisher of the packages that it published before a failed publish, and fails"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "starts only by hand and runs only on master, in the environment npm-first-publish"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "gives the secret NPM_TOKEN to the publish step of the first publish job only"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "installs without scripts and builds before the first publish, with the npm version of the publish job"
+  - id: guide
+    text: "The release guide states the steps that a maintainer does once: the organisation of the scope on npm, a granular npm token in the environment npm-first-publish, the run of the first publish workflow, and the removal of the token after the run. A new package later needs the same steps."
+    status: verified
+    tests:
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "states the steps of the first publish: the organisation, the token, the workflow and the removal of the token"

@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Semspec Authors
+name: First publish
+
+# A maintainer starts this workflow by hand. See docs/guide/releasing.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Publishes to npm the first version of each public package that npm does not know (scripts/first-publish.mjs).
+  # Trusted publishing cannot create a package, so this job uses an npm token. Only the environment npm-first-publish holds it,
+  # and only the publish step reads it. The install runs no script. id-token write is for the provenance of each version.
+  first-publish:
+    name: First publish to npm
+    if: github.ref == 'refs/heads/master'
+    environment: npm-first-publish
+    # The group of the publish job of the Check workflow, so the publish jobs run one after another.
+    concurrency:
+      group: npm-publish
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Install the npm version that supports trusted publishing
+        run: npm install --global npm@11.21.2
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Publish the new packages and set their trusted publisher
+        run: node scripts/first-publish.mjs
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

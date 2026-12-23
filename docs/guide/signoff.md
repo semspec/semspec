@@ -13,7 +13,7 @@ A profile with no `signoff` key has no sign-off behaviour.
 
 ## What a sign-off holds
 
-A sign-off entry has 4 fields:
+A sign-off entry has these fields:
 
 | Field | Meaning | Default name |
 |---|---|---|
@@ -59,7 +59,7 @@ signoff:
 |---|---|
 | `kinds` | The kinds that take a sign-off. Each is a kind of the profile. A check kind takes none. |
 | `field` | The list field of the node that holds the entries. It must be a field that no other part of the profile uses. |
-| `entry` | The names of the 4 fields of an entry. A name that you leave out has its default. The 4 names differ. |
+| `entry` | The names of the fields of an entry. A name that you leave out has its default. The names differ from each other. |
 | `fingerprint.fields` | The node fields that go into the fingerprint. Each holds a text or a list of texts. The default is the statement fields of the profile. |
 | `fingerprint.parts` | The id, the text and the checks of each part go into the fingerprint. The default is `true`. |
 | `fingerprint.testFiles` | A hash of each test file goes into the evidence part of the fingerprint. The default is `false`. |
@@ -89,7 +89,7 @@ The tool `get` and the slice of a node show the sign-offs with their state when 
 
 ## The gates
 
-Two gate kinds fail `semspec check` when you list them in `gates.fail`. See [Gates](gates.md).
+The sign-off gate kinds fail `semspec check` when you list them in `gates.fail`. See [Gates](gates.md).
 
 | Gate kind | Finding |
 |---|---|
@@ -98,7 +98,7 @@ Two gate kinds fail `semspec check` when you list them in `gates.fail`. See [Gat
 
 ## The commit of each sign-off
 
-When a node has entries, `semspec check` verifies the commit of each entry. No setting turns this off. It works in 4 steps:
+When a node has entries, `semspec check` verifies the commit of each entry. No setting turns this off. It works in these steps:
 
 1. It reads the history of the node file once, and finds the commit that added the entry. If the entry came with a branch, the commit is the one on the branch, and not the merge commit.
 2. It verifies the commit with `git verify-commit`, with the signers that the repository sets.
@@ -210,7 +210,7 @@ See [Command line](../reference/cli.md#signoff).
 Every page shows the sign-off state of the nodes that take a sign-off. This holds for a page that `semspec build` writes too.
 
 - The badge shows on the card of a node and in the header of the details panel. It reads "Signed off by a person on a date", "Out of date" or "No sign-off". With several current sign-offs, the badge names the last one in the file.
-- The filter bar has the filter Sign-off with the 3 states and a count for each. A node of a kind that takes no sign-off matches none of them.
+- The filter bar has the filter Sign-off with the states and a count for each. A node of a kind that takes no sign-off matches none of them.
 - The details panel has the section Sign-off. It lists each sign-off with its person, its date and its state (current or out of date), and each return for revision with its comment and its state (open or answered).
 
 A page that `semspec build` writes has no token. It cannot write, so it has no review, no bar and no decision button.
@@ -257,7 +257,7 @@ A node whose file has changes that git does not hold in HEAD takes no decision. 
 
 The bar is at the bottom of the page. It shows while the review is on or a decision is pending.
 
-- The 3 counts are the pending sign-offs, the nodes returned for revision, and the other changed nodes. The other changed nodes are nodes whose file has changes that git does not hold in HEAD, and that have no pending decision. The commit leaves them out.
+- The counts are the pending sign-offs, the nodes returned for revision, and the other changed nodes. The other changed nodes are nodes whose file has changes that git does not hold in HEAD, and that have no pending decision. The commit leaves them out.
 - A click on a count lists the nodes with their files. A pending return shows its comment. A click on a node opens it in the explorer.
 - The button Commit makes the signed commit. The bar shows the commit and the counts, or the error. A failed commit keeps the pending decisions.
 - The button Patch opens a dialog with the patch text. The dialog has the buttons Copy and Download.
@@ -305,7 +305,7 @@ A built page and a page that `serve` did not give show the same items, the detai
 
 ### The link
 
-The address of the page holds the review, the scope and the 2 filters that define the set of nodes. A person or an agent builds the link with these hash keys:
+The address of the page holds the review, the scope and the filters that define the set of nodes. A person or an agent builds the link with these hash keys:
 
 | Key | Value |
 | --- | --- |

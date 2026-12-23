@@ -189,7 +189,7 @@ An answer must name an option of the decision, or give another answer as text. T
 
 ### The log and the node file
 
-The log is the truth. The store writes a node file in 3 steps. It writes a temporary file, appends the events to the log, and renames the temporary file. If the append fails, the old node file stays and the store removes the temporary file. If a process stops between the append and the rename, the node file lacks the last answer. The next write under the lock writes the node file again from the log. `serve` does the same when it reads the decisions, if no other process holds the lock.
+The log is the truth. The store writes a node file in these steps. It writes a temporary file, appends the events to the log, and renames the temporary file. If the append fails, the old node file stays and the store removes the temporary file. If a process stops between the append and the rename, the node file lacks the last answer. The next write under the lock writes the node file again from the log. `serve` does the same when it reads the decisions, if no other process holds the lock.
 
 The store replaces an existing node file only when the file holds 1 node with the id of the decision and the decision kind of the profile. If the file holds another node, several nodes or text that is not YAML, the store refuses and writes nothing. Move or rename that file, or change the key `folder`.
 

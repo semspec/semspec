@@ -258,7 +258,7 @@ describe('the release job of the check workflow', () => {
   it('is the only way to release: no workflow runs on a tag push and none makes a tag by git', () => {
     const dir = join(repo, '.github/workflows');
     const files = readdirSync(dir).sort();
-    expect(files).toEqual(['check.yml', 'version.yml']);
+    expect(files).toEqual(['check.yml', 'first-publish.yml', 'version.yml']);
     for (const f of files) {
       const w = parse(readFileSync(join(dir, f), 'utf8')) as Workflow;
       expect(JSON.stringify(w.on), f).not.toContain('tags');

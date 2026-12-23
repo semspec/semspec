@@ -13,7 +13,7 @@ The graph is an object with a list of nodes. See [`schema/graph.schema.json`](..
 { "nodes": [ { "id": "epic-checkout", "kind": "epic", "products": ["prd-shop"] } ] }
 ```
 
-- A node has an `id`, a `kind` and any other fields. The profile can rename the 3 keys in its `source` object.
+- A node has an `id`, a `kind` and any other fields. The profile can rename these keys in its `source` object.
 - A field that the profile names as a parent field or a link field holds a list of node ids. An item can also be an object that holds the node id and the properties of the edge. See [Edges](edges.md).
 - A node with no value in the kind key gets `source.defaultKind`, when the profile sets it.
 - A field that the profile names as an embedded field holds an object, a string or a number. The explorer makes 1 node for each distinct id, and the owners link to it. A string or a number is the id, and the new node has no other field. An object holds its id in the key that `id` names. A node of the graph with the same id wins. The field can also be a `crossLinks` field. See [Cross links](cross-links.md).

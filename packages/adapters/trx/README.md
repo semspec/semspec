@@ -26,7 +26,7 @@ The package exports the plugin as its default export and as `plugin`. It also ex
 
 ## Fixtures
 
-The fixtures are in `fixtures/evidence` at the root of the repository. `dotnet-cart.trx` and `dotnet-orders.trx` are cut copies of a real run of `dotnet test` on 2 invented xUnit projects. The tests build small reports that are written by hand from the documented format.
+The fixtures are in `fixtures/evidence` at the root of the repository. `dotnet-cart.trx` and `dotnet-orders.trx` are cut copies of a real run of `dotnet test` on invented xUnit projects. The tests build small reports that are written by hand from the documented format.
 
 See the guide [Test evidence](../../../docs/guide/test-records.md) and [Plugins](../../../docs/guide/plugins.md).
 

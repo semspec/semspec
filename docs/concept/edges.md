@@ -9,7 +9,7 @@ documents: [req-edge-properties, req-edge-types, req-refs-list, req-embedded-edg
 ---
 The model is a labelled property graph, as in ISO GQL (ISO/IEC 39075) and PG-Schema. A node has a kind (its label) and fields (its properties). An edge has a kind, a note and properties.
 
-An edge gets its properties from 2 places:
+An edge gets its properties from these places:
 
 - A refs item: every key except the target key, the note key and the `many` key is a property. The item `{ "ref": "x", "text": "note", "since": "2024", "share": 0.4 }` gives an edge with the note `note` and the properties `since` and `share`.
 - A link field: an item is a node id, or an object `{ "<target key>": "<id>", ...properties }`. The profile names the target key in `edges.<field>.target`. The default is `id`. An object without the target key is an error that names the node.

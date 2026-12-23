@@ -14,6 +14,8 @@ import { collect, licenceOf } from '../scripts/check-licences.mjs';
 // @ts-expect-error The scripts are plain ES modules without types.
 import { publicPackages, publishAll, publishPlan } from '../scripts/publish-plan.mjs';
 // @ts-expect-error The scripts are plain ES modules without types.
+import { firstPublish, trustArgs } from '../scripts/first-publish.mjs';
+// @ts-expect-error The scripts are plain ES modules without types.
 import { readEntries, render, writeThirdPartyNotices } from '../scripts/write-third-party-notices.mjs';
 // @ts-expect-error The scripts are plain ES modules without types.
 import { CLI_EXTERNALS } from '../packages/cli/scripts/externals.mjs';
@@ -27,8 +29,8 @@ afterAll(() => {
 });
 
 type Pkg = { name: string; version: string; dir: string; isRoot: boolean };
-type Step = { name?: string; if?: string; uses?: string; run?: string; with?: Record<string, unknown> };
-type Job = { if?: string; needs?: string[]; concurrency?: { group?: string; 'cancel-in-progress'?: boolean }; permissions?: Record<string, string>; steps: Step[] };
+type Step = { name?: string; if?: string; uses?: string; run?: string; with?: Record<string, unknown>; env?: Record<string, string> };
+type Job = { environment?: string; if?: string; needs?: string[]; concurrency?: { group?: string; 'cancel-in-progress'?: boolean }; permissions?: Record<string, string>; steps: Step[] };
 const check = parse(text('.github/workflows/check.yml')) as { jobs: Record<string, Job> };
 
 const PUBLIC = ['@semspec/plugin-api', '@semspec/core', '@semspec/adapter-go-test-json', '@semspec/adapter-jest-json', '@semspec/adapter-junit', '@semspec/adapter-node-test', '@semspec/adapter-playwright-json', '@semspec/adapter-trx', '@semspec/adapter-vitest-json', 'semspec'];
@@ -46,6 +48,8 @@ function fixture(libVersion: string, appVersion = '1.0.0'): string {
   return dir;
 }
 const names = (plan: Pkg[]) => plan.map((p) => p.name);
+const workflows = () => readdirSync(join(repo, '.github/workflows')).sort();
+const workflowJobs = () => workflows().flatMap((file) => Object.entries((parse(text(`.github/workflows/${file}`)) as { jobs: Record<string, Job> }).jobs).map(([name, job]) => ({ file, name, job })));
 
 
 describe('the publish plan', () => {
@@ -216,6 +220,15 @@ exit 2
     expect(r.stdout).not.toContain('@fixture/app@');
   });
 
+  it('plans only the packages that npm does not know with the option --only-new', () => {
+    const { dir } = fakeNpm();
+    const work = fixture('0.1.0');
+    const r = run(dir, ['--new', '--only-new', work], '@fixture/lib');
+    expect(r.status, r.stderr).toBe(0);
+    // npm knows app. The publish job publishes its new version.
+    expect(r.stdout.trim()).toBe('@fixture/lib@0.1.0');
+  });
+
   it('exits with 1 when npm gives an error other than not found', () => {
     const dir = mkdtempSync(join(tmpdir(), 'semspec-fake-npm-'));
     temps.push(dir);
@@ -281,8 +294,9 @@ describe('the publish job and npm', () => {
   });
 
   it('has no other job with the permission id-token write', () => {
-    expect(Object.entries(check.jobs).filter(([, job]) => job.permissions?.['id-token']).map(([name]) => name)).toEqual(['publish']);
-    expect(text('.github/workflows/version.yml')).not.toContain('id-token');
+    const holders = workflowJobs().filter((j) => j.job.permissions?.['id-token']).map((j) => `${j.file}:${j.name}`);
+    expect(holders).toEqual(['check.yml:publish', 'first-publish.yml:first-publish']);
+    for (const file of workflows()) expect((parse(text(`.github/workflows/${file}`)) as { permissions?: Record<string, string> }).permissions?.['id-token'], file).toBeUndefined();
   });
 
   it('installs the dependencies of the publish job with --ignore-scripts, so no install script runs next to the token', () => {
@@ -290,8 +304,8 @@ describe('the publish job and npm', () => {
     expect(installs).toEqual(['npm ci --ignore-scripts']);
   });
 
-  it('publishes with trusted publishing: no npm token anywhere and the npm registry in setup-node', () => {
-    for (const file of readdirSync(join(repo, '.github/workflows'))) {
+  it('publishes with trusted publishing: no npm token in this job or in another workflow, and the npm registry in setup-node', () => {
+    for (const file of workflows().filter((f) => f !== 'first-publish.yml')) {
       expect(text(`.github/workflows/${file}`), file).not.toMatch(/NPM_TOKEN|NODE_AUTH_TOKEN|NPM_CONFIG_|secrets\.\w*NPM/i);
     }
     const setup = publish.steps.find((s) => s.uses?.startsWith('actions/setup-node'))!;
@@ -314,6 +328,87 @@ describe('the publish job and npm', () => {
     const smoke = runs.indexOf('node scripts/pack-smoke.mjs --skip-build');
     expect(smoke).toBeGreaterThan(runs.indexOf('npm run build'));
     expect(smoke).toBeLessThan(runs.indexOf('npm run test:evidence'));
+  });
+});
+
+describe('the first publish of a package', () => {
+  const unknown = () => null;
+  // A run with stubs for npm. `failPublish` and `failTrust` name the packages that npm refuses.
+  function first(versionsOf: (name: string) => string[] | null, failPublish: string[] = [], failTrust: string[] = []) {
+    const published: string[] = [];
+    const trusted: string[] = [];
+    const extras: string[][] = [];
+    const log: string[] = [];
+    const status = firstPublish(fixture('0.1.0'), {
+      versionsOf,
+      publish: (p: Pkg, extra: string[]) => { extras.push(extra); if (failPublish.includes(p.name)) return false; published.push(p.name); return true; },
+      trust: (name: string) => { trusted.push(name); return !failTrust.includes(name); },
+      log: (line: string) => log.push(line),
+    }) as number;
+    return { status, published, trusted, extras, log: log.join('\n') };
+  }
+
+  it('publishes each package that npm does not know, with provenance, and no package that npm knows', () => {
+    const all = first(unknown);
+    expect(all.status, all.log).toBe(0);
+    expect(all.published).toEqual(['@fixture/lib', '@fixture/app', 'fixture-root']);
+    expect(all.extras).toEqual([['--provenance'], ['--provenance'], ['--provenance']]);
+    const some = first((name) => (name === '@fixture/lib' ? null : ['0.0.1']));
+    expect(some.published).toEqual(['@fixture/lib']);
+    expect(some.trusted).toEqual(['@fixture/lib']);
+  });
+
+  it('sets the trusted publisher of each published package to the workflow of the release job, with direct publish allowed', () => {
+    expect(first(unknown).trusted).toEqual(['@fixture/lib', '@fixture/app', 'fixture-root']);
+    expect(trustArgs('@fixture/lib').join(' ')).toBe('trust github @fixture/lib --file check.yml --repo semspec/semspec --allow-publish --yes');
+    expect(check.jobs.publish.steps.map((s) => s.run)).toContain('node scripts/publish-plan.mjs --run');
+  });
+
+  it('tries every trusted publisher, names each refused package with the command to run by hand and fails', () => {
+    const r = first(unknown, [], ['@fixture/lib']);
+    expect(r.status).toBe(1);
+    expect(r.trusted).toEqual(['@fixture/lib', '@fixture/app', 'fixture-root']);
+    expect(r.log).toContain('trusted publisher of @fixture/lib. Run by hand: npm trust github @fixture/lib --file check.yml --repo semspec/semspec --allow-publish --yes');
+    expect(r.log).not.toContain('trusted publisher of @fixture/app');
+  });
+
+  it('sets the trusted publisher of the packages that it published before a failed publish, and fails', () => {
+    const r = first(unknown, ['@fixture/app']);
+    expect(r.status).toBe(1);
+    expect(r.published).toEqual(['@fixture/lib']);
+    expect(r.trusted).toEqual(['@fixture/lib']);
+    expect(r.log).toContain('publish of @fixture/app@1.0.0 failed');
+  });
+
+  const workflow = parse(text('.github/workflows/first-publish.yml')) as { on: Record<string, unknown>; jobs: Record<string, Job> };
+  const job = workflow.jobs['first-publish'];
+  const runs = job.steps.map((s) => s.run ?? '');
+
+  it('starts only by hand and runs only on master, in the environment npm-first-publish', () => {
+    expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch']);
+    expect(Object.keys(workflow.jobs)).toEqual(['first-publish']);
+    expect(job.if).toBe("github.ref == 'refs/heads/master'");
+    expect(job.environment).toBe('npm-first-publish');
+    expect(job.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
+    expect(job.concurrency).toEqual(check.jobs.publish.concurrency);
+  });
+
+  it('gives the secret NPM_TOKEN to the publish step of the first publish job only', () => {
+    for (const file of workflows().filter((f) => f !== 'first-publish.yml')) expect(text(`.github/workflows/${file}`), file).not.toContain('NPM_TOKEN');
+    expect(text('.github/workflows/first-publish.yml').match(/secrets\.\w+/g)).toEqual(['secrets.NPM_TOKEN']);
+    expect(job.steps.filter((s) => s.env).map((s) => [s.run, s.env])).toEqual([['node scripts/first-publish.mjs', { NODE_AUTH_TOKEN: '${{ secrets.NPM_TOKEN }}' }]]);
+  });
+
+  it('installs without scripts and builds before the first publish, with the npm version of the publish job', () => {
+    const install = runs.find((r) => r.startsWith('npm install --global npm@'))!;
+    expect(check.jobs.publish.steps.map((s) => s.run)).toContain(install);
+    const [major, minor] = install.split('@')[1].split('.').map(Number);
+    expect(major > 11 || (major === 11 && minor >= 15), install).toBe(true);
+    expect(runs.filter((r) => r.startsWith('npm ci'))).toEqual(['npm ci --ignore-scripts']);
+    expect(runs.indexOf('npm run build')).toBeGreaterThan(runs.indexOf('npm ci --ignore-scripts'));
+    expect(runs.indexOf('node scripts/first-publish.mjs')).toBeGreaterThan(runs.indexOf('npm run build'));
+    for (const s of job.steps.filter((x) => x.uses)) expect(check.jobs.publish.steps.map((p) => p.uses)).toContain(s.uses);
+    expect(job.steps.find((s) => s.uses?.startsWith('actions/setup-node'))!.with!['registry-url']).toBe('https://registry.npmjs.org');
   });
 });
 
@@ -618,14 +713,13 @@ describe('the third-party notices of the root package', () => {
 describe('the release guide for npm', () => {
   const guide = text('docs/guide/releasing.md');
 
-  it('states the one-time steps: the organisation, the first publish by hand and the trusted publisher of each package', () => {
-    expect(guide).toMatch(/organisation `semspec`/);
-    expect(guide).toMatch(/by hand/);
-    expect(guide).toContain('node scripts/publish-plan.mjs --run --new');
-    expect(guide).toContain('npm login');
-    expect(guide).toMatch(/trusted publisher/i);
-    for (const part of ['GitHub Actions', 'semspec/semspec', 'check.yml']) expect(guide, part).toContain(part);
-    for (const name of PUBLIC) expect(guide, name).toContain(name === 'semspec' ? '`semspec`' : name.replace('@semspec/adapter-', '').replace('@semspec/', ''));
+  it('states the steps of the first publish: the organisation, the token, the workflow and the removal of the token', () => {
+    const steps = guide.slice(guide.indexOf('## First release on npm'), guide.indexOf('## Repository setting'));
+    for (const part of ['organisation `semspec`', 'granular access token', 'Bypass two-factor authentication', 'environment `npm-first-publish`', 'required reviewer', '`NPM_TOKEN`', 'First publish', '`master`', 'Delete the token', 'https://docs.npmjs.com/trusted-publishers', 'A new package later needs the same steps']) {
+      expect(steps, part).toContain(part);
+    }
+    for (const part of ['GitHub Actions', 'semspec/semspec', 'check.yml']) expect(steps, part).toContain(part);
+    expect(steps).not.toContain('publish-plan.mjs');
     expect(guide).toContain('id-token');
   });
 });

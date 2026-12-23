@@ -7,7 +7,7 @@ order: 5
 related: [profile, kinds-and-roles]
 documents: [req-layouts]
 ---
-The Graph view and the Cards view have 3 layouts. A profile picks the first one with `layout.default`. A switch in the toolbar of the canvas changes it.
+The Graph view and the Cards view have these layouts. A profile picks the first one with `layout.default`. A switch in the toolbar of the canvas changes it.
 
 - `layered`: dagre lays out the nodes from left to right. The general nodes are on the left. This is the default. It suits requirements.
 - `grouped`: a node that is the target of the `groupEdge` edge from a node on the canvas is a container. Its members sit inside it. A container can sit inside a container. A member with 2 containers sits in the first one. The edges of the `groupEdge` name are hidden for the container of a member, because the nesting shows them. The switch is disabled when the profile has neither `groupEdge` nor `groupBy`.
