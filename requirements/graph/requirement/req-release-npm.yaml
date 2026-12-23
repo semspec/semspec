@@ -23,9 +23,6 @@ acceptance:
         name: "never publishes a version that npm has"
       - type: unit
         file: test/npm-release.test.ts
-        name: "plans only the packages that npm does not know with the option --only-new"
-      - type: unit
-        file: test/npm-release.test.ts
         name: "stops at the first failed publish and publishes nothing after it"
       - type: unit
         file: test/npm-release.test.ts
@@ -180,13 +177,31 @@ acceptance:
         file: test/npm-release.test.ts
         name: "runs the pack smoke script in the check job after the build"
   - id: first-ci
-    text: "A workflow that a maintainer starts by hand on master publishes the first version of each public package that npm does not know. Its job runs in the GitHub environment npm-first-publish, the only place that holds the secret NPM_TOKEN, and no other job reads that secret. The maintainer gives the commit of the release as an input. The job stops before the install when the commit of the run is not that commit, or when the Check workflow did not pass on it. The job installs with --ignore-scripts, builds, and publishes the whole plan with --new, with provenance and public access for each package, also an unscoped one. So a known package whose new version waited for a new dependency publishes in the same run. After the publish, it sets the trusted publisher of each package that it published to the workflow of the release job, with direct publish allowed. When npm refuses to set a trusted publisher, the job names the package and the command that a maintainer runs by hand, and the job fails."
+    text: "A workflow that a maintainer starts by hand on master publishes the first version of each public package that npm does not know. Its job runs in the GitHub environment npm-first-publish, the only place that holds the secret NPM_TOKEN, and no other job reads that secret. The maintainer gives the commit of the release as an input. The job checks out that commit. It stops before the install when the commit is not on master, or when the Check workflow did not pass on it. The job installs with --ignore-scripts, builds, and publishes the whole plan with --new, with provenance when the input commit is the commit of the run, and without provenance otherwise, and with public access for each package, also an unscoped one. So a known package whose new version waited for a new dependency publishes in the same run. After the publish, it sets the trusted publisher of each new package that it published to the workflow of the release job, with direct publish allowed. When npm refuses to set a trusted publisher, the job names the package and the command that a maintainer runs by hand, and the job fails."
     status: verified
     note: "The files and the stubbed calls of npm prove the job, the plan and the commands. Only a real run proves that npm accepts the token and the trust command."
     tests:
       - type: unit
         file: test/npm-release.test.ts
-        name: "publishes each package that npm does not know, with provenance, and no package that npm knows"
+        name: "publishes the whole plan in dependency order, also a new version of a known package that waited for a new package"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "passes --access public and --provenance to npm for the unscoped root package and a scoped one"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "sets the trusted publisher only of the packages that npm did not know before the run"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "publishes with provenance only when the input commit is the commit of the run, and says why otherwise"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "asks for the release commit and checks it before the install"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "stops when the release commit is not on master or is not a full SHA"
+      - type: unit
+        file: test/npm-release.test.ts
+        name: "stops when the Check workflow has no successful run on the release commit"
       - type: unit
         file: test/npm-release.test.ts
         name: "sets the trusted publisher of each published package to the workflow of the release job, with direct publish allowed"

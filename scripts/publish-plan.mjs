@@ -5,11 +5,10 @@
 // A package publishes when npm knows its name and does not have its own version yet. The tag of the repository plays no part.
 // Trusted publishing cannot create a package, so scripts/first-publish.mjs publishes the first version of a package.
 // The plan skips a package that npm does not know and names it on stderr. The option --new plans such a package too.
-// The option --only-new plans only the packages that npm does not know.
 // The version 0.0.0 is never planned.
 // A package is also skipped, and named, when a workspace dependency has no version on npm and the plan does not publish it.
 //
-// Usage: node scripts/publish-plan.mjs [--run] [--dry-run] [--new] [--only-new] [directory]
+// Usage: node scripts/publish-plan.mjs [--run] [--dry-run] [--new] [directory]
 // Without --run, it prints 1 line `<name>@<version>` for each package to publish, in dependency order.
 // With --run, it also publishes each package with `npm publish`. With --dry-run, it passes --dry-run to npm.
 // Exit code 1 means that a package.json is not valid, the registry gives an error other than "not found", or a publish fails.
@@ -78,7 +77,6 @@ export function npmVersions(name) {
 
 // Returns the packages to publish, in dependency order. `versionsOf(name)` gives the versions that npm has, or null for an unknown name.
 // A test passes a stub. `options.includeNew` plans the packages that npm does not know.
-// `options.onlyNew` plans these packages and no package that npm knows.
 // `options.onSkip(pkg)` gets each package that the plan skips because npm does not know it.
 // `options.onBlocked(pkg, dep)` gets each package that the plan skips because a workspace dependency has no version on npm and the plan does not publish it.
 // A package with a dependency like that would install with a missing dependency, so the plan never contains it.
@@ -97,8 +95,7 @@ export function publishPlan(root, versionsOf = npmVersions, options = {}) {
   for (const p of packages) {
     if (p.version === '0.0.0') continue;
     const known = versions(p.name);
-    if (known !== null && options.onlyNew) continue;
-    if (known === null && !options.includeNew && !options.onlyNew) {
+    if (known === null && !options.includeNew) {
       options.onSkip?.(p);
       continue;
     }
@@ -115,9 +112,10 @@ export function publishPlan(root, versionsOf = npmVersions, options = {}) {
 
 // Publishes 1 package. `extra` holds options for npm, such as --dry-run.
 // --ignore-scripts skips the rebuild of the root package, because the release job builds first.
-// A scoped package needs --access public for its first publish.
+// A scoped package needs --access public for its first publish. The option is not added when `extra` has --access.
 export function npmPublish(pkg, extra = []) {
-  const args = ['publish', '--ignore-scripts', ...(pkg.name.startsWith('@') ? ['--access', 'public'] : []), ...extra];
+  const access = pkg.name.startsWith('@') && !extra.includes('--access') ? ['--access', 'public'] : [];
+  const args = ['publish', '--ignore-scripts', ...access, ...extra];
   return spawnSync('npm', args, { cwd: pkg.dir, stdio: 'inherit' }).status === 0;
 }
 
@@ -137,7 +135,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const root = resolve(args.find((a) => !a.startsWith('--')) ?? process.cwd());
     const onSkip = (p) => console.error(`Skipped ${p.name}@${p.version}: npm does not know the package. Run the workflow First publish.`);
     const onBlocked = (p, dep) => console.error(`Skipped ${p.name}@${p.version}: its dependency ${dep.name}@${dep.version} is not on npm and the plan does not publish it.`);
-    const plan = publishPlan(root, npmVersions, { includeNew: args.includes('--new'), onlyNew: args.includes('--only-new'), onSkip, onBlocked });
+    const plan = publishPlan(root, npmVersions, { includeNew: args.includes('--new'), onSkip, onBlocked });
     if (!plan.length) console.error('Nothing to publish.');
     for (const p of plan) console.log(`${p.name}@${p.version}`);
     if (args.includes('--run')) publishAll(plan, npmPublish, args.includes('--dry-run') ? ['--dry-run'] : []);

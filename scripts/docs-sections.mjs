@@ -50,13 +50,14 @@ export const SECTIONS = [
   { doc: 'docs/guide/plugins.md', name: 'adapters', render: renderAdapters },
 ];
 
-// Returns `text` with `body` between the markers of the section.
+// Returns `text` with `body` between the markers of the section. The result keeps the line ending of the doc, LF or CRLF.
 export function replaceSection(text, name, body, doc) {
-  const lines = text.split('\n');
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.split(eol);
   const start = lines.indexOf(`<!-- generated:${name} -->`);
   const end = start < 0 ? -1 : lines.indexOf(END, start);
   if (end < 0) throw new Error(`${doc} has no start marker and end marker for the section ${name}.`);
-  return [...lines.slice(0, start + 1), NOTE, '', ...body.split('\n'), '', ...lines.slice(end)].join('\n');
+  return [...lines.slice(0, start + 1), NOTE, '', ...body.split('\n'), '', ...lines.slice(end)].join(eol);
 }
 
 // Returns the sections that differ. Without `check`, it also writes them.

@@ -5,6 +5,11 @@ name: First publish
 # A maintainer starts this workflow by hand. See docs/guide/releasing.md.
 on:
   workflow_dispatch:
+    inputs:
+      commit:
+        description: The full SHA of the merge commit of the Version Packages pull request
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -23,14 +28,25 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       id-token: write
     steps:
+      # The job builds the release commit, also when master has newer commits. The history shows that the commit is on master.
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
+      # The job publishes only a commit of master on which the Check workflow passed.
+      - name: Check the release commit
+        run: node scripts/check-release-commit.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_COMMIT: ${{ inputs.commit }}
       - name: Install the npm version that supports trusted publishing
         run: npm install --global npm@11.21.2
       - run: npm ci --ignore-scripts
@@ -39,3 +55,5 @@ jobs:
         run: node scripts/first-publish.mjs
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # A version has provenance only when this commit is the commit of the run.
+          RELEASE_COMMIT: ${{ inputs.commit }}

@@ -95,7 +95,7 @@ Run `node scripts/publish-plan.mjs` on your machine to see the plan. It changes 
 
 Each tarball carries the notices of the third-party work that it holds, and no other notice. The `NOTICE` of a package other than the root holds only the notice of the project. The root package also ships `THIRD-PARTY-NOTICES.txt`, which `npm run build` writes. It lists each package that the build inlines into the command line tool or the page, with its licence text. The build of the page writes the list of its modules to `dist/page-modules.json` at the root of the repository, and the notices use it. The file `scripts/licence-texts/dependencies.json` says for each dependency of a page package that has no module in the page whether its code is `embedded` in the host package or `absent`, and the build fails when a dependency is not named. The build fails when such a package has no licence file. A package that ships no licence file takes its text from `scripts/licence-texts`, where `index.json` names the source and the licence.
 
-Only the job Publish to npm and the job of the workflow First publish have the permission `id-token: write`. Each has `contents: read` and no other permission. npm adds provenance to each version. The job Publish to npm reads no npm token. It runs `npm ci --ignore-scripts`, so no install script runs next to the token. It installs an exact npm version, because trusted publishing needs npm 11.5.1 or later.
+Only the job Publish to npm and the job of the workflow First publish have the permission `id-token: write`. Each has `contents: read` and no other permission. The job Publish to npm adds provenance to each version and reads no npm token. It runs `npm ci --ignore-scripts`, so no install script runs next to the token. It installs an exact npm version, because trusted publishing needs npm 11.5.1 or later.
 
 ## First release on npm
 
@@ -105,11 +105,11 @@ Trusted publishing cannot create a package. So the workflow First publish publis
 2. Create a granular access token on npmjs.com. Choose "Read and write (publish and stage)" and "All Packages", because the new packages do not exist yet. Select "Bypass two-factor authentication", because the run cannot answer a second factor. Set a short expiry.
 3. In the repository, open Settings > Environments and create the environment `npm-first-publish`. Add a required reviewer. Limit the deployment branches to `master`. Add the secret `NPM_TOKEN` with the token to this environment, and not to the repository.
 4. Merge the Version Packages pull request. Wait until the Check run of the merge finishes. A package with the version 0.0.0 never publishes.
-5. Open Actions > First publish, choose Run workflow on the branch `master` and approve the run.
+5. Open Actions > First publish and choose Run workflow on the branch `master`. In the field `commit`, give the full SHA of the merge commit of the Version Packages pull request. Approve the run. The run checks out that commit, also when `master` has newer commits. It stops before the install when the commit is not on `master`, or when the Check workflow did not pass on it. Start the run right after the Version Packages merge, so the versions get provenance. npm names the commit of the run in a provenance. So when `master` has a newer commit, the run publishes without provenance and says so in its log.
 6. Check the log of the run. It names each published package. The npm documentation of `npm trust` says that a token with the bypass option cannot set a trusted publisher. So expect the run to fail after the publish and to print 1 command for each package. Run each command on your machine after `npm login`. It needs npm 11.15.0 or later, and two-factor authentication on your account.
 7. Delete the token on npmjs.com and the secret `NPM_TOKEN` in GitHub.
 
-The workflow publishes only the packages that npm does not know, in dependency order, with provenance. The trusted publisher of each package has these values:
+The workflow publishes the whole plan in dependency order, with public access. The plan holds the packages that npm does not know. It also holds a new version of a known package, for example one that waited for a new package. A known package that disallows tokens refuses this publish. Then run the job Publish to npm of the Check workflow again. The workflow sets a trusted publisher only for the packages that are new. It has these values:
 
 | Field | Value |
 |---|---|

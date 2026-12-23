@@ -62,6 +62,19 @@ describe('the generated sections of the docs', () => {
     expect(again.status, again.stderr).toBe(0);
   });
 
+  it('writes and checks a doc with CRLF line endings, and keeps its line endings', () => {
+    const dir = fixture();
+    const files = ['docs/guide/releasing.md', 'docs/guide/plugins.md'].map((f) => join(dir, f));
+    for (const f of files) writeFileSync(f, readFileSync(f, 'utf8').replaceAll('\n', '\r\n'));
+    const stale = run('--check', dir);
+    expect(stale.stderr).toContain('the generated section adapters is stale');
+    const written = run(dir);
+    expect(written.status, written.stderr).toBe(0);
+    for (const f of files) expect(readFileSync(f, 'utf8').replaceAll('\r\n', ''), f).not.toMatch(/[\r\n]/);
+    const again = run('--check', dir);
+    expect(again.status, again.stderr).toBe(0);
+  });
+
   it('fails the check on a stale section, names the doc and the section and writes nothing', () => {
     const dir = fixture();
     const before = readFileSync(join(dir, 'docs/guide/plugins.md'), 'utf8');
