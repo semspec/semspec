@@ -1,7 +1,7 @@
 id: req-release-npm
 kind: requirement
 title: Publish the public packages to npm
-statement: "After the gates pass on a push to master, the release job publishes to npm each public package whose version is not on npm yet. It uses npm trusted publishing, so no npm token is stored in the repository."
+statement: "After the gates pass on a push to master, the release job publishes to npm each public package whose version is not on npm yet. It uses npm trusted publishing. A new package gets its first version from a CI job that a maintainer starts by hand, because trusted publishing cannot create a package."
 rationale: "Projects install Semspec and its plugins from npm. A plugin is an npm package, so the plugin ecosystem needs the packages on npm."
 capabilities:
   - cap-release
@@ -9,7 +9,7 @@ area:
   - repository
 acceptance:
   - id: publish
-    text: "On a push to master, after every gate passes, the release job publishes each public package whose version npm does not have. It never publishes a private package and never publishes a version twice. The job skips a package that npm does not know yet and names it, because the first publish of a package is by hand. It never publishes the version 0.0.0. It skips, and names, a package whose workspace dependency has no version on npm when the plan does not publish that dependency, with or without --new."
+    text: "On a push to master, after every gate passes, the release job publishes each public package whose version npm does not have. It never publishes a private package and never publishes a version twice. The job skips a package that npm does not know yet and names it, because the first publish of a package is a separate job. It never publishes the version 0.0.0. It skips, and names, a package whose workspace dependency has no version on npm when the plan does not publish that dependency, with or without --new."
     status: verified
     tests:
       - type: unit
@@ -74,7 +74,7 @@ acceptance:
         file: test/npm-release.test.ts
         name: "puts each package after the public packages that it depends on and the root package last"
   - id: trusted
-    text: "The job publishes with npm trusted publishing: the job has the permission id-token write, the workflow has no npm token secret, and npm adds provenance to each version. The job installs with --ignore-scripts, and no other job has that permission. Each public package names the GitHub repository of the project in its repository field, as trusted publishing needs, and has the licence and the homepage."
+    text: "The job publishes with npm trusted publishing: the job has the permission id-token write, reads no npm token secret, and npm adds provenance to each version. The job installs with --ignore-scripts. Only this job and the first publish job have that permission. Each public package names the GitHub repository of the project in its repository field, as trusted publishing needs, and has the licence and the homepage."
     status: verified
     note: "The files prove the permission, the missing token and the npm version. Only a real run on master proves that npm accepts the OIDC token, adds the provenance and that the trusted publisher of each package is set on npmjs.com."
     tests:
@@ -176,9 +176,12 @@ acceptance:
       - type: unit
         file: test/npm-release.test.ts
         name: "runs the pack smoke script in the check job after the build"
+  - id: first-ci
+    text: "A workflow that a maintainer starts by hand on master publishes the first version of each public package that npm does not know. Its job runs in the GitHub environment npm-first-publish, the only place that holds the secret NPM_TOKEN, and no other job reads that secret. The job installs with --ignore-scripts, builds, and runs the publish plan with --new, with provenance. It publishes no package that npm knows. After the publish, it sets the trusted publisher of each package that it published to the workflow of the release job, with direct publish allowed. When npm refuses to set a trusted publisher, the job names the package and the command that a maintainer runs by hand, and the job fails."
+    status: open
   - id: guide
-    text: "The release guide states the steps that a maintainer does once on npm: the organisation of the scope, the first publish of a new package by hand, and the trusted publisher of each package. The maintainer does the first publish with `node scripts/publish-plan.mjs --run --new` after `npm login` and the build, from the commit of the release."
-    status: verified
+    text: "The release guide states the steps that a maintainer does once: the organisation of the scope on npm, a granular npm token in the environment npm-first-publish, the run of the first publish workflow, and the removal of the token after the run. A new package later needs the same steps."
+    status: open
     tests:
       - type: unit
         file: test/npm-release.test.ts

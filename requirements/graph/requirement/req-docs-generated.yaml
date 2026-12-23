@@ -1,0 +1,22 @@
+id: req-docs-generated
+kind: requirement
+title: Generate each list of repository items in the docs
+statement: "A doc that lists or counts items of the repository, such as the public packages or the adapters, holds the list in a generated section. A hand-written sentence never counts such items."
+rationale: "A hand-written list or count goes stale when a package is added or removed, and the doc then states a wrong fact."
+capabilities:
+  - cap-self-check
+area:
+  - repository
+acceptance:
+  - id: packages
+    text: "The release guide lists the public packages in the order of the publish plan, in a generated section, from the package files of the workspace."
+    status: open
+  - id: adapters
+    text: "The plugins guide lists the first-party adapters in a generated section, from the adapter packages: the short name, the package and the formats that the adapter reads."
+    status: open
+  - id: check
+    text: "The gates fail when a generated section of a doc differs from what the generator writes from the repository. The message names the doc and the section."
+    status: open
+  - id: no-count
+    text: "No hand-written sentence of the docs or the README states the number of public packages or of adapters."
+    status: open
