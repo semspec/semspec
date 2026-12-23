@@ -25,6 +25,13 @@ acceptance:
       - type: unit
         file: test/app/views.test.tsx
         name: switches the view with the menu and shows its label in the header
+  - id: header-label
+    text: "The header shows the label of the graph on 1 line and no count of nodes or edges. A long label ends with an ellipsis, and its full text is the tooltip."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/counts.test.tsx
+        name: "header-label: the header shows the label of the graph on 1 line with no count of nodes or edges, and the full label is the tooltip, on a desktop and a phone"
   - id: default-views
     text: "A workspace file with no views gives 1 view for each graph, in the order of the graphs, so a workspace without views shows as before."
     status: verified

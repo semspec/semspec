@@ -41,14 +41,14 @@ export function parseSignoffArgs(args: string[]): SignoffArgs {
   return { ...out, mode: modes[0] };
 }
 
-const ACTION_TEXT = { signoff: 'sign off', return: 'return for revision' };
+const ACTION_TEXT = { signoff: 'sign off', return: 'return for revision', state: 'set the state' };
 
 // The lines of the pending decisions.
 export function formatPending(payload: SignoffPayload): string[] {
   const lines: string[] = [];
   for (const g of payload.graphs) {
     if (g.error) lines.push(`${g.id}: ${g.error.replace(/\s*\n\s*/g, ' ')}`);
-    for (const p of g.pending) lines.push(`${g.id}: ${p.node}: ${ACTION_TEXT[p.action]} by ${p.name} <${p.email}> at ${p.time}${p.comment ? `: ${p.comment.replace(/\s+/g, ' ')}` : ''}${p.problem ? ` (it cannot be committed now: ${p.problem})` : ''}`);
+    for (const p of g.pending) lines.push(`${g.id}: ${p.node}: ${ACTION_TEXT[p.action]}${p.state !== undefined ? ` to "${p.state}"` : ''} by ${p.name} <${p.email}> at ${p.time}${p.comment ? `: ${p.comment.replace(/\s+/g, ' ')}` : ''}${p.problem ? ` (it cannot be committed now: ${p.problem})` : ''}`);
   }
   return lines.length ? lines : ['There is no pending decision.'];
 }
@@ -57,7 +57,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 // The line of a commit.
 export const formatCommit = (r: SignoffCommitResult): string =>
-  `Committed ${r.commit.slice(0, 7)}: ${count(r.signedOff.length, 'node signed off', 'nodes signed off')}, ${count(r.returned.length, 'node returned for revision', 'nodes returned for revision')}.`;
+  `Committed ${r.commit.slice(0, 7)}: ${count(r.signedOff.length, 'node signed off', 'nodes signed off')}, ${count(r.returned.length, 'node returned for revision', 'nodes returned for revision')}${r.stateChanged?.length ? `, ${count(r.stateChanged.length, 'node with a new state', 'nodes with a new state')}` : ''}.`;
 
 // Runs the command on the graphs. It returns the lines to print, and the text of a patch when it is not written to a file.
 export function runSignoff(args: SignoffArgs, refs: DecisionGraphRef[]): { lines: string[]; patch?: string } {

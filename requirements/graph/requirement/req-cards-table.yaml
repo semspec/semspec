@@ -95,10 +95,10 @@ acceptance:
         name: writes the count of a start card with the singular for 1 and the plural for the rest (safety)
       - type: unit
         file: test/app/counts.test.tsx
-        name: names the nodes and the edges in the header with the singular for 1 (product)
+        name: names the nodes and the edges in the status line under the canvas with the singular for 1 (product)
       - type: unit
         file: test/app/counts.test.tsx
-        name: names the nodes and the edges in the header with the singular for 1 (safety)
+        name: names the nodes and the edges in the status line under the canvas with the singular for 1 (safety)
       - type: unit
         file: test/app/counts.test.tsx
         name: says in the tree which unplaced nodes are live, with the singular for 1 (product)

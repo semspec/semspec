@@ -2,7 +2,7 @@
 // Copyright 2026 The Semspec Authors
 import { useMemo, useRef, useState, useEffect } from 'react';
 import { usePanelRef } from 'react-resizable-panels';
-import { ArrowLeft, ChevronDown, ClipboardCheck, GitCompare, Info, Layers, ListTree, Menu, Monitor, Moon, Network, Palette, RotateCcw, Sun, Table2, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ClipboardCheck, GitCompare, Info, Layers, ListChecks, ListTree, Menu, Monitor, Moon, Network, Palette, RotateCcw, Sun, Table2, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
@@ -22,6 +22,7 @@ import { TreePanel } from '@/components/tree-panel';
 import { BaseControl } from '@/components/base-control';
 import { DecisionDashboard, DecisionsEntry } from '@/components/decision-dashboard';
 import { ReviewPanel, ReviewToggle, SignoffBar, useReviewAvailable } from '@/components/signoff-review';
+import { StatusReviewPanel, StatusReviewToggle } from '@/components/status-review';
 import { incomingCrossLinks, kindColorCss, workspaceViews, type PageDiff, type WorkspaceData } from '@semspec/core';
 import { fetchDiff } from '@/lib/base-source';
 import { Core, setProfile, type Model } from '@/lib/core';
@@ -169,6 +170,7 @@ function Welcome({ v, onStart }: { v: Viewer; onStart?: () => void }) {
 function CenterView({ v, onStart, center, onCentered }: { v: Viewer; onStart?: () => void; center?: CenterTarget | null; onCentered?: (seq: number) => void }) {
   // The review shows in place of the canvas. A stored review state does nothing on a page that has no review.
   const reviewAvailable = useReviewAvailable(v.graph);
+  // The status review shows on every page. Only its state control needs serve.
   if (v.review && reviewAvailable) return <ReviewPanel v={v} />;
   if (!v.scope && !v.walk) return <Welcome v={v} onStart={onStart} />;
   if (v.view === 'table') return <TableView v={v} />;
@@ -375,7 +377,7 @@ function GraphApp({
     // Each pick uses the skip flag up, in each layout, so the flag does not stay for a later pick.
     const skip = skipOpen.current;
     skipOpen.current = false;
-    if (!sheets || skip) return;
+    if (!sheets || skip || v.statusReview) return;
     if (treeOpen) {
       setTreeOpen(false);
       return;
@@ -401,11 +403,16 @@ function GraphApp({
   }, [layout]);
 
   const panelTitle = v.panel === 'details' ? 'Details' : 'Neighbours';
-  // In the medium layout the view button shows the label, so the subtitle shows only the counts.
-  const counts = `${Core.countText(model.nodes.length, 'node', 'nodes')} · ${Core.countText(model.edges.length, 'edge', 'edges')}`;
-  const subtitle = layout === 'medium' && ws.views.length > 1 ? counts : `${label} · ${counts}`;
+  // The header shows the label of the graph and no counts. In the medium layout with more than 1 view, the view button shows the label, so the header has no subtitle.
+  const subtitle = layout === 'medium' && ws.views.length > 1 && !v.statusReview ? undefined : label;
   const backText = `Back${ws.backLabel ? ` to ${ws.backLabel}` : ''}`;
   const panelBody = <ScrollArea className="min-h-0 flex-1">{v.panel === 'details' ? <DetailsPanel v={v} /> : <ExpandPanel v={v} />}</ScrollArea>;
+  // The status review takes the whole page below the header. The tree, the filter bar, the canvas and the panels are not there.
+  const reviewColumn = (
+    <main className="min-h-0 flex-1" data-testid="review-page">
+      <StatusReviewPanel v={v} />
+    </main>
+  );
   const mainColumn = (
     <main className="flex h-full min-h-0 flex-col" onDoubleClickCapture={cancelOpen}>
       <FilterBar v={v} />
@@ -440,12 +447,14 @@ function GraphApp({
             </span>
             <div className="min-w-0 leading-tight" data-testid="header-title">
               <div className="truncate text-sm font-semibold">Semspec</div>
-              <div className="truncate text-[11px] text-muted-foreground tabular-nums" title={subtitle}>
-                {subtitle}
-              </div>
+              {subtitle !== undefined && (
+                <div className="truncate text-[11px] text-muted-foreground" title={subtitle} data-testid="graph-label">
+                  {subtitle}
+                </div>
+              )}
             </div>
           </div>
-          {ws.views.length > 1 && (
+          {ws.views.length > 1 && !v.statusReview && (
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline" size="sm" aria-label="Views" title={label} className="min-w-0 shrink" />}>
                 <Layers /> <span className="truncate">{label}</span> <ChevronDown />
@@ -461,36 +470,43 @@ function GraphApp({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          {ws.canBack && (
+          {ws.canBack && !v.statusReview && (
             // In the medium layout the button shows only Back, so the scope chip keeps its room. The hover text names the view.
             <Button variant="outline" size="sm" className={cn(!sheets && 'min-w-0 shrink')} title={backText} aria-label={backText} onClick={ws.back}>
               <ArrowLeft /> <span className="truncate">{sheets ? 'Back' : backText}</span>
             </Button>
           )}
-          <ScopeControl v={v} />
+          {!v.statusReview && <ScopeControl v={v} />}
           <div className="ml-auto flex shrink-0 items-center gap-3 max-xl:gap-2">
-            {!sheets && model.profile.status && (
+            {!sheets && !v.statusReview && model.profile.status && (
               <Toggle variant="outline" size="sm" pressed={v.statusColour} onPressedChange={v.setStatusColour} aria-label={`Colour the nodes by ${model.profile.status.label.toLowerCase()}`}>
                 <Palette /> {model.profile.status.label}
               </Toggle>
             )}
-            {!sheets && <ChangesToggle v={v} />}
-            {!sheets && <ReviewToggle v={v} />}
-            <BaseControl className="shrink" />
-            <DecisionsEntry compact={sheets} />
-            <Tabs value={v.view} onValueChange={(val) => v.setView(val as View)}>
-              <TabsList aria-label="View">
-                <TabsTrigger value="graph">Graph</TabsTrigger>
-                <TabsTrigger value="cards">Cards</TabsTrigger>
-                <TabsTrigger value="table">Table</TabsTrigger>
-              </TabsList>
-            </Tabs>
-            {sheets ? (
-              <Button variant="outline" size="icon-sm" aria-label="Open the details" onClick={() => setDetailsOpen(true)}>
-                <Info />
-              </Button>
-            ) : (
+            {!sheets && !v.statusReview && <ChangesToggle v={v} />}
+            {!sheets && !v.statusReview && <ReviewToggle v={v} />}
+            {!sheets && <StatusReviewToggle v={v} />}
+            {!v.statusReview && (
+              <>
+                <BaseControl className="shrink" />
+                <DecisionsEntry compact={sheets} />
+                <Tabs value={v.view} onValueChange={(val) => v.setView(val as View)}>
+                  <TabsList aria-label="View">
+                    <TabsTrigger value="graph">Graph</TabsTrigger>
+                    <TabsTrigger value="cards">Cards</TabsTrigger>
+                    <TabsTrigger value="table">Table</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </>
+            )}
+            {!sheets ? (
               <ThemeSwitch />
+            ) : (
+              !v.statusReview && (
+                <Button variant="outline" size="icon-sm" aria-label="Open the details" onClick={() => setDetailsOpen(true)}>
+                  <Info />
+                </Button>
+              )
             )}
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline" size="icon-sm" aria-label="Menu" />}>
@@ -509,7 +525,9 @@ function GraphApp({
           </div>
         </header>
         )}
-        {phone ? (
+        {v.statusReview ? (
+          reviewColumn
+        ) : phone ? (
           <div className="min-h-0 flex-1">{mainColumn}</div>
         ) : (
         // The group stays mounted between the medium and the wide layout, so the tree search and the table state stay.
@@ -572,7 +590,7 @@ function GraphApp({
                 <SheetHeader className="gap-2 border-b py-3 pr-12">
                   <SheetTitle>{panelTitle}</SheetTitle>
                   <Tabs value={v.panel} onValueChange={(val) => v.setPanel(val as 'details' | 'expand')}>
-                    <TabsList aria-label="Side panels" className={cn('w-full', phone && 'group-data-horizontal/tabs:h-12')}>
+                    <TabsList aria-label="Side panels" className="w-full pointer-coarse:group-data-horizontal/tabs:h-10">
                       <TabsTrigger value="details">Details</TabsTrigger>
                       <TabsTrigger value="expand">Neighbours</TabsTrigger>
                     </TabsList>
@@ -596,19 +614,24 @@ function MenuItems({ v, ws, model }: { v: Viewer; ws: WorkspaceApi; model: Model
   const reviewAvailable = useReviewAvailable(v.graph);
   return (
     <>
-      {status && (
+      {status && !v.statusReview && (
         <DropdownMenuCheckboxItem checked={v.statusColour} onCheckedChange={v.setStatusColour}>
           <Palette /> Colour by {status.label.toLowerCase()}
         </DropdownMenuCheckboxItem>
       )}
-      <DropdownMenuCheckboxItem checked={v.changes} disabled={!hasDiff} onCheckedChange={v.setChanges}>
-        <GitCompare /> Colour by change{hasDiff ? '' : ' (needs a base)'}
-      </DropdownMenuCheckboxItem>
-      {reviewAvailable && (
+      {!v.statusReview && (
+        <DropdownMenuCheckboxItem checked={v.changes} disabled={!hasDiff} onCheckedChange={v.setChanges}>
+          <GitCompare /> Colour by change{hasDiff ? '' : ' (needs a base)'}
+        </DropdownMenuCheckboxItem>
+      )}
+      {reviewAvailable && !v.statusReview && (
         <DropdownMenuCheckboxItem checked={v.review} onCheckedChange={v.setReview} data-testid="review-menu-item">
           <ClipboardCheck /> Review
         </DropdownMenuCheckboxItem>
       )}
+      <DropdownMenuCheckboxItem checked={v.statusReview} onCheckedChange={v.setStatusReview} data-testid="status-review-menu-item">
+        <ListChecks /> Status review
+      </DropdownMenuCheckboxItem>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
         <DropdownMenuLabel>Theme</DropdownMenuLabel>
@@ -646,19 +669,23 @@ function PhoneHeader({
   return (
     <header className="flex shrink-0 flex-col gap-1.5 border-b bg-card px-2 py-1.5" data-testid="phone-header">
       <div className="flex items-center gap-1.5">
-        <Button variant="outline" size="icon" className="pointer-coarse:size-10" aria-label="Open the tree" onClick={onTree}>
-          <ListTree />
-        </Button>
+        {!v.statusReview && (
+          <Button variant="outline" size="icon" className="pointer-coarse:size-10" aria-label="Open the tree" onClick={onTree}>
+            <ListTree />
+          </Button>
+        )}
         <div className="min-w-0 flex-1 px-1 leading-tight">
           <div className="truncate text-sm font-semibold">Semspec</div>
-          <div className="truncate text-[11px] text-muted-foreground tabular-nums">
-            {label} · {Core.countText(model.nodes.length, 'node', 'nodes')} · {Core.countText(model.edges.length, 'edge', 'edges')}
+          <div className="truncate text-[11px] text-muted-foreground" title={label} data-testid="graph-label">
+            {label}
           </div>
         </div>
-        <Button variant="outline" size="icon" className="pointer-coarse:size-10" aria-label="Open the details" onClick={onDetails}>
-          <Info />
-        </Button>
-        <DecisionsEntry phone />
+        {!v.statusReview && (
+          <Button variant="outline" size="icon" className="pointer-coarse:size-10" aria-label="Open the details" onClick={onDetails}>
+            <Info />
+          </Button>
+        )}
+        {!v.statusReview && <DecisionsEntry phone />}
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" size="icon" className="pointer-coarse:size-10" aria-label="Menu" />}>
             <Menu />
@@ -688,17 +715,19 @@ function PhoneHeader({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-testid="phone-header-row2">
-        <Tabs value={v.view} onValueChange={(val) => v.setView(val as View)} className="shrink-0">
-          <TabsList aria-label="View" className="w-fit pointer-coarse:group-data-horizontal/tabs:h-12">
-            <TabsTrigger value="graph">Graph</TabsTrigger>
-            <TabsTrigger value="cards">Cards</TabsTrigger>
-            <TabsTrigger value="table">Table</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <ScopeControl v={v} />
-        <BaseControl className="pointer-coarse:h-10" />
-      </div>
+      {!v.statusReview && (
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-testid="phone-header-row2">
+          <Tabs value={v.view} onValueChange={(val) => v.setView(val as View)} className="shrink-0">
+            <TabsList aria-label="View" className="w-fit pointer-coarse:group-data-horizontal/tabs:h-10">
+              <TabsTrigger value="graph">Graph</TabsTrigger>
+              <TabsTrigger value="cards">Cards</TabsTrigger>
+              <TabsTrigger value="table">Table</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <ScopeControl v={v} />
+          <BaseControl className="pointer-coarse:h-10" />
+        </div>
+      )}
     </header>
   );
 }

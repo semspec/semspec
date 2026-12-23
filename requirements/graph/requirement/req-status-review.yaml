@@ -1,0 +1,178 @@
+id: req-status-review
+kind: requirement
+title: Review a set of nodes and set their lifecycle state
+statement: "A person goes through a set of nodes 1 by 1 in a focused review, reads the title and the statement of each node, and sets its lifecycle state. The work of an agent often waits for this decision, for example on the draft nodes of a release."
+capabilities:
+  - cap-signoff
+area:
+  - app
+acceptance:
+  - id: queue
+    text: "The review shows the nodes that the view shows and that take a lifecycle state as a list of cards, with the scope and the filters of the view, in the order of the table. A part or a check is not in the review. The review shows the number of nodes."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "queue: the review shows the nodes of the scope and the filters as a list of cards in the order of the table, with the number of nodes in the set line"
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "queue: a view with no scope and no walk takes the nodes of the whole graph, and says so"
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "queue: a scope with nodes and their parts and checks gives only the cards of the nodes that take a lifecycle state"
+  - id: link
+    text: "The page address holds the review, the scope, the kind filter and the lifecycle filter. A link with these values opens the same review, so a person or an agent can send the exact set of nodes."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "link: formatLink and parseLink round-trip the review flag and the kind and lifecycle filters, and an old link reads as before"
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "link: the address holds the review, the scope and the filters, and a link opens the same review on a page with other filters and a walk"
+  - id: summary
+    text: "Each item of the review shows the kind, the id, the title, the statement and the lifecycle state of its node. A person expands a card to see the rest of the node: its other fields, its parts and its links. The expanded part does not repeat the kind, the title, the id, the statement or the state, and it has no action of the explorer, such as a scope or a walk. It shows each linked node once, and it shows no empty section."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "summary: a card shows the kind, the id, the title, the statement and the lifecycle state, and Expand shows the other fields, the parts and the links of the node once each, with no repeated header or statement, no action of the explorer and no empty section"
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "summary: an expanded card shows the parent, each part exactly once, and each linked node once"
+  - id: step
+    text: "The keys J and K move the focus to the next card and to the previous card and scroll it into view. A key in a text field does not move the focus."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "step: the keys J and K move the focus to the next and the previous card and scroll it into view, and a key in a text field does not"
+  - id: set-state
+    text: "In the live mode of serve, a person sets the lifecycle state of a node to a state that the profile names. The change is a pending decision of req-signoff-commit. It carries the fingerprint of the node as the item showed it, and serve refuses it when the node has another fingerprint now."
+    status: verified
+    tests:
+      - type: unit
+        file: test/status-review.test.ts
+        name: "states: the allowed states are the keys of the lifecycle states and the fallback, and a node has its own value, the state of its kind or the fallback"
+      - type: unit
+        file: test/status-review.test.ts
+        name: "set-state: a state change is a pending decision in the pending file, shows in the list with its state, and changes no node file"
+      - type: unit
+        file: test/status-review.test.ts
+        name: "set-state: refuses a state that the profile does not name, an old fingerprint, a node file with changes, the state that the node has now and an unknown node, with nothing saved"
+      - type: unit
+        file: test/status-review.test.ts
+        name: "set-state: a state change and a sign-off of the same node stay side by side, and a withdraw takes away only the one that it names"
+      - type: unit
+        file: test/status-review.test.ts
+        name: "set-state: the endpoint takes the state with the token, answers 400 with no fingerprint or an unknown state, 409 for an old fingerprint, and withdraws with the action state"
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "set-state: a state button sends the state with the fingerprint of the node, shows the pending change with Withdraw in the same card, counts it in the bar, and does not move the focus"
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "set-state: shows the error of a node that changed after the card showed it, offers the state control for a node of a kind with no sign-off, and offers none for a node with a changed file"
+  - id: commit-state
+    text: "The commit and the patch of req-signoff-commit set the lifecycle field of each node with a pending state change. They keep the other content of the file, the order of the keys and the comments, and the commit message names each change."
+    status: verified
+    tests:
+      - type: unit
+        file: test/status-review.test.ts
+        name: "commit-state: the signed commit sets the lifecycle field, keeps the comments and the order of the keys, names each change in the message, and refreshes the working tree"
+      - type: unit
+        file: test/status-review.test.ts
+        name: "commit-state: the commit message of a state change alone has its own subject and the lines of the old and the new state"
+      - type: unit
+        file: test/status-review.test.ts
+        name: "commit-state: the patch applies with git apply --cached on a clean file and gives the same file as the commit"
+      - type: unit
+        file: test/status-review.test.ts
+        name: "commit-state: refuses the commit when the node changed in HEAD after the decision, and when its file has changes, and keeps the pending decision"
+      - type: unit
+        file: test/status-review.test.ts
+        name: "text: sets a plain, a quoted and a missing field, keeps the comments, quotes a word that YAML 1.1 reads as a boolean, and falls back for a flow mapping"
+  - id: state-seen
+    text: "A state change carries the state that the item showed. serve refuses it when the node has another state now, and the commit refuses it when the node has another state than the one the person saw, also when the fingerprint of the node is the same."
+    status: verified
+    tests:
+      - type: unit
+        file: test/status-review.test.ts
+        name: "state-seen: a state change carries the state that the item showed, and decide and commit refuse it when the node has another state now"
+      - type: unit
+        file: test/status-review.test.ts
+        name: "state-seen: the endpoint needs the field from as a text and answers 400 with none"
+  - id: state-eligible
+    text: "The state of a node with no kind field is the state of the default kind. A node of a kind with the role part or check has no lifecycle, so serve refuses a state change for it when the person decides and when the commit runs."
+    status: verified
+    tests:
+      - type: unit
+        file: test/status-review.test.ts
+        name: "state-eligible: the effective state of a node with no kind field comes from the default kind, and a node of a part or check kind takes no state change at decide and at commit"
+  - id: state-combined
+    text: "When the lifecycle field is a fingerprint field of the sign-off, a state change and a sign-off or a return of the same node cannot go into 1 commit. serve refuses the combination when the person decides and when the commit runs, with a message that says what to do."
+    status: verified
+    tests:
+      - type: unit
+        file: test/status-review.test.ts
+        name: "state-combined: when the lifecycle field is a fingerprint field, a state change and a sign-off or a return of the same node are refused together at decide and at commit"
+  - id: state-quote
+    text: "The commit writes a state that YAML 1.1 reads as a boolean, such as on or off, with quotes, also in a flow mapping and also when another change of the same file sends the file through the writer."
+    status: verified
+    tests:
+      - type: unit
+        file: test/status-review.test.ts
+        name: "state-quote: a word that YAML 1.1 reads as a boolean gets quotes also when a flow mapping or another change of the same file sends the file through the writer"
+  - id: link-exact
+    text: "A link with the review names the whole set. A missing scope, depth, kind, lifecycle or colour key means none, so the page applies the link also when it differs from the page only by a missing key. The Changes mode follows the colour key. A kind or a lifecycle state of the profile stays in the filter when no node has it, so the queue is empty."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "link-exact: a status review link names its whole set, so a link with no scope, depth, kind, lifecycle or colour key clears them on a page that shows them, also by a change of the hash"
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "link-exact: a status review link with no colour key turns the Changes mode of the page off, and a link with the colour key turns it on"
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "link-exact: a status review link keeps a kind and a lifecycle state that no node has now, so the queue is empty and not the whole graph"
+  - id: link-depth
+    text: "The link of a review holds the depth of the scope when a depth is set, and the page restores it."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "link-depth: the link of a status review holds the depth of the scope, and a page that opens the link restores it"
+  - id: cursor
+    text: "The review stores the focused card, and a page that starts from the stored state focuses the same card and scrolls to it."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "cursor: the review stores the focused card at once, and a page that starts from the stored state focuses the same card and scrolls to it"
+  - id: bar-state
+    text: "The bar opens a node with a pending state change in the explorer and closes the review. It shows the new state with the label of the vocabulary of the graph of the decision."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "bar-state: opening a node from the list of state changes closes the status review and shows the node in the explorer"
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "bar-state: a pending state change shows the label of the vocabulary of its own graph and not the one of the active view"
+  - id: focus
+    text: "The review takes the whole page below the header. It hides the tree, the filter bar, the canvas and the details panel, and shows its cards in 1 list. The header hides the view switch, the scope, the base and the Changes controls. A line names the set of the review: the scope, the filters and the number of nodes. A Close button goes back to the view with the same scope and filters."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "focus: the review takes the page below the header with no tree, no filter bar, no details panel and no view switch, scope or base control, on a desktop and a phone, names its set in 1 line, and Close brings back the view with the same scope and filters"
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "focus: in the medium and the phone layout the header menu turns the review on, and the header then holds only the graph label and the menu"
+  - id: read-only
+    text: "A page built as 1 HTML file and a page with no server show the review with no state change, because they cannot write a file."
+    status: verified
+    tests:
+      - type: unit
+        file: test/app/status-review.test.tsx
+        name: "read-only: a page with no token of serve shows the cards and the details and no state control, and makes no request"

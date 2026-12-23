@@ -168,7 +168,7 @@ describe('the toolbar, the filters and the tabs on a phone', () => {
     expect(screen.getByTestId('phone-header').parentElement!.className).toMatch(/\boverflow-hidden\b/);
   });
 
-  it('shows the touch size of a control on a coarse pointer only', async () => {
+  it('shows the touch size of a control and a tab list on a coarse pointer only', async () => {
     const user = await phoneWithScope();
     const header = screen.getByTestId('phone-header');
     ['Open the tree', 'Open the details', 'Menu'].forEach((name) => {
@@ -182,6 +182,13 @@ describe('the toolbar, the filters and the tabs on a phone', () => {
     expect(open.className).not.toMatch(/max-md:h-10/);
     await user.click(screen.getByRole('tab', { name: 'Table' }));
     expect(screen.getByRole('button', { name: /Column filters/ }).className).toMatch(/pointer-coarse:h-10/);
+    const view = screen.getByRole('tablist', { name: 'View' }).className;
+    expect(view).toMatch(/pointer-coarse:group-data-horizontal\/tabs:h-10/);
+    expect(view).not.toMatch(/tabs:h-12/);
+    await user.click(within(header).getByRole('button', { name: 'Open the details' }));
+    const side = (await screen.findByRole('tablist', { name: 'Side panels' })).className;
+    expect(side).toMatch(/pointer-coarse:group-data-horizontal\/tabs:h-10/);
+    expect(side).not.toMatch(/(^|\s)group-data-horizontal\/tabs:h-1[02]/);
   });
 
   it('puts the search and the Filters button in 1 row on a phone', async () => {

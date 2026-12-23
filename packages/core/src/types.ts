@@ -344,9 +344,14 @@ export type SignoffAction = 'signoff' | 'return';
 export interface SignoffDecision {
   graph: string;
   node: string;
-  action: SignoffAction;
+  // 'state' is a change of the lifecycle state. It has its own place in the pending file, apart from a sign-off or a return of the same node.
+  action: SignoffAction | 'state';
   // The reason of a return. A return needs it. A sign-off has none.
   comment?: string;
+  // The new lifecycle state. Only an action 'state' has it.
+  state?: string;
+  // The lifecycle state that the person saw before the change. Only an action 'state' has it. The commit refuses the change when the node has another state then.
+  from?: string;
   name: string;
   email: string;
   // A UTC time with seconds, for example 2026-01-31T09:30:00Z.
@@ -358,8 +363,12 @@ export interface SignoffDecision {
 // `clean` is false when the file has changes that git does not hold in HEAD. Such a file takes no commit.
 export interface SignoffPendingItem {
   node: string;
-  action: SignoffAction;
+  action: SignoffAction | 'state';
   comment?: string;
+  // The new lifecycle state of an action 'state'.
+  state?: string;
+  // The lifecycle state that the person saw before the change.
+  from?: string;
   name: string;
   email: string;
   time: string;
@@ -406,6 +415,27 @@ export interface SignoffDecideBody {
 export interface SignoffWithdrawBody {
   graph: string;
   node: string;
+  // 'state' withdraws the pending state change of the node. With no action, the call withdraws the sign-off or the return.
+  action?: 'state';
+}
+
+// The body of `POST /api/signoff/state`.
+export interface SignoffStateBody {
+  graph: string;
+  node: string;
+  // The new lifecycle state. The profile names the allowed states.
+  state: string;
+  // The lifecycle state that the page showed. serve refuses the change when the node has another state now.
+  from: string;
+  // The fingerprint of the node as the page showed it. serve refuses the change when the node has another fingerprint now.
+  fingerprint: string;
+}
+
+// A lifecycle change that a commit made, with the state before and after.
+export interface SignoffStateChange {
+  node: string;
+  from: string;
+  to: string;
 }
 
 // The state of the sign-off of a node: signed (1 entry is current), outdated (entries, none current) or none (no entry).
@@ -449,6 +479,8 @@ export interface SignoffCommitResult {
   commit: string;
   signedOff: string[];
   returned: string[];
+  // The lifecycle changes of the commit. The key is there only when the commit has a change.
+  stateChanged?: SignoffStateChange[];
   // Problems after the commit, for example a node file that changed while the commit ran.
   warnings: string[];
 }
@@ -821,6 +853,8 @@ export interface VNode {
   removed?: boolean;
   // The sign-offs of the node with their state. Set only when the profile has the key `signoff` and the kind takes a sign-off.
   signoff?: NodeSignoff;
+  // The fingerprint of the node, for a state change. Set when the profile has the key `signoff` and the kind is no part and no check.
+  fingerprint?: string;
 }
 
 // The change of a node against a base: new, changed or removed. A node that is not in the diff is unchanged.

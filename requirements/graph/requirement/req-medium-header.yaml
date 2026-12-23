@@ -22,12 +22,12 @@ acceptance:
         file: test/app/medium.test.tsx
         name: moves the status colour and the theme into the menu
   - id: subtitle
-    text: "In the medium layout, when the workspace has more than 1 view, the subtitle shows only the counts. The view button shows the label of the view."
+    text: "In the medium layout, when the workspace has more than 1 view, the header shows no subtitle, because the view button shows the label of the view."
     status: verified
     tests:
       - type: unit
         file: test/app/medium.test.tsx
-        name: shows only the counts in the subtitle when the view button shows the label
+        name: "subtitle: shows no subtitle in the medium layout when the view button shows the label"
   - id: shrink
     text: "In the medium layout, the view button and the scope chip have the style that lets them shrink below the width of their text."
     status: verified

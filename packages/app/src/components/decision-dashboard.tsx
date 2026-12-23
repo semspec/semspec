@@ -362,7 +362,7 @@ export function DecisionDashboard({ data }: { data: WorkspaceData }) {
           {payload && (
             <>
               <Tabs value={tab} onValueChange={(v) => setTab(v as 'open' | 'history')}>
-                <TabsList aria-label="Decisions" className="w-full group-data-horizontal/tabs:h-9 pointer-coarse:group-data-horizontal/tabs:h-12">
+                <TabsList aria-label="Decisions" className="w-full group-data-horizontal/tabs:h-9 pointer-coarse:group-data-horizontal/tabs:h-10">
                   <TabsTrigger value="open">Open ({open.length})</TabsTrigger>
                   <TabsTrigger value="history">History ({history.length})</TabsTrigger>
                 </TabsList>

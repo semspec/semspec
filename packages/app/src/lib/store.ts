@@ -9,7 +9,7 @@
 // links to a view, a scope and a node. A workspace with no views has 1 view for each graph, with the
 // id of the graph, so the keys of the old state and the old links stay valid.
 import { create } from 'zustand';
-import { CHANGE_VALUES, SIGNOFF_STATES, baseProblem, withChanges, workspaceViews, type GraphDiff, type PageDiff, type ViewFilters, type WorkspaceData } from '@semspec/core';
+import { CHANGE_VALUES, SIGNOFF_STATES, allowedStates, baseProblem, withChanges, workspaceViews, type GraphDiff, type PageDiff, type ViewFilters, type WorkspaceData } from '@semspec/core';
 import { Core, setProfile, type Filters, type Index, type Model, type VEdge, type Walk } from './core';
 import { LAYOUTS, type LayoutName } from './layouts';
 import { formatLink, parseLink, type LinkValues } from './link';
@@ -61,6 +61,14 @@ export interface GraphState {
   changes: boolean;
   // True while the review shows in place of the canvas. It lists the nodes that need a person. Only a page of serve can turn it on.
   review: boolean;
+  // True while the status review shows in place of the canvas. It goes through the nodes of the view and sets their lifecycle state.
+  // A built page shows it too, with no state control.
+  statusReview: boolean;
+  // The sort of the table. The status review follows it. The id is a column id of the table.
+  sort: { id: string; desc: boolean }[];
+  // The item that the status review shows and its position. They survive a reload, so the review goes on where it stopped.
+  reviewNode: string | null;
+  reviewPos: number;
   panel: Panel;
   open: Set<string>;
   // The widths of the table columns, by column id.
@@ -150,6 +158,10 @@ export function freshGraph(model: Model, filters: Filters = EMPTY_FILTERS): Grap
     statusColour: false,
     changes: false,
     review: false,
+    statusReview: false,
+    sort: [{ id: 'title', desc: false }],
+    reviewNode: null,
+    reviewPos: 0,
     panel: 'details',
     open: defaultOpen(model),
     widths: {},
@@ -225,6 +237,9 @@ function cleanFilters(raw: unknown, index: Index): Filters {
     // A facet that the profile does not define keeps no value.
     if ((key === 'deliveries' && !index.profile.fields.delivery) || (key === 'lifecycles' && !index.profile.lifecycle?.field)) continue;
     const ok = valid(key);
+    // A kind of the profile and a lifecycle state of the profile stay as a filter value when no node has it now. A review of such a value is empty.
+    if (key === 'kinds') index.profile.kinds.forEach((k) => ok.add(k.id));
+    if (key === 'lifecycles') [...allowedStates(index.profile), ...Object.values(index.profile.lifecycle.byKind ?? {})].forEach((s) => ok.add(s));
     out[key] = strings(raw[key]).filter((v) => ok.has(v));
   }
   // The sign-off filter is not in the default filters, so a state is kept only when it holds a value.
@@ -282,6 +297,11 @@ export function cleanGraph(raw: unknown, model: Model, index: Index, defaults?: 
   if (typeof raw.changes === 'boolean') out.changes = raw.changes;
   if (out.changes) out.statusColour = false;
   if (typeof raw.review === 'boolean') out.review = raw.review;
+  if (typeof raw.statusReview === 'boolean') out.statusReview = raw.statusReview;
+  // The 2 reviews exclude each other. A state with both on keeps the status review.
+  if (out.statusReview) out.review = false;
+  if (typeof raw.reviewNode === 'string' && has(raw.reviewNode)) out.reviewNode = raw.reviewNode;
+  if (finite(raw.reviewPos) && raw.reviewPos >= 0) out.reviewPos = Math.floor(raw.reviewPos);
   if (raw.panel === 'details' || raw.panel === 'expand') out.panel = raw.panel;
   // A group key starts with "g:". Any other key is a node id.
   if (Array.isArray(raw.open)) out.open = new Set(strings(raw.open).filter((k) => k.startsWith('g:') || has(k)));
@@ -312,6 +332,7 @@ function serialize(state: PageState) {
       changes: g.changes,
       // The review is written only when it is on, as the dashboard is.
       ...(g.review ? { review: true } : {}),
+      ...(g.statusReview ? { statusReview: true, reviewNode: g.reviewNode, reviewPos: g.reviewPos } : {}),
       panel: g.panel,
       open: [...g.open],
       widths: g.widths,
@@ -409,8 +430,13 @@ export function linkOf(state: PageState = useAppStore.getState()): LinkValues {
     graph: state.active,
     scope: g.scope?.type === 'node' ? g.scope.id : undefined,
     node: g.selected ?? undefined,
+    depth: g.scope?.type === 'node' && g.depth !== null ? g.depth : undefined,
     base: state.diff.choose ? state.base ?? undefined : undefined,
     colour: g.changes ? 'changes' : undefined,
+    // The status review adds its flag and the 2 filters that define its set of nodes.
+    review: g.statusReview ? 'status' : undefined,
+    kinds: g.statusReview ? g.filters.kinds : undefined,
+    lifecycles: g.statusReview ? g.filters.lifecycles : undefined,
   };
 }
 
@@ -442,6 +468,19 @@ export function applyLink(link: LinkValues): void {
   let g = state.graphs[id];
   setProfile(model.profile);
   if (link.colour === 'changes' && !g.changes) g = { ...g, changes: true, statusColour: false };
+  // The status review of a link has exactly the set that the link names: its scope, its depth, its kind filter and its lifecycle filter.
+  // An absent filter is empty, and the other filters, the walk and the Changes mode of the receiver go, so the stored state of the receiver does not change the set.
+  const wantReview = link.review === 'status';
+  if (wantReview && !g.statusReview) g = { ...g, statusReview: true, review: false, reviewNode: null, reviewPos: 0 };
+  if (wantReview && link.colour !== 'changes' && g.changes) {
+    const off = { ...g, changes: false };
+    g = prune(off, visible(id, off, state));
+  }
+  if (wantReview || link.kinds !== undefined || link.lifecycles !== undefined) {
+    const cleaned = cleanFilters({ ...(wantReview ? EMPTY_FILTERS : g.filters), kinds: link.kinds ?? (wantReview ? [] : g.filters.kinds), lifecycles: link.lifecycles ?? (wantReview ? [] : g.filters.lifecycles) }, index);
+    g = { ...g, filters: cleaned };
+    if (wantReview) g = { ...g, scope: null, depth: null, walk: null, walkRoot: null, history: [], layoutTick: g.layoutTick + 1, viewport: {} };
+  }
   // A link to a node that the view does not show, such as a removed node outside the Changes mode, is ignored.
   const shown = visible(id, g, state);
   if (link.base !== undefined && state.diff.choose && link.base !== state.base && !baseProblem(link.base)) {
@@ -454,11 +493,12 @@ export function applyLink(link: LinkValues): void {
       g = { ...g, scope: { type: 'node', id: link.scope }, depth: null, walk: null, walkRoot: null, history: [], viewport: {}, layoutTick: g.layoutTick + 1 };
       g = { ...g, selected: link.scope, selectedEdge: null, selectSeq: g.selectSeq + 1, open: revealed(index, g.open, link.scope) };
     }
+    if (link.depth !== undefined && g.depth !== link.depth) g = { ...g, depth: link.depth, viewport: {}, layoutTick: g.layoutTick + 1 };
   }
   if (link.node && index.byId.has(link.node) && shown(link.node)) {
     g = { ...g, selected: link.node, selectedEdge: null, selectSeq: g.selectSeq + 1, open: revealed(index, g.open, link.node) };
     // A link to a node alone shows the node as the scope.
-    if (!g.scope && !g.walk) g = { ...g, scope: { type: 'node', id: link.node }, viewport: {}, layoutTick: g.layoutTick + 1 };
+    if (!g.scope && !g.walk && !wantReview) g = { ...g, scope: { type: 'node', id: link.node }, viewport: {}, layoutTick: g.layoutTick + 1 };
   }
   if (id === state.active && g === state.graphs[id]) return;
   useAppStore.setState({ active: id, graphs: { ...state.graphs, [id]: g } });
@@ -596,6 +636,11 @@ export function openNodeInExplorer(graph: string, node: string): void {
 // Turns the review of a view on or off. The review shows in place of the canvas. It belongs to the view and the stored state keeps it.
 export function setReviewMode(id: string, on: boolean): void {
   patchGraph(id, { review: on });
+}
+
+// Turns the status review of a view on or off. The status review shows in place of the canvas and turns the sign-off review off.
+export function setStatusReviewMode(id: string, on: boolean): void {
+  patchGraph(id, on ? { statusReview: true, review: false } : { statusReview: false });
 }
 
 // ---------- the update of a graph ----------

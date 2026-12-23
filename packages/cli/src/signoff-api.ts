@@ -3,7 +3,8 @@
 // The sign-off endpoints of serve:
 //   GET  /api/signoff           the git identity and the pending decisions of each graph
 //   POST /api/signoff/decide    { graph, node, action: 'signoff' | 'return', comment? }
-//   POST /api/signoff/withdraw  { graph, node }
+//   POST /api/signoff/state     { graph, node, state, from, fingerprint }  a change of the lifecycle state, pending like a decision
+//   POST /api/signoff/withdraw  { graph, node, action? }  action 'state' withdraws the state change of the node
 //   POST /api/signoff/commit    {}
 //   GET  /api/signoff/patch     the pending decisions as a patch against HEAD
 //   GET  /api/signoff/since?graph=<id>&node=<id>  the changes of a node since the commit of each out-of-date sign-off
@@ -11,16 +12,16 @@
 // and the server listens on a loopback address. Each POST has the checks of a write endpoint, see api-guard.ts.
 // A person is the git identity of the repository. The page never sends a name.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { SignoffDecideBody, SignoffDecideResult, SignoffWithdrawBody } from '@semspec/core';
+import type { SignoffDecideBody, SignoffDecideResult, SignoffStateBody, SignoffWithdrawBody } from '@semspec/core';
 import { Refusal, checkReadRequest, checkWriteRequest, isLoopbackHost, parseJsonObject, readBody, requireText, sendJson, sendRefusal, type ServerAddress } from './api-guard';
 import type { DecisionGraphRef, DecisionsOptions } from './decisions-api';
 import { loadProfile } from './inputs';
 import { commitPending, patchPending } from './signoff-commit';
 import { repoTop, reviewEnvironment } from './signoff-git';
-import { ReviewError, decide, listReview, withdraw, type ReviewOptions } from './signoff-review';
+import { ReviewError, decide, listReview, setState, withdraw, type ReviewOptions } from './signoff-review';
 import { signoffSince } from './signoff-since';
 
-export const SIGNOFF_PATHS = ['/api/signoff', '/api/signoff/decide', '/api/signoff/withdraw', '/api/signoff/commit', '/api/signoff/patch', '/api/signoff/since'];
+export const SIGNOFF_PATHS = ['/api/signoff', '/api/signoff/decide', '/api/signoff/withdraw', '/api/signoff/state', '/api/signoff/commit', '/api/signoff/patch', '/api/signoff/since'];
 
 // The graphs of the server that take sign-offs and lie in a git repository. A graph that cannot be read is left out.
 export function signoffGraphs(graphs: DecisionGraphRef[], env?: NodeJS.ProcessEnv): DecisionGraphRef[] {
@@ -35,7 +36,8 @@ export function signoffGraphs(graphs: DecisionGraphRef[], env?: NodeJS.ProcessEn
 
 const DECIDE_KEYS = ['graph', 'node', 'action', 'comment', 'fingerprint'];
 const SINCE_KEYS = ['graph', 'node'];
-const WITHDRAW_KEYS = ['graph', 'node'];
+const WITHDRAW_KEYS = ['graph', 'node', 'action'];
+const STATE_KEYS = ['graph', 'node', 'state', 'from', 'fingerprint'];
 
 function refOf(refs: DecisionGraphRef[], graph: string): DecisionGraphRef {
   const ref = refs.find((g) => g.id === graph);
@@ -92,10 +94,20 @@ export async function handleSignoff(req: IncomingMessage, res: ServerResponse, p
       sendJson(res, 200, { graph, decision } satisfies SignoffDecideResult);
       return true;
     }
+    if (path === '/api/signoff/state') {
+      const body = parseJsonObject(text, STATE_KEYS);
+      for (const key of STATE_KEYS) requireText(body, key);
+      const { graph, node, state, from, fingerprint } = body as unknown as SignoffStateBody;
+      const decision = setState(refOf(refs, graph), { node, state, from, fingerprint }, review);
+      sendJson(res, 200, { graph, decision } satisfies SignoffDecideResult);
+      return true;
+    }
     const body = parseJsonObject(text, WITHDRAW_KEYS);
-    for (const key of WITHDRAW_KEYS) requireText(body, key);
-    const { graph, node } = body as unknown as SignoffWithdrawBody;
-    sendJson(res, 200, { graph, node, withdrawn: withdraw(refOf(refs, graph), node, review) });
+    for (const key of ['graph', 'node']) requireText(body, key);
+    requireText(body, 'action', true);
+    const { graph, node, action } = body as unknown as SignoffWithdrawBody;
+    if (action !== undefined && action !== 'state') throw new Refusal(400, 'The field "action" must be "state" or missing.');
+    sendJson(res, 200, { graph, node, withdrawn: withdraw(refOf(refs, graph), node, review, action) });
   } catch (e) {
     if (e instanceof Refusal) sendRefusal(req, res, e);
     else if (e instanceof ReviewError) sendJson(res, e.status, { error: e.message });

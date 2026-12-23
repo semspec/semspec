@@ -3,7 +3,7 @@
 // What the page asks of serve for the review. Only a page that serve gave has the secret token of the server run,
 // so only that page can decide. A built page has no token, makes no request and shows no review action.
 // The page never sends a name. The person is the git identity that GET /api/signoff gives.
-import type { SignoffCommitResult, SignoffDecideBody, SignoffDecideResult, SignoffPayload, SignoffSincePayload, SignoffWithdrawBody } from '@semspec/core';
+import type { SignoffCommitResult, SignoffDecideBody, SignoffDecideResult, SignoffPayload, SignoffSincePayload, SignoffStateBody, SignoffWithdrawBody } from '@semspec/core';
 import { TOKEN_HEADER, serveToken } from './decisions-source';
 
 async function failure(res: Response): Promise<Error> {
@@ -38,6 +38,8 @@ export async function fetchPatch(): Promise<string> {
 }
 
 export const sendDecision = (body: SignoffDecideBody): Promise<SignoffDecideResult> => post<SignoffDecideResult>('/api/signoff/decide', body);
+
+export const sendState = (body: SignoffStateBody): Promise<SignoffDecideResult> => post<SignoffDecideResult>('/api/signoff/state', body);
 
 export const sendWithdraw = (body: SignoffWithdrawBody): Promise<{ graph: string; node: string; withdrawn: number }> => post('/api/signoff/withdraw', body);
 
