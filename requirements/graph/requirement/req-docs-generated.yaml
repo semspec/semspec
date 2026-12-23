@@ -23,7 +23,7 @@ acceptance:
         file: test/docs-sections.test.ts
         name: "lists each first-party adapter in the plugins guide with its short name, package, text, formats and key rules"
   - id: check
-    text: "The gates fail when a generated section of a doc differs from what the generator writes from the repository. The message names the doc and the section."
+    text: "The gates fail when a generated section of a doc differs from what the generator writes from the repository. The message names the doc and the section. The generator and the check work the same on a doc with CRLF line endings, and keep its line endings."
     status: verified
     tests:
       - type: unit
