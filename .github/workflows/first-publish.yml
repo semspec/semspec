@@ -16,12 +16,11 @@ permissions:
 
 jobs:
   # Publishes to npm the first version of each public package that npm does not know (scripts/first-publish.mjs).
-  # Trusted publishing cannot create a package, so this job uses an npm token. Only the environment npm-first-publish holds it,
-  # and only the publish step reads it. The install runs no script. id-token write is for the provenance of each version.
+  # Trusted publishing cannot create a package, so this job uses the repository secret NPM_TOKEN.
+  # Only the publish step reads it. The install runs no script. id-token write is for the provenance of each version.
   first-publish:
     name: First publish to npm
     if: github.ref == 'refs/heads/master'
-    environment: npm-first-publish
     # The group of the publish job of the Check workflow, so the publish jobs run one after another.
     concurrency:
       group: npm-publish

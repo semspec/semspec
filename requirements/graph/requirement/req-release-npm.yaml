@@ -177,7 +177,7 @@ acceptance:
         file: test/npm-release.test.ts
         name: "runs the pack smoke script in the check job after the build"
   - id: first-ci
-    text: "A workflow that a maintainer starts by hand on master publishes the first version of each public package that npm does not know. Its job runs in the GitHub environment npm-first-publish, the only place that holds the secret NPM_TOKEN, and no other job reads that secret. The maintainer gives the commit of the release as an input. The job checks out that commit. It stops before the install when the commit is not on master, or when the Check workflow did not pass on it. The job installs with --ignore-scripts, builds, and publishes the whole plan with --new, with provenance when the input commit is the commit of the run, and without provenance otherwise, and with public access for each package, also an unscoped one. So a known package whose new version waited for a new dependency publishes in the same run. After the publish, it sets the trusted publisher of each new package that it published to the workflow of the release job, with direct publish allowed. When npm refuses to set a trusted publisher, the job names the package and the command that a maintainer runs by hand, and the job fails."
+    text: "A workflow that a maintainer starts by hand on master publishes the first version of each public package that npm does not know. Its publish step reads the repository secret NPM_TOKEN, and no other step or job reads that secret. The maintainer gives the commit of the release as an input. The job checks out that commit. It stops before the install when the commit is not on master, or when the Check workflow did not pass on it. The job installs with --ignore-scripts, builds, and publishes the whole plan with --new, with provenance when the input commit is the commit of the run, and without provenance otherwise, and with public access for each package, also an unscoped one. So a known package whose new version waited for a new dependency publishes in the same run. After the publish, it sets the trusted publisher of each new package that it published to the workflow of the release job, with direct publish allowed. When npm refuses to set a trusted publisher, the job names the package and the command that a maintainer runs by hand, and the job fails."
     status: verified
     note: "The files and the stubbed calls of npm prove the job, the plan and the commands. Only a real run proves that npm accepts the token and the trust command."
     tests:
@@ -213,7 +213,7 @@ acceptance:
         name: "sets the trusted publisher of the packages that it published before a failed publish, and fails"
       - type: unit
         file: test/npm-release.test.ts
-        name: "starts only by hand and runs only on master, in the environment npm-first-publish"
+        name: "starts only by hand and runs only on master, with no environment"
       - type: unit
         file: test/npm-release.test.ts
         name: "gives the secret NPM_TOKEN to the publish step of the first publish job only"
@@ -221,7 +221,7 @@ acceptance:
         file: test/npm-release.test.ts
         name: "installs without scripts and builds before the first publish, with the npm version of the publish job"
   - id: guide
-    text: "The release guide states the steps that a maintainer does once: the organisation of the scope on npm, a granular npm token in the environment npm-first-publish, the run of the first publish workflow, and the removal of the token after the run. A new package later needs the same steps."
+    text: "The release guide states the steps that a maintainer does once: the organisation of the scope on npm, a granular npm token in the repository secret NPM_TOKEN, the run of the first publish workflow, and the removal of the token after the run. A new package later needs the same steps."
     status: verified
     tests:
       - type: unit

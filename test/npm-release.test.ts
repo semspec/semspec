@@ -424,11 +424,11 @@ exit 0
   const job = workflow.jobs['first-publish'];
   const runs = job.steps.map((s) => s.run ?? '');
 
-  it('starts only by hand and runs only on master, in the environment npm-first-publish', () => {
+  it('starts only by hand and runs only on master, with no environment', () => {
     expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch']);
     expect(Object.keys(workflow.jobs)).toEqual(['first-publish']);
     expect(job.if).toBe("github.ref == 'refs/heads/master'");
-    expect(job.environment).toBe('npm-first-publish');
+    expect(job.environment).toBeUndefined();
     expect(job.permissions).toEqual({ actions: 'read', contents: 'read', 'id-token': 'write' });
     expect(job.concurrency).toEqual(check.jobs.publish.concurrency);
   });
@@ -820,7 +820,7 @@ describe('the release guide for npm', () => {
 
   it('states the steps of the first publish: the organisation, the token, the workflow and the removal of the token', () => {
     const steps = guide.slice(guide.indexOf('## First release on npm'), guide.indexOf('## Repository setting'));
-    for (const part of ['organisation `semspec`', 'granular access token', 'Bypass two-factor authentication', 'environment `npm-first-publish`', 'required reviewer', '`NPM_TOKEN`', 'merge commit of the Version Packages pull request', 'First publish', '`master`', 'Delete the token', 'https://docs.npmjs.com/trusted-publishers', 'A new package later needs the same steps']) {
+    for (const part of ['organisation `semspec`', 'granular access token', 'Bypass two-factor authentication', 'Settings > Secrets and variables > Actions', '`NPM_TOKEN`', 'merge commit of the Version Packages pull request', 'First publish', '`master`', 'Delete the token', 'https://docs.npmjs.com/trusted-publishers', 'A new package later needs the same steps']) {
       expect(steps, part).toContain(part);
     }
     for (const part of ['GitHub Actions', 'semspec/semspec', 'check.yml']) expect(steps, part).toContain(part);

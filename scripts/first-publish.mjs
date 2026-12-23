@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Semspec Authors
 // Publishes the first version of each public package that npm does not know. The workflow First publish runs it.
-// Trusted publishing cannot create a package, so this publish uses the npm token of the environment npm-first-publish.
+// Trusted publishing cannot create a package, so this publish uses the npm token of the repository secret NPM_TOKEN.
 // The plan is the whole plan of scripts/publish-plan.mjs with --new. It also holds a new version of a known package,
 // for example one that waited for a new dependency. Each publish has public access, also of an unscoped package.
 // After the publish, the script sets the trusted publisher of each package that npm did not know before the run.
